@@ -11,6 +11,7 @@ import Project from './pages/Project';
 import CreateUser from './pages/CreateUser';
 import MyProfile from './pages/MyProfile';
 import GoogleCallback from './components/GoogleCallback';
+import NotFound404 from './pages/NotFound404';
 
 // Simple auth check using localStorage
 const isAuthenticated = () => {
@@ -74,6 +75,7 @@ function App() {
         } />
         <Route path="/create-user" element={<CreateUser />} />
         <Route path="/myprofile" element={<MyProfile />} />
+        <Route path="*" element={<NotFound404 />} />
       </Routes>
       
     </Router>
