@@ -1,0 +1,390 @@
+import React, { useState, useEffect } from 'react';
+import '../components/TaskBoard.css';
+import './Task.css';
+import DashboardLayout from '../layouts/DashboardLayout';
+import AddTaskModal from '../components/AddTaskModal';
+import TransferTaskModal from '../components/TransferTaskModal';
+import EditTaskModal from '../components/EditTaskModal';
+import SuccessPopup from '../components/SuccessPopup';
+import { FaEye } from 'react-icons/fa';
+import TaskDetailsModal from '../components/TaskDetailsModal';
+
+const statusSummary = [
+  { label: 'All', color: '#7b6ef6' },
+  { label: 'Pending', color: '#a259e6' },
+  { label: 'Planned', color: '#4fc3f7' },
+  { label: 'WIP', color: '#ff9800' },
+  { label: 'Completed', color: '#4caf50' },
+  { label: 'Overaging', color: '#f48fb1' },
+  { label: 'Delegated', color: '#ffb300' },
+  { label: 'Reopen', color: '#90a4ae' },
+];
+
+function getUserIdFromLocalStorage() {
+  const userStr = localStorage.getItem('user');
+  if (!userStr) return null;
+  try {
+    const user = JSON.parse(userStr);
+    return user.userId || user.id || user.sub;
+  } catch {
+    return null;
+  }
+}
+
+function calculateAgeing(createdAt, targetDate) {
+  if (!createdAt || !targetDate) return '';
+  const created = new Date(createdAt);
+  const target = new Date(targetDate);
+  const diffTime = target - created;
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+}
+
+function calculateAgeingFromNow(createdAt, status) {
+  if (!createdAt || status === 'Completed') return '';
+  const created = new Date(createdAt);
+  const now = new Date();
+  const diffTime = now - created;
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+}
+
+function calculateAgeingDisplay(createdAt, status) {
+  if (!createdAt) return '';
+  if (status === 'Completed') return 'Not aged';
+
+  const created = new Date(createdAt);
+  const now = new Date();
+
+  // Zero out the time for both dates to compare only the date part
+  const createdDateOnly = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+  const nowDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const diffDays = Math.floor((nowDateOnly - createdDateOnly) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    // Show hours, always positive and at least 0
+    const diffHrs = Math.max(0, Math.floor((now - created) / (1000 * 60 * 60)));
+    return `${diffHrs} hr${diffHrs !== 1 ? 's' : ''}`;
+  }
+  return `${Math.max(0, diffDays)} day${diffDays !== 1 ? 's' : ''}`;
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+const Task = () => {
+  const [showAddTask, setShowAddTask] = useState(false);
+  const [showTransferTask, setShowTransferTask] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [tasks, setTasks] = useState([]);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState('All');
+  const [showActionModal, setShowActionModal] = useState(false);
+  const [actionTask, setActionTask] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editTask, setEditTask] = useState(null);
+  const [employees, setEmployees] = useState([]);
+  const userId = getUserIdFromLocalStorage();
+
+  useEffect(() => {
+    if (!userId) return;
+    fetch(`http://localhost:5000/api/task/myTask/${userId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setTasks(data);
+        } else if (data && Array.isArray(data.tasks)) {
+          setTasks(data.tasks);
+        } else {
+          setTasks([]);
+        }
+      })
+      .catch(err => {
+        console.error('Error fetching tasks:', err);
+        setTasks([]);
+      });
+
+    // Fetch employees for edit modal
+    fetch('http://localhost:5000/api/auth/employees')
+      .then(res => res.json())
+      .then(data => {
+        setEmployees(data);
+      })
+      .catch(err => {
+        console.error('Error fetching employees:', err);
+        setEmployees([]);
+      });
+  }, [userId, showSuccess]);
+
+  // Filtered tasks for table
+  const filteredTasks = selectedStatus === 'All'
+    ? (Array.isArray(tasks) ? tasks : [])
+    : (Array.isArray(tasks) ? tasks.filter(t => t.status === selectedStatus) : []);
+
+  // Handle action button click
+  const handleActionClick = (task) => {
+    setActionTask(task);
+    setShowActionModal(true);
+  };
+
+  // Handle edit task
+  const handleEditTask = () => {
+    setEditTask(actionTask);
+    setShowEditModal(true);
+    setShowActionModal(false);
+    setActionTask(null);
+  };
+
+  // Handle delete task
+  const handleDeleteTask = () => {
+    if (!actionTask) return;
+    
+    fetch(`http://localhost:5000/api/task/${actionTask.id}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        currentUserId: userId
+      }),
+    })
+    .then(res => {
+      if (res.ok) {
+        setTasks(tasks.filter(task => task.id !== actionTask.id));
+        setSuccessMessage('Task deleted successfully!');
+        setShowSuccess(true);
+      } else {
+        console.error('Failed to delete task');
+      }
+    })
+    .catch(err => {
+      console.error('Error deleting task:', err);
+    })
+    .finally(() => {
+      setShowActionModal(false);
+      setActionTask(null);
+    });
+  };
+
+  // Handle task updated
+  const handleTaskUpdated = () => {
+    setSuccessMessage('Task updated successfully!');
+    setShowSuccess(true);
+    // Refresh tasks list
+    fetch(`http://localhost:5000/api/task/myTask/${userId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setTasks(data);
+        } else if (data && Array.isArray(data.tasks)) {
+          setTasks(data.tasks);
+        } else {
+          setTasks([]);
+        }
+      })
+      .catch(err => {
+        console.error('Error refreshing tasks:', err);
+      });
+  };
+
+  return (
+    <DashboardLayout modalOpen={showAddTask || showTransferTask || showEditModal}>
+      <AddTaskModal open={showAddTask} onClose={() => setShowAddTask(false)} onTaskCreated={() => {
+        setSuccessMessage('Task created successfully!');
+        setShowSuccess(true);
+      }} />
+      <TransferTaskModal open={showTransferTask} onClose={() => setShowTransferTask(false)} />
+      <EditTaskModal 
+        open={showEditModal} 
+        onClose={() => setShowEditModal(false)} 
+        onTaskUpdated={handleTaskUpdated}
+        task={editTask}
+        employees={employees}
+      />
+      {showSuccess && (
+        <SuccessPopup
+          message={successMessage}
+          onClose={() => setShowSuccess(false)}
+        />
+      )}
+      <TaskDetailsModal
+        open={showDetails}
+        onClose={() => setShowDetails(false)}
+        task={selectedTask}
+      />
+      
+      {/* Action Modal */}
+      {showActionModal && (
+        <div className="action-modal-overlay" onClick={() => setShowActionModal(false)}>
+          <div className="action-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="action-modal-header">
+              <h3>Task Actions</h3>
+              <button 
+                className="action-modal-close"
+                onClick={() => setShowActionModal(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="action-modal-content">
+              <p>What would you like to do with this task?</p>
+              <div className="action-modal-buttons">
+                <button 
+                  className="action-edit-btn"
+                  onClick={handleEditTask}
+                >
+                  ✏️ Edit Task
+                </button>
+                <button 
+                  className="action-delete-btn"
+                  onClick={handleDeleteTask}
+                >
+                  🗑️ Delete Task
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="task-page-container">
+        {/* Move filters and action buttons above the cards */}
+        <div className="task-page-filters">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <select className="task-filter-select">
+              <option value="">Select Department</option>
+              <option value="it">IT Department</option>
+              <option value="hr">HR Department</option>
+              <option value="finance">Finance Department</option>
+              <option value="marketing">Marketing Department</option>
+            </select>
+            <select className="task-filter-select">
+              <option value="">Select Employee</option>
+              <option value="1">Shubham Singh</option>
+              <option value="2">John Doe</option>
+              <option value="3">Jane Smith</option>
+            </select>
+            <button className="task-filter-btn">
+              <img src={require('../assets/magnifier.png')} alt="Search" style={{ width: 18, height: 18, filter: 'invert(1)' }} />
+            </button>
+            <button className="task-reset-btn">
+              <img src={require('../assets/refresh.png')} alt="Refresh" style={{ width: 18, height: 18, filter: 'invert(1)' }} />
+            </button>
+          </div>
+          <div className="task-action-buttons">
+            <button className="task-export-btn">Export Data1</button>
+            <button className="task-bulk-btn">Bulk Upload</button>
+            <button className="task-transfer-btn" onClick={()=> setShowTransferTask(true)}>Transfer Task</button>
+            <button className="task-create-btn" onClick={() => setShowAddTask(true)}>Create New Task</button>
+          </div>
+        </div>
+        {/* Status cards are now immediately above the table */}
+        {/* Status cards row styled and animated like TaskBoard/MyTask */}
+        <div className="status-cards-row">
+          {statusSummary.map(card => (
+            <div
+              key={card.label}
+              className={`status-card${selectedStatus === card.label ? ' selected' : ''}`}
+              style={{
+                background: card.color,
+                cursor: 'pointer',
+                ...(selectedStatus === card.label ? { '--status-glow': card.color } : {})
+              }}
+              onClick={() => setSelectedStatus(card.label)}
+            >
+              <div className="status-label">{card.label}</div>
+              <div className="status-count">
+                {card.label === 'All'
+                  ? (Array.isArray(tasks) ? tasks.length : 0)
+                  : (Array.isArray(tasks) ? tasks.filter(t => t.status === card.label).length : 0)}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="taskboard-table-wrapper">
+          <table className="taskboard-table">
+            <thead>
+              <tr>
+                <th>S. No.</th>
+                <th>Task Name</th>
+                <th>Target End Date</th>
+                <th>Task Type</th>
+                <th>Ageing</th>
+                <th>Status</th>
+                <th>Given To</th>
+                <th>View</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTasks.length === 0 ? (
+                <tr>
+                  <td colSpan="9" style={{ textAlign: 'center' }}>No data available in table</td>
+                </tr>
+              ) : (
+                filteredTasks.map((task, idx) => (
+                  <tr key={task.id}>
+                    <td>{idx + 1}</td>
+                    <td><b>{(task.title || '').toUpperCase()}</b></td>
+                    <td>{formatDate(task.target_date)}</td>
+                    <td>{task.TaskType}</td>
+                    <td>{calculateAgeingDisplay(task.created_at, task.status)}</td>
+                    <td>
+                      <span className={`taskboard-status-badge ${task.status}`}>{task.status}</span>
+                    </td>
+                    <td>
+                      <div>{task.FirstName} {task.LastName}</div>
+                      <div className="taskboard-email">{task.email}</div>
+                    </td>
+                    <td>
+                      <button
+                        className="taskboard-view-btn"
+                        onClick={() => { setSelectedTask(task); setShowDetails(true); }}
+                      >
+                        <FaEye />
+                      </button>
+                    </td>
+                    <td>
+                      <button 
+                        className="taskboard-action-btn" 
+                        style={{ 
+                          background: '#fff', 
+                          border: '1px solid #e0e0e0', 
+                          borderRadius: '12px', 
+                          width: 42, 
+                          height: 37, 
+                          padding: 0, 
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          justifyContent: 'center', 
+                          cursor: 'pointer', 
+                          transition: 'background 0.18s' 
+                        }}
+                        onMouseOver={e => e.currentTarget.style.background = '#f5f5f5'}
+                        onMouseOut={e => e.currentTarget.style.background = '#fff'}
+                        onClick={() => handleActionClick(task)}
+                      >
+                        <img 
+                          src={require('../assets/action.png')} 
+                          alt="Action" 
+                          style={{ width: 17, height: 17 }} 
+                        />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default Task; 

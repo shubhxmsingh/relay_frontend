@@ -1,0 +1,298 @@
+import React, { useState, useRef, useEffect } from 'react';
+import './Sidebar.css';
+import vmartLogo from '../assets/vmart-logo.png';
+import { FaThLarge, FaRegFileAlt, FaTasks, FaFolderOpen, FaProjectDiagram, FaUsers, FaCheckSquare, FaBars } from 'react-icons/fa';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { gsap } from 'gsap';
+import ChangePasswordModal from './ChangePasswordModal';
+
+// Read user info from localStorage
+const getUserInfo = () => {
+  try {
+    return JSON.parse(localStorage.getItem('user')) || {};
+  } catch {
+    return {};
+  }
+};
+
+const sidebarLinks = [
+  { icon: <FaThLarge />, label: 'Dashboard' },
+  { icon: <FaRegFileAlt />, label: 'Summarize' },
+  { icon: <FaTasks />, label: 'My Task' },
+  { icon: <FaFolderOpen />, label: 'Deputed Task' },
+  { icon: <FaProjectDiagram />, label: 'Project' },
+  { icon: <FaUsers />, label: 'Groups' },
+  { icon: <FaCheckSquare />, label: 'Yes/No' },
+];
+
+const getLinkPath = (label) => {
+  switch (label) {
+    case 'Dashboard': return '/dashboard';
+    case 'Summarize': return '/summarize';
+    case 'My Task': return '/mytask';
+    case 'Deputed Task': return '/task';
+    case 'Groups': return '/groups';
+    case 'Project': return '/project';
+    // Add more cases as needed
+    default: return '';
+  }
+};
+
+const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const user = getUserInfo();
+  const [showChangePassword, setShowChangePassword] = useState(false);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    }
+    if (userMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    } else {
+      document.removeEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [userMenuOpen]);
+
+  // Animate dropdown
+  useEffect(() => {
+    if (userMenuOpen && dropdownRef.current) {
+      const options = Array.from(dropdownRef.current.querySelectorAll('.sidebar-user-dropdown-option'));
+      gsap.fromTo(
+        dropdownRef.current,
+        { y: 32, scale: 0.92, opacity: 0 },
+        { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(1.7)' }
+      );
+      gsap.fromTo(
+        options,
+        { y: 18, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.22, stagger: 0.07, ease: 'power2.out' },
+        '-=0.18'
+      );
+    }
+  }, [userMenuOpen]);
+
+  const handleLogout = () => {
+    setUserMenuOpen(false);
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('user'); // Remove user info on logout
+    navigate('/');
+  };
+
+  const handleLinkClick = (label) => {
+    if (label === 'Dashboard') {
+      navigate('/dashboard');
+    } else if (label === 'Summarize') {
+      navigate('/summarize');
+    } else if (label === 'My Task') {
+      navigate('/mytask');
+    } else if (label === 'Deputed Task') {
+      navigate('/task');
+    } else if (label === 'Groups') {
+      navigate('/groups');
+    } else if (label === 'Project') {
+      navigate('/project');
+    }
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
+  };
+
+  // Handler for password change
+  const handleChangePassword = async ({ oldPassword, newPassword, confirmPassword }) => {
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      const res = await fetch('http://localhost:5000/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.userId, // or user.EmpCode if your backend expects that
+          oldPassword,
+          newPassword,
+          confirmPassword
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        window.alert('Password changed successfully!');
+        setShowChangePassword(false);
+      } else {
+        window.alert(data.message || 'Failed to change password.');
+      }
+    } catch (err) {
+      window.alert('Network error. Please try again.');
+    }
+  };
+
+  return (
+    <>
+      <aside
+        className={`sidebar${sidebarOpen ? '' : ' collapsed'}${isMobile ? ' mobile' : ''}`}
+        onMouseEnter={() => {
+          if (!sidebarOpen && !isMobile) setSidebarOpen(true);
+        }}
+        onMouseLeave={() => {
+          if (sidebarOpen && !isMobile) setSidebarOpen(false);
+        }}
+      >
+        <div className="sidebar-content">
+          <div className="sidebar-top-row">
+            {sidebarOpen && (
+              <div className="sidebar-header">
+                <img src={vmartLogo} alt="V Mart Logo" className="sidebar-logo" />
+                <span className="sidebar-title">TaskBoard</span>
+              </div>
+            )}
+            {!isMobile && (
+              <button className="sidebar-hamburger" onClick={() => setSidebarOpen((open) => !open)}>
+                <FaBars />
+              </button>
+            )}
+          </div>
+          
+          <nav className="sidebar-nav">
+            {sidebarLinks.map((link, idx) => (
+              <div 
+                className={`sidebar-link${location.pathname === getLinkPath(link.label) ? ' active' : ''}`} 
+                key={link.label}
+                onClick={() => handleLinkClick(link.label)}
+              >
+                <span className="sidebar-icon">{link.icon}</span>
+                {sidebarOpen && <span className="sidebar-label">{link.label}</span>}
+              </div>
+            ))}
+          </nav>
+          
+          <div className="sidebar-user" ref={userMenuRef} onClick={() => setUserMenuOpen((open) => !open)} style={{cursor:'pointer', position:'relative'}}>
+            <img src={vmartLogo} alt="User" className="sidebar-user-logo" />
+            {sidebarOpen && (
+              <div>
+                <div className="sidebar-user-name">{user.FirstName || user.email || "User"}</div>
+              </div>
+            )}
+            {userMenuOpen && (
+              <div
+                ref={dropdownRef}
+                style={{
+                  position: 'absolute',
+                  bottom: '100%',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  marginBottom: 22,
+                  background: '#fff',
+                  borderRadius: 18,
+                  boxShadow: '0 8px 32px rgba(60,60,120,0.16)',
+                  minWidth: 210,
+                  padding: '18px 0 12px 0',
+                  border: '1.5px solid #f2f2f2',
+                  backgroundClip: 'padding-box',
+                  zIndex: 100,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 2,
+                  fontSize: 17,
+                  fontWeight: 400,
+                  letterSpacing: 0.01,
+                  boxSizing: 'border-box',
+                  transition: 'box-shadow 0.2s',
+                }}
+              >
+                <div style={{
+                  position: 'absolute',
+                  left: '50%',
+                  bottom: -12,
+                  transform: 'translateX(-50%)',
+                  width: 0,
+                  height: 0,
+                  borderLeft: '10px solid transparent',
+                  borderRight: '10px solid transparent',
+                  borderTop: '12px solid #fff',
+                  filter: 'drop-shadow(0 2px 4px rgba(60,60,120,0.10))',
+                  zIndex: 101,
+                }} />
+                <button
+                  className="sidebar-user-dropdown-option"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    padding: '12px 28px 10px 28px',
+                    fontSize: 17,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    transition: 'background 0.18s',
+                    color: '#222',
+                    borderRadius: 10,
+                  }}
+                  onMouseOver={e => (e.currentTarget.style.background = '#f3f0ff')}
+                  onMouseOut={e => (e.currentTarget.style.background = 'none')}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    navigate('/myprofile');
+                  }}
+                >My Profile</button>
+                <button
+                  className="sidebar-user-dropdown-option"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    padding: '12px 28px 10px 28px',
+                    fontSize: 17,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    transition: 'background 0.18s',
+                    color: '#222',
+                    borderRadius: 10,
+                  }}
+                  onMouseOver={e => (e.currentTarget.style.background = '#f3f0ff')}
+                  onMouseOut={e => (e.currentTarget.style.background = 'none')}
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setShowChangePassword(true);
+                  }}
+                >Change Password</button>
+                <button
+                  className="sidebar-logout-btn sidebar-user-dropdown-option"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    padding: '12px 28px 10px 28px',
+                    fontSize: 17,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    transition: 'background 0.18s',
+                    color: '#e53935',
+                    fontWeight: 600,
+                    borderRadius: 10,
+                  }}
+                  onClick={handleLogout}
+                  onMouseOver={e => (e.currentTarget.style.background = '#fbe9e7')}
+                  onMouseOut={e => (e.currentTarget.style.background = 'none')}
+                >Logout</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+      <ChangePasswordModal
+        open={showChangePassword}
+        onClose={() => setShowChangePassword(false)}
+        onSave={handleChangePassword}
+      />
+    </>
+  );
+};
+
+export default Sidebar; 
