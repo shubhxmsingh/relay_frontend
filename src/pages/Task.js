@@ -94,7 +94,7 @@ const Task = () => {
 
   useEffect(() => {
     if (!userId) return;
-    fetch(`http://localhost:5000/api/task/myTask/${userId}`)
+    fetch(`http://localhost:5000/api/task/user/${userId}`)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) {
@@ -177,7 +177,7 @@ const Task = () => {
     setSuccessMessage('Task updated successfully!');
     setShowSuccess(true);
     // Refresh tasks list
-    fetch(`http://localhost:5000/api/task/myTask/${userId}`)
+    fetch(`http://localhost:5000/api/task/user/${userId}`)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) {
