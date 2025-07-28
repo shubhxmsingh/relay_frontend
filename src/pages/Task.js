@@ -6,6 +6,7 @@ import AddTaskModal from '../components/AddTaskModal';
 import TransferTaskModal from '../components/TransferTaskModal';
 import EditTaskModal from '../components/EditTaskModal';
 import SuccessPopup from '../components/SuccessPopup';
+import BulkUploadModal from '../components/BulkUploadModal';
 import { FaEye } from 'react-icons/fa';
 import TaskDetailsModal from '../components/TaskDetailsModal';
 
@@ -68,6 +69,7 @@ function formatDate(dateStr) {
 const Task = () => {
   const [showAddTask, setShowAddTask] = useState(false);
   const [showTransferTask, setShowTransferTask] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [tasks, setTasks] = useState([]);
@@ -80,6 +82,12 @@ const Task = () => {
   const [editTask, setEditTask] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [userId, setUserId] = useState(null);
+  const [departments, setDepartments] = useState([]);
+  const [allEmployees, setAllEmployees] = useState([]);
+  const [selectedDepartment, setSelectedDepartment] = useState('');
+  const [selectedEmployee, setSelectedEmployee] = useState('');
+  const [filteredEmployees, setFilteredEmployees] = useState([]);
+  const [filteredTasks, setFilteredTasks] = useState([]);
 
   useEffect(() => {
     fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
@@ -93,10 +101,25 @@ const Task = () => {
       .then(res => res.json())
       .then(data => {
         setEmployees(data);
+        setAllEmployees(data);
+        setFilteredEmployees(data);
       })
       .catch(err => {
         console.error('Error fetching employees:', err);
         setEmployees([]);
+        setAllEmployees([]);
+        setFilteredEmployees([]);
+      });
+    
+    // Fetch departments
+    fetch('http://localhost:5000/api/auth/departments')
+      .then(res => res.json())
+      .then(data => {
+        setDepartments(data);
+      })
+      .catch(err => {
+        console.error('Error fetching departments:', err);
+        setDepartments([]);
       });
   }, [userId, showSuccess]);
 
@@ -114,14 +137,52 @@ const Task = () => {
         // Sort by TGT descending (newest first)
         tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
         setTasks(tasksArr);
+        setFilteredTasks(tasksArr);
       })
       .catch(() => setTasks([]));
   }, [userId, showSuccess]);
 
-  // Filtered tasks for table
-  const filteredTasks = selectedStatus === 'All'
-    ? (Array.isArray(tasks) ? tasks : [])
-    : (Array.isArray(tasks) ? tasks.filter(t => t.status === selectedStatus) : []);
+  // Filter employees based on selected department
+  useEffect(() => {
+    if (selectedDepartment) {
+      const filtered = allEmployees.filter(emp => emp.department_id && emp.department_id.toString() === selectedDepartment.toString());
+      setFilteredEmployees(filtered);
+      setSelectedEmployee(''); // Reset employee selection when department changes
+    } else {
+      setFilteredEmployees(allEmployees);
+      setSelectedEmployee('');
+    }
+  }, [selectedDepartment, allEmployees]);
+
+  // Filter tasks based on selected department and employee
+  useEffect(() => {
+    let filtered = [...tasks];
+    
+    if (selectedDepartment) {
+      filtered = filtered.filter(task => {
+        const taskEmployee = allEmployees.find(emp => emp.id === task.assigned_to);
+        return taskEmployee && taskEmployee.department_id === parseInt(selectedDepartment);
+      });
+    }
+    
+    if (selectedEmployee) {
+      filtered = filtered.filter(task => task.assigned_to === parseInt(selectedEmployee));
+    }
+    
+    setFilteredTasks(filtered);
+  }, [tasks, selectedDepartment, selectedEmployee, allEmployees]);
+
+  const handleSearch = () => {
+    // The filtering is already handled by useEffect above
+    // This function can be used for additional search logic if needed
+  };
+
+  const handleReset = () => {
+    setSelectedDepartment('');
+    setSelectedEmployee('');
+    setFilteredEmployees(allEmployees);
+    setFilteredTasks(tasks);
+  };
 
   // Handle action button click
   const handleActionClick = (task) => {
@@ -193,8 +254,31 @@ const Task = () => {
       });
   };
 
+  const handleBulkUploadSuccess = () => {
+    setSuccessMessage('Bulk upload completed successfully!');
+    setShowSuccess(true);
+    // Refresh tasks list
+    if (userId) {
+      fetch(`http://localhost:5000/api/task/user/${userId}`)
+        .then(res => res.json())
+        .then(data => {
+          let tasksArr = [];
+          if (Array.isArray(data)) {
+            tasksArr = data;
+          } else if (data && Array.isArray(data.tasks)) {
+            tasksArr = data.tasks;
+          }
+          // Sort by TGT descending (newest first)
+          tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+          setTasks(tasksArr);
+          setFilteredTasks(tasksArr);
+        })
+        .catch(() => setTasks([]));
+    }
+  };
+
   return (
-    <DashboardLayout modalOpen={showAddTask || showTransferTask || showEditModal}>
+    <DashboardLayout modalOpen={showAddTask || showTransferTask || showEditModal || showBulkUpload}>
       <AddTaskModal open={showAddTask} onClose={() => setShowAddTask(false)} onTaskCreated={() => {
         setSuccessMessage('Task created successfully!');
         setShowSuccess(true);
@@ -206,6 +290,11 @@ const Task = () => {
         onTaskUpdated={handleTaskUpdated}
         task={editTask}
         employees={employees}
+      />
+      <BulkUploadModal 
+        open={showBulkUpload} 
+        onClose={() => setShowBulkUpload(false)}
+        onBulkUploadSuccess={handleBulkUploadSuccess}
       />
       {showSuccess && (
         <SuccessPopup
@@ -220,34 +309,27 @@ const Task = () => {
       />
       
       {/* Action Modal */}
-      {showActionModal && (
-        <div className="action-modal-overlay" onClick={() => setShowActionModal(false)}>
-          <div className="action-modal" onClick={(e) => e.stopPropagation()}>
+      {showActionModal && actionTask && (
+        <div className="action-modal-overlay">
+          <div className="action-modal">
             <div className="action-modal-header">
               <h3>Task Actions</h3>
-              <button 
-                className="action-modal-close"
-                onClick={() => setShowActionModal(false)}
-              >
-                ×
-              </button>
+              <button className="action-modal-close" onClick={() => setShowActionModal(false)}>×</button>
             </div>
             <div className="action-modal-content">
-              <p>What would you like to do with this task?</p>
-              <div className="action-modal-buttons">
-                <button 
-                  className="action-edit-btn"
-                  onClick={handleEditTask}
-                >
-                  ✏️ Edit Task
-                </button>
-                <button 
-                  className="action-delete-btn"
-                  onClick={handleDeleteTask}
-                >
-                  🗑️ Delete Task
-                </button>
-              </div>
+              <p><strong>Task:</strong> {actionTask.title}</p>
+              <p><strong>Status:</strong> {actionTask.status}</p>
+            </div>
+            <div className="action-modal-buttons">
+              <button className="action-edit-btn" onClick={handleEditTask}>
+                ✏️ Edit Task
+              </button>
+              <button 
+                className="action-delete-btn"
+                onClick={handleDeleteTask}
+              >
+                🗑️ Delete Task
+              </button>
             </div>
           </div>
         </div>
@@ -256,29 +338,40 @@ const Task = () => {
         {/* Move filters and action buttons above the cards */}
         <div className="task-page-filters">
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <select className="task-filter-select">
+            <select 
+              className="task-filter-select"
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+            >
               <option value="">Select Department</option>
-              <option value="it">IT Department</option>
-              <option value="hr">HR Department</option>
-              <option value="finance">Finance Department</option>
-              <option value="marketing">Marketing Department</option>
+              {departments.map(dept => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
             </select>
-            <select className="task-filter-select">
+            <select 
+              className="task-filter-select"
+              value={selectedEmployee}
+              onChange={(e) => setSelectedEmployee(e.target.value)}
+            >
               <option value="">Select Employee</option>
-              <option value="1">Shubham Singh</option>
-              <option value="2">John Doe</option>
-              <option value="3">Jane Smith</option>
+              {filteredEmployees.map(emp => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.FirstName} {emp.LastName}
+                </option>
+              ))}
             </select>
-            <button className="task-filter-btn">
+            <button className="task-filter-btn" onClick={handleSearch}>
               <img src={require('../assets/magnifier.png')} alt="Search" style={{ width: 18, height: 18, filter: 'invert(1)' }} />
             </button>
-            <button className="task-reset-btn">
+            <button className="task-reset-btn" onClick={handleReset}>
               <img src={require('../assets/refresh.png')} alt="Refresh" style={{ width: 18, height: 18, filter: 'invert(1)' }} />
             </button>
           </div>
           <div className="task-action-buttons">
             <button className="task-export-btn">Export Data1</button>
-            <button className="task-bulk-btn">Bulk Upload</button>
+            <button className="task-bulk-btn" onClick={() => setShowBulkUpload(true)}>Bulk Upload</button>
             <button className="task-transfer-btn" onClick={()=> setShowTransferTask(true)}>Transfer Task</button>
             <button className="task-create-btn" onClick={() => setShowAddTask(true)}>Create New Task</button>
           </div>
