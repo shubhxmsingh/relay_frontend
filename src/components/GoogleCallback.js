@@ -10,7 +10,6 @@ const GoogleCallback = ({ setLoggedIn }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = searchParams.get('token');
     const success = searchParams.get('success');
     const errorParam = searchParams.get('error');
 
@@ -23,28 +22,32 @@ const GoogleCallback = ({ setLoggedIn }) => {
       return;
     }
 
-    if (success && token) {
-      try {
-        // Decode and store user info
-        const user = jwtDecode(token);
-        localStorage.setItem('user', JSON.stringify(user));
-        localStorage.setItem('isLoggedIn', 'true');
-        
-        // Set login state
-        setLoggedIn(true);
-        sessionStorage.setItem('justLoggedIn', 'true');
-        
-        // Redirect to dashboard
-        setTimeout(() => {
-          navigate('/mytask');
-        }, 1000);
-      } catch (err) {
-        setError('Invalid token received. Please try again.');
-        setLoading(false);
-        setTimeout(() => {
-          navigate('/');
-        }, 3000);
-      }
+    if (success) {
+      // Fetch user info from /me endpoint
+      fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
+        .then(res => res.json())
+        .then(data => {
+          if (data.user) {
+            setLoggedIn(true);
+            sessionStorage.setItem('justLoggedIn', 'true');
+            setTimeout(() => {
+              navigate('/mytask');
+            }, 1000);
+          } else {
+            setError('Authentication failed. Please try again.');
+            setLoading(false);
+            setTimeout(() => {
+              navigate('/');
+            }, 3000);
+          }
+        })
+        .catch(() => {
+          setError('Authentication failed. Please try again.');
+          setLoading(false);
+          setTimeout(() => {
+            navigate('/');
+          }, 3000);
+        });
     } else {
       setError('Authentication failed. Please try again.');
       setLoading(false);

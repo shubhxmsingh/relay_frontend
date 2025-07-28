@@ -20,17 +20,6 @@ const statusSummary = [
   { label: 'Reopen', color: '#90a4ae' },
 ];
 
-function getUserIdFromLocalStorage() {
-  const userStr = localStorage.getItem('user');
-  if (!userStr) return null;
-  try {
-    const user = JSON.parse(userStr);
-    return user.userId || user.id || user.sub;
-  } catch {
-    return null;
-  }
-}
-
 function calculateAgeing(createdAt, targetDate) {
   if (!createdAt || !targetDate) return '';
   const created = new Date(createdAt);
@@ -90,24 +79,13 @@ const Task = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editTask, setEditTask] = useState(null);
   const [employees, setEmployees] = useState([]);
-  const userId = getUserIdFromLocalStorage();
+  const [userId, setUserId] = useState(null);
 
   useEffect(() => {
-    if (!userId) return;
-    fetch(`http://localhost:5000/api/task/user/${userId}`)
+    fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
-        if (Array.isArray(data)) {
-          setTasks(data);
-        } else if (data && Array.isArray(data.tasks)) {
-          setTasks(data.tasks);
-        } else {
-          setTasks([]);
-        }
-      })
-      .catch(err => {
-        console.error('Error fetching tasks:', err);
-        setTasks([]);
+        if (data.user) setUserId(data.user.userId || data.user.id || data.user.sub);
       });
 
     // Fetch employees for edit modal
@@ -120,6 +98,24 @@ const Task = () => {
         console.error('Error fetching employees:', err);
         setEmployees([]);
       });
+  }, [userId, showSuccess]);
+
+  useEffect(() => {
+    if (!userId) return;
+    fetch(`http://localhost:5000/api/task/user/${userId}`)
+      .then(res => res.json())
+      .then(data => {
+        let tasksArr = [];
+        if (Array.isArray(data)) {
+          tasksArr = data;
+        } else if (data && Array.isArray(data.tasks)) {
+          tasksArr = data.tasks;
+        }
+        // Sort by TGT descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        setTasks(tasksArr);
+      })
+      .catch(() => setTasks([]));
   }, [userId, showSuccess]);
 
   // Filtered tasks for table
@@ -144,7 +140,13 @@ const Task = () => {
   // Handle delete task
   const handleDeleteTask = () => {
     if (!actionTask) return;
-    
+    // Optimistic UI update
+    const prevTasks = [...tasks];
+    setTasks(tasks.filter(task => task.id !== actionTask.id));
+    setShowActionModal(false);
+    setActionTask(null);
+    setSuccessMessage('Task deleted successfully!');
+    setShowSuccess(true);
     fetch(`http://localhost:5000/api/task/${actionTask.id}`, {
       method: 'DELETE',
       headers: {
@@ -155,20 +157,16 @@ const Task = () => {
       }),
     })
     .then(res => {
-      if (res.ok) {
-        setTasks(tasks.filter(task => task.id !== actionTask.id));
-        setSuccessMessage('Task deleted successfully!');
-        setShowSuccess(true);
-      } else {
-        console.error('Failed to delete task');
+      if (!res.ok) {
+        setTasks(prevTasks);
+        alert('Failed to delete task.');
+        setShowSuccess(false);
       }
     })
     .catch(err => {
-      console.error('Error deleting task:', err);
-    })
-    .finally(() => {
-      setShowActionModal(false);
-      setActionTask(null);
+      setTasks(prevTasks);
+      alert('Failed to delete task.');
+      setShowSuccess(false);
     });
   };
 
@@ -180,13 +178,15 @@ const Task = () => {
     fetch(`http://localhost:5000/api/task/user/${userId}`)
       .then(res => res.json())
       .then(data => {
+        let tasksArr = [];
         if (Array.isArray(data)) {
-          setTasks(data);
+          tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
-          setTasks(data.tasks);
-        } else {
-          setTasks([]);
+          tasksArr = data.tasks;
         }
+        // Sort by TGT descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        setTasks(tasksArr);
       })
       .catch(err => {
         console.error('Error refreshing tasks:', err);

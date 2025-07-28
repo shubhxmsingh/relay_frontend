@@ -6,15 +6,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { gsap } from 'gsap';
 import ChangePasswordModal from './ChangePasswordModal';
 
-// Read user info from localStorage
-const getUserInfo = () => {
-  try {
-    return JSON.parse(localStorage.getItem('user')) || {};
-  } catch {
-    return {};
-  }
-};
-
 const sidebarLinks = [
   { icon: <FaThLarge />, label: 'Dashboard' },
   { icon: <FaRegFileAlt />, label: 'Summarize' },
@@ -33,7 +24,7 @@ const getLinkPath = (label) => {
     case 'Deputed Task': return '/task';
     case 'Groups': return '/groups';
     case 'Project': return '/project';
-    // Add more cases as needed
+    case 'Yes/No': return '/yesno';
     default: return '';
   }
 };
@@ -44,8 +35,16 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const user = getUserInfo();
+  const [user, setUser] = useState({});
   const [showChangePassword, setShowChangePassword] = useState(false);
+
+  useEffect(() => {
+    fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        if (data.user) setUser(data.user);
+      });
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -101,6 +100,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate('/groups');
     } else if (label === 'Project') {
       navigate('/project');
+    }else if (label === 'Yes/No') {
+      navigate('/yesno');
     }
     if (isMobile) {
       setSidebarOpen(false);

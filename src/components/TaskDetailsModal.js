@@ -85,6 +85,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
         background: '#fff',
         borderRadius: 24,
         padding: '0',
+        marginBottom: 40, // Add extra bottom margin
         boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05)',
         maxWidth: 600,
         width: '95%',
@@ -273,7 +274,11 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
               {task.file_attachment && (
                 <tr>
                   <td style={labelStyle}>File Attachment</td>
-                  <td style={valueStyle}>{task.file_attachment}</td>
+                  <td style={valueStyle}>
+                    <a href={`http://localhost:5000/uploads/${task.file_attachment}`} target="_blank" rel="noopener noreferrer">
+                      {task.file_attachment}
+                    </a>
+                  </td>
                 </tr>
               )}
             </tbody>

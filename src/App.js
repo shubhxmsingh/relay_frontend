@@ -13,29 +13,35 @@ import MyProfile from './pages/MyProfile';
 import GoogleCallback from './components/GoogleCallback';
 import NotFound404 from './pages/NotFound404';
 
-// Simple auth check using localStorage
-const isAuthenticated = () => {
-  return localStorage.getItem('isLoggedIn') === 'true';
+// Auth check using /me endpoint and cookie
+const isAuthenticated = async () => {
+  try {
+    const res = await fetch('http://localhost:5000/api/auth/me', {
+      credentials: 'include',
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return !!data.user;
+  } catch {
+    return false;
+  }
 };
 
 // Wrapper for protected routes
 function PrivateRoute({ children }) {
   const location = useLocation();
-  return isAuthenticated() ? (
-    children
-  ) : (
-    <Navigate to="/" state={{ from: location }} replace />
-  );
+  const [auth, setAuth] = React.useState(null);
+  React.useEffect(() => {
+    isAuthenticated().then(setAuth);
+  }, []);
+  if (auth === null) return null; // or a loading spinner
+  return auth ? children : <Navigate to="/" state={{ from: location }} replace />;
 }
 
 function App() {
-  // Listen for login state changes
-  const [loggedIn, setLoggedIn] = useState(isAuthenticated());
-
+  const [loggedIn, setLoggedIn] = useState(false);
   useEffect(() => {
-    const onStorage = () => setLoggedIn(isAuthenticated());
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    isAuthenticated().then(setLoggedIn);
   }, []);
 
   return (
@@ -82,16 +88,21 @@ function App() {
   );
 }
 
-// Wrap Login to set login state and redirect
 function LoginWrapper({ setLoggedIn }) {
   const location = useLocation();
   const from = location.state?.from?.pathname || '/mytask';
 
-  const handleLogin = () => {
-    localStorage.setItem('isLoggedIn', 'true');
-    setLoggedIn(true);
-    sessionStorage.setItem('justLoggedIn', 'true');
-    window.location.replace(from);
+  const handleLogin = async (email, password) => {
+    const res = await fetch('http://localhost:5000/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.ok) {
+      setLoggedIn(true);
+      window.location.replace(from);
+    }
   };
 
   return <Login onLogin={handleLogin} />;

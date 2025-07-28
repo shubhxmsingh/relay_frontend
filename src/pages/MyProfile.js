@@ -22,21 +22,21 @@ const fieldList = [
 ];
 
 const MyProfile = () => {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-  const initials = getInitials(user.FirstName, user.LastName);
+  const [user, setUser] = useState(null);
+  const [initials, setInitials] = useState('?');
 
   const [loading, setLoading] = useState(true);
   const [extra, setExtra] = useState({
-    dob: user.dob || '',
-    gender: user.gender || '',
-    joiningDate: user.joiningDate || '',
-    manager: user.manager || '',
-    workEmail: user.workEmail || user.email || '',
-    altContact: user.altContact || '',
-    address: user.address || '',
-    linkedin: user.linkedin || '',
-    status: user.status || 'Active',
-    skills: user.skills || '',
+    dob: '',
+    gender: '',
+    joiningDate: '',
+    manager: '',
+    workEmail: '',
+    altContact: '',
+    address: '',
+    linkedin: '',
+    status: 'Active',
+    skills: '',
   });
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,54 +45,57 @@ const MyProfile = () => {
   const [departmentName, setDepartmentName] = useState('-');
   const [googleAccessToken, setGoogleAccessToken] = useState(null);
 
-  // Fetch extra details from backend
+  // Fetch user info and extra details from backend
   useEffect(() => {
-    const fetchDetails = async () => {
+    const fetchUserAndDetails = async () => {
       setLoading(true);
-      const res = await fetch(`http://localhost:5000/api/profile/details/${user.EmpCode}`);
-      const data = await res.json();
-      setExtra({
-        dob: data.dob || '',
-        gender: data.gender || '',
-        joiningDate: data.joiningDate || '',
-        manager: data.manager || '',
-        workEmail: data.workEmail || user.email || '',
-        altContact: data.altContact || '',
-        address: data.address || '',
-        linkedin: data.linkedin || '',
-        status: data.status || 'Active',
-        skills: data.skills || '',
-      });
-      if (user.department_id) {
-        try {
-          const deptRes = await fetch(`http://localhost:5000/api/auth/departments/${user.department_id}`);
-          const deptData = await deptRes.json();
-          setDepartmentName(deptData.name || '-');
-        } catch {
+      const userRes = await fetch('http://localhost:5000/api/auth/me', { credentials: 'include' });
+      const userData = await userRes.json();
+      if (userData.user) {
+        setUser(userData.user);
+        setInitials(getInitials(userData.user.FirstName, userData.user.LastName));
+        // Fetch extra details
+        const res = await fetch(`http://localhost:5000/api/profile/details/${userData.user.EmpCode}`);
+        const data = await res.json();
+        setExtra({
+          dob: data.dob || '',
+          gender: data.gender || '',
+          joiningDate: data.joiningDate || '',
+          manager: data.manager || '',
+          workEmail: data.workEmail || userData.user.email || '',
+          altContact: data.altContact || '',
+          address: data.address || '',
+          linkedin: data.linkedin || '',
+          status: data.status || 'Active',
+          skills: data.skills || '',
+        });
+        if (userData.user.department_id) {
+          try {
+            const deptRes = await fetch(`http://localhost:5000/api/auth/departments/${userData.user.department_id}`);
+            const deptData = await deptRes.json();
+            setDepartmentName(deptData.name || '-');
+          } catch {
+            setDepartmentName('-');
+          }
+        } else {
           setDepartmentName('-');
         }
-      } else {
-        setDepartmentName('-');
+        // Fetch Google connection status
+        try {
+          const userId = userData.user.userId || userData.user.id || userData.user.sub;
+          if (userId) {
+            const statusRes = await fetch(`http://localhost:5000/api/auth/google/status/${userId}`);
+            if (statusRes.ok) {
+              const statusData = await statusRes.json();
+              setGoogleAccessToken(statusData.connected ? 'connected' : null);
+            }
+          }
+        } catch {}
       }
       setLoading(false);
     };
-    
-    // Fetch Google connection status
-    const fetchGoogleConnectionStatus = async () => {
-      try {
-        const statusRes = await fetch(`http://localhost:5000/api/auth/google/status/${user.userId || user.id}`);
-        if (statusRes.ok) {
-          const statusData = await statusRes.json();
-          setGoogleAccessToken(statusData.connected ? 'connected' : null);
-        }
-      } catch (error) {
-        console.error('Error fetching Google connection status:', error);
-      }
-    };
-    
-    fetchDetails();
-    fetchGoogleConnectionStatus();
-  }, [user.EmpCode, user.userId, user.id]);
+    fetchUserAndDetails();
+  }, []);
 
   const handleEdit = () => {
     const fields = Object.keys(extra).filter(
@@ -147,7 +150,7 @@ const MyProfile = () => {
     setMessage('');
   };
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <DashboardLayout>
         <div className="profile-container">
@@ -405,73 +408,6 @@ const MyProfile = () => {
               </div>
             </div>
 
-              {/* Google Account Integration Section */}
-              <div className="profile-section">
-                <div className="profile-section-header">
-                  <div className="profile-section-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                    </svg>
-                  </div>
-                  <h2>Google Integration</h2>
-                </div>
-                <div className="profile-fields">
-                  <div className="profile-field">
-                                         <label>Google Account Status</label>
-                     <div className="profile-value">
-                       {googleAccessToken ? (
-                        <div className="google-connected">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                          </svg>
-                          Connected
-                        </div>
-                      ) : (
-                        <div className="google-not-connected">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z"/>
-                          </svg>
-                          Not Connected
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                                     <div className="profile-field">
-                     <label>Task Sync</label>
-                     <div className="profile-value">
-                       {googleAccessToken ? (
-                        <span className="sync-enabled">Tasks will sync to Google Tasks</span>
-                      ) : (
-                        <span className="sync-disabled">Connect Google account to sync tasks</span>
-                      )}
-                    </div>
-                  </div>
-                                     {!googleAccessToken && (
-                    <div className="profile-field">
-                      <label>Connect Google Account</label>
-                      <div className="profile-value">
-                                                 <button 
-                           className="connect-google-btn"
-                           onClick={() => {
-                             // Trigger Google OAuth flow
-                             if (window.google && window.google.accounts) {
-                               window.google.accounts.id.prompt();
-                             } else {
-                               // Fallback: redirect to login with Google
-                               window.location.href = '/login?google=true';
-                             }
-                           }}
-                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                          </svg>
-                          Connect Google Account
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-            </div>
           </div>
         </div>
       </div>

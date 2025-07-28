@@ -111,6 +111,11 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    if (!targetDate) {
+      setError("Target End Date is required.");
+      setLoading(false);
+      return;
+    }
     // Submit button animation
     const submitBtn = e.target.querySelector('.modal-submit');
     gsap.to(submitBtn, {
@@ -194,8 +199,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             <label><span className="label-row">Project</span>
               <input type="text" placeholder="Select Project" value={project} onChange={e => setProject(e.target.value)} />
             </label>
-            <label><span className="label-row">Target End Date</span>
-              <input type="date" placeholder="Select a date" value={targetDate} onChange={e => setTargetDate(e.target.value)} />
+            <label><span className="label-row">Target End Date<span className="required">*</span></span>
+              <input type="date" placeholder="Select a date" value={targetDate} onChange={e => setTargetDate(e.target.value)} required />
             </label>
           </div>
           <div className="modal-row radio-row">
