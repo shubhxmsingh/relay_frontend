@@ -370,7 +370,7 @@ const Task = () => {
             </button>
           </div>
           <div className="task-action-buttons">
-            <button className="task-export-btn">Export Data1</button>
+            <button className="task-export-btn">Export Data</button>
             <button className="task-bulk-btn" onClick={() => setShowBulkUpload(true)}>Bulk Upload</button>
             <button className="task-transfer-btn" onClick={()=> setShowTransferTask(true)}>Transfer Task</button>
             <button className="task-create-btn" onClick={() => setShowAddTask(true)}>Create New Task</button>

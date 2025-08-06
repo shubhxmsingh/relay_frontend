@@ -1,6 +1,6 @@
-# TaskBoard Application
+# TaskBoard Application (Karma)
 
-A modern, responsive task management dashboard built with React.
+
 
 ## Features
 
