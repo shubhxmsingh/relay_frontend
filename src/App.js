@@ -11,6 +11,7 @@ import Project from './pages/Project';
 import CreateUser from './pages/CreateUser';
 import MyProfile from './pages/MyProfile';
 import GoogleCallback from './components/GoogleCallback';
+import YesNo from './pages/YesNo';
 import NotFound404 from './pages/NotFound404';
 
 // Auth check using /me endpoint and cookie
@@ -77,6 +78,11 @@ function App() {
         <Route path="/project" element={
           <PrivateRoute>
             <Project />
+          </PrivateRoute>
+        } />
+        <Route path="/yesno" element={
+          <PrivateRoute>
+            <YesNo />
           </PrivateRoute>
         } />
         <Route path="/create-user" element={<CreateUser />} />
