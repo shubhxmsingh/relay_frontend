@@ -1,25 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 
 const CreateUser = () => {
   const [form, setForm] = useState({
-    EmpCode: '',
-    FirstName: '',
-    LastName: '',
-    Role: '',
-    Location: '',
-    department_id: '',
-    ContactNo: '',
-    email: '',
-    password: ''
+    EmpCode: "",
+    FirstName: "",
+    LastName: "",
+    Role: "",
+    Location: "",
+    department_id: "",
+    ContactNo: "",
+    email: "",
+    password: "",
   });
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState("");
   const [departments, setDepartments] = useState([]);
 
   useEffect(() => {
     // Fetch departments from backend
     const fetchDepartments = async () => {
       try {
-        const res = await fetch('http://localhost:5000/api/auth/departments');
+        const res = await fetch(
+          `${process.env.REACT_APP_BASE_URL}api/auth/departments`
+        );
         const data = await res.json();
         setDepartments(data);
       } catch (err) {
@@ -29,81 +31,160 @@ const CreateUser = () => {
     fetchDepartments();
   }, []);
 
-  const handleChange = e => {
+  const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async e => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setMessage('');
+    setMessage("");
     try {
-      const response = await fetch('http://localhost:5000/api/users/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(form)
-      });
+      const response = await fetch(
+        `${process.env.REACT_APP_BASE_URL}api/users/create`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(form),
+        }
+      );
       const data = await response.json();
       if (response.ok) {
         setMessage(data.message);
         setForm({
-          EmpCode: '', FirstName: '', LastName: '', Role: '', Location: '', department_id: '', ContactNo: '', email: '', password: ''
+          EmpCode: "",
+          FirstName: "",
+          LastName: "",
+          Role: "",
+          Location: "",
+          department_id: "",
+          ContactNo: "",
+          email: "",
+          password: "",
         });
       } else {
-        setMessage(data.message || 'Error creating user');
+        setMessage(data.message || "Error creating user");
       }
     } catch (err) {
-      setMessage('Network error');
+      setMessage("Network error");
     }
   };
 
   return (
-    <div style={{ maxWidth: 500, margin: '40px auto', padding: 20, border: '1px solid #ccc', borderRadius: 8 }}>
+    <div
+      style={{
+        maxWidth: 500,
+        margin: "40px auto",
+        padding: 20,
+        border: "1px solid #ccc",
+        borderRadius: 8,
+      }}
+    >
       <h2>Create User</h2>
       <form onSubmit={handleSubmit}>
         <div>
-          <label>EmpCode:</label><br />
-          <input name="EmpCode" value={form.EmpCode} onChange={handleChange} required />
+          <label>EmpCode:</label>
+          <br />
+          <input
+            name="EmpCode"
+            value={form.EmpCode}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>First Name:</label><br />
-          <input name="FirstName" value={form.FirstName} onChange={handleChange} required />
+          <label>First Name:</label>
+          <br />
+          <input
+            name="FirstName"
+            value={form.FirstName}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Last Name:</label><br />
-          <input name="LastName" value={form.LastName} onChange={handleChange} required />
+          <label>Last Name:</label>
+          <br />
+          <input
+            name="LastName"
+            value={form.LastName}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Role:</label><br />
-          <input name="Role" value={form.Role} onChange={handleChange} required />
+          <label>Role:</label>
+          <br />
+          <input
+            name="Role"
+            value={form.Role}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Location:</label><br />
-          <input name="Location" value={form.Location} onChange={handleChange} required />
+          <label>Location:</label>
+          <br />
+          <input
+            name="Location"
+            value={form.Location}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Department:</label><br />
-          <select name="department_id" value={form.department_id} onChange={handleChange} required>
+          <label>Department:</label>
+          <br />
+          <select
+            name="department_id"
+            value={form.department_id}
+            onChange={handleChange}
+            required
+          >
             <option value="">Select Department</option>
-            {departments.map(dept => (
-              <option key={dept.id} value={dept.id}>{dept.name}</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.name}
+              </option>
             ))}
           </select>
         </div>
         <div>
-          <label>Contact No.:</label><br />
-          <input name="ContactNo" value={form.ContactNo} onChange={handleChange} required />
+          <label>Contact No.:</label>
+          <br />
+          <input
+            name="ContactNo"
+            value={form.ContactNo}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Email:</label><br />
-          <input name="email" type="email" value={form.email} onChange={handleChange} required />
+          <label>Email:</label>
+          <br />
+          <input
+            name="email"
+            type="email"
+            value={form.email}
+            onChange={handleChange}
+            required
+          />
         </div>
         <div>
-          <label>Password:</label><br />
-          <input name="password" type="password" value={form.password} onChange={handleChange} required />
+          <label>Password:</label>
+          <br />
+          <input
+            name="password"
+            type="password"
+            value={form.password}
+            onChange={handleChange}
+            required
+          />
         </div>
-        <button type="submit" style={{ marginTop: 12 }}>Create User</button>
+        <button type="submit" style={{ marginTop: 12 }}>
+          Create User
+        </button>
       </form>
       {message && <div style={{ marginTop: 16 }}>{message}</div>}
     </div>
