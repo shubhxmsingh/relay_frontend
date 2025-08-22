@@ -67,7 +67,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           const u = JSON.parse(stored);
           setCurrentUserId(u.userId || u.id || u.sub || null);
         } else {
-          fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
+          fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
             .then(r => r.json())
             .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
             .catch(() => {});
@@ -161,7 +161,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     }
 
     try {
-      const response = await fetch('http://localhost:5000/api/task/createTask', {
+      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/createTask`, {
         method: 'POST',
         body: formData,
         credentials: 'include',

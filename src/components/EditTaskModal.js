@@ -145,7 +145,7 @@ const EditTaskModal = ({
           JSON.parse(localStorage.getItem("user"))?.id,
       };
       
-      const response = await fetch(`http://localhost:5000/api/task/${task.id}`, {
+      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${task.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

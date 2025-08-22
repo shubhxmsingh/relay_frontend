@@ -86,7 +86,7 @@ const TaskBoard = () => {
       });
 
     if (!userId) return;
-    fetch(`http://localhost:5000/api/task/myTask/${userId}`, { credentials: 'include' })
+    fetch(`${process.env.REACT_APP_BASE_URL}api/task/myTask/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -415,7 +415,7 @@ const TaskBoard = () => {
                     setSuccessMessage("Task status updated successfully!");
                     setShowSuccess(true);
                     try {
-                      const res = await fetch(`http://localhost:5000/api/task/${actionTask.id}`, {
+                      const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({

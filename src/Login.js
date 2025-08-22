@@ -95,18 +95,21 @@ const Login = ({ onLogin }) => {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
-        credentials: 'include',,
+          credentials: "include",
         }
       );
       const data = await response.json();
       if (response.ok) {
-        setError('Login successful!');
+        setError("Login successful!");
         // Prefer cookie-based auth; fetch current user info
         try {
-          const meRes = await fetch('http://localhost:5000/api/auth/me', { credentials: 'include' });
+          const meRes = await fetch(
+            `${process.env.REACT_APP_BASE_URL}api/auth/me`,
+            { credentials: "include" }
+          );
           const meData = await meRes.json();
           if (meRes.ok && meData.user) {
-            localStorage.setItem('user', JSON.stringify(meData.user));
+            localStorage.setItem("user", JSON.stringify(meData.user));
           }
         } catch {}
         if (onLogin) {

@@ -142,7 +142,7 @@ const Task = () => {
 
   useEffect(() => {
     if (!userId) return;
-    fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
+    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -265,7 +265,7 @@ const Task = () => {
     setSuccessMessage("Task updated successfully!");
     setShowSuccess(true);
     // Refresh tasks list
-    fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
+    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -288,7 +288,7 @@ const Task = () => {
     setShowSuccess(true);
     // Refresh tasks list
     if (userId) {
-      fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
+      fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
         .then(res => res.json())
         .then(data => {
           let tasksArr = [];
