@@ -1,13 +1,13 @@
-import React, { useState, useRef } from 'react';
-import * as XLSX from 'xlsx';
-import './BulkUploadModal.css';
+import React, { useState, useRef } from "react";
+import * as XLSX from "xlsx";
+import "./BulkUploadModal.css";
 
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const [file, setFile] = useState(null);
   const [previewData, setPreviewData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef(null);
 
@@ -17,19 +17,19 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
 
     // Validate file type
     const validTypes = [
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-excel',
-      'text/csv'
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.ms-excel",
+      "text/csv",
     ];
 
     if (!validTypes.includes(selectedFile.type)) {
-      setError('Please upload a valid Excel file (.xlsx, .xls) or CSV file');
+      setError("Please upload a valid Excel file (.xlsx, .xls) or CSV file");
       return;
     }
 
     setFile(selectedFile);
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
     setPreviewData([]);
 
     // Read and preview the file
@@ -37,7 +37,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
     reader.onload = (event) => {
       try {
         const data = new Uint8Array(event.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
+        const workbook = XLSX.read(data, { type: "array" });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
         const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
@@ -46,7 +46,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         const processedData = processExcelData(jsonData);
         setPreviewData(processedData);
       } catch (err) {
-        setError('Error reading file. Please check the file format.');
+        setError("Error reading file. Please check the file format.");
       }
     };
     reader.readAsArrayBuffer(selectedFile);
@@ -54,7 +54,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
 
   const processExcelData = (jsonData) => {
     if (jsonData.length < 2) {
-      setError('File must contain at least a header row and one data row');
+      setError("File must contain at least a header row and one data row");
       return [];
     }
 
@@ -64,60 +64,62 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
     return dataRows.map((row, index) => {
       const task = {};
       headers.forEach((header, colIndex) => {
-        const value = row[colIndex] || '';
-        const cleanHeader = header ? header.toString().trim().toLowerCase() : '';
-        
+        const value = row[colIndex] || "";
+        const cleanHeader = header
+          ? header.toString().trim().toLowerCase()
+          : "";
+
         switch (cleanHeader) {
-          case 'title':
-          case 'task name':
-          case 'taskname':
+          case "title":
+          case "task name":
+          case "taskname":
             task.title = value;
             break;
-          case 'description':
-          case 'desc':
+          case "description":
+          case "desc":
             task.description = value;
             break;
-          case 'assigned_to':
-          case 'assigned to':
-          case 'assignedto':
-          case 'employee':
-          case 'employee name':
+          case "assigned_to":
+          case "assigned to":
+          case "assignedto":
+          case "employee":
+          case "employee name":
             task.assigned_to = value;
             break;
-          case 'target_date':
-          case 'target date':
-          case 'targetdate':
-          case 'due date':
-          case 'duedate':
+          case "target_date":
+          case "target date":
+          case "targetdate":
+          case "due date":
+          case "duedate":
             task.target_date = value;
             break;
-          case 'task_type':
-          case 'task type':
-          case 'tasktype':
-          case 'type':
+          case "task_type":
+          case "task type":
+          case "tasktype":
+          case "type":
             task.task_type = value;
             break;
-          case 'project':
+          case "project":
             task.project = value;
             break;
-          case 'department':
-          case 'department_id':
-          case 'department id':
+          case "department":
+          case "department_id":
+          case "department id":
             task.department = value;
             break;
-          case 'status':
-            task.status = value || 'Pending';
+          case "status":
+            task.status = value || "Pending";
             break;
-          case 'kpi':
+          case "kpi":
             task.kpi = value;
             break;
         }
       });
-      
+
       return {
         ...task,
         rowIndex: index + 2, // Excel row number (1-based, +1 for header)
-        isValid: validateTask(task)
+        isValid: validateTask(task),
       };
     });
   };
@@ -128,47 +130,50 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
 
   const handleUpload = async () => {
     if (!file || previewData.length === 0) {
-      setError('Please select a file and ensure it contains valid data');
+      setError("Please select a file and ensure it contains valid data");
       return;
     }
 
-    const validTasks = previewData.filter(task => task.isValid);
+    const validTasks = previewData.filter((task) => task.isValid);
     if (validTasks.length === 0) {
-      setError('No valid tasks found. Please check your data format.');
+      setError("No valid tasks found. Please check your data format.");
       return;
     }
 
     setLoading(true);
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
 
     try {
       const formData = new FormData();
-      formData.append('file', file);
-      formData.append('tasks', JSON.stringify(validTasks));
+      formData.append("file", file);
+      formData.append("tasks", JSON.stringify(validTasks));
 
-      const response = await fetch('http://localhost:5000/api/task/bulkUpload', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
+      const response = await fetch(
+        `${process.env.REACT_APP_BASE_URL}api/task/bulkUpload`,
+        {
+          method: "POST",
+          body: formData,
+          credentials: "include",
+        }
+      );
 
       const result = await response.json();
 
       if (response.ok) {
         setSuccess(`Successfully uploaded ${result.createdCount} tasks!`);
         setUploadProgress(100);
-        
+
         // Close modal after a delay
         setTimeout(() => {
           if (onBulkUploadSuccess) onBulkUploadSuccess();
           handleClose();
         }, 2000);
       } else {
-        setError(result.message || 'Upload failed');
+        setError(result.message || "Upload failed");
       }
     } catch (err) {
-      setError('Network error. Please try again.');
+      setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -177,27 +182,57 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const handleClose = () => {
     setFile(null);
     setPreviewData([]);
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
     setUploadProgress(0);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
     onClose();
   };
 
   const downloadTemplate = () => {
     const template = [
-      ['Title', 'Description', 'Assigned_To', 'Target_Date', 'Task_Type', 'Project', 'Department', 'Status', 'KPI'],
-      ['Sample Task 1', 'This is a sample task description', 'John Doe', '2024-01-15', 'Development', 'Project A', 'IT', 'Pending', 'High'],
-      ['Sample Task 2', 'Another sample task', 'Jane Smith', '2024-01-20', 'Design', 'Project B', 'Design', 'Planned', 'Medium']
+      [
+        "Title",
+        "Description",
+        "Assigned_To",
+        "Target_Date",
+        "Task_Type",
+        "Project",
+        "Department",
+        "Status",
+        "KPI",
+      ],
+      [
+        "Sample Task 1",
+        "This is a sample task description",
+        "John Doe",
+        "2024-01-15",
+        "Development",
+        "Project A",
+        "IT",
+        "Pending",
+        "High",
+      ],
+      [
+        "Sample Task 2",
+        "Another sample task",
+        "Jane Smith",
+        "2024-01-20",
+        "Design",
+        "Project B",
+        "Design",
+        "Planned",
+        "Medium",
+      ],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(template);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Tasks Template');
-    
-    XLSX.writeFile(wb, 'task_bulk_upload_template.xlsx');
+    XLSX.utils.book_append_sheet(wb, ws, "Tasks Template");
+
+    XLSX.writeFile(wb, "task_bulk_upload_template.xlsx");
   };
 
   if (!open) return null;
@@ -207,7 +242,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       <div className="bulk-upload-modal">
         <div className="bulk-upload-header">
           <h3>Bulk Upload Tasks</h3>
-          <button className="bulk-upload-close" onClick={handleClose}>×</button>
+          <button className="bulk-upload-close" onClick={handleClose}>
+            ×
+          </button>
         </div>
 
         <div className="bulk-upload-content">
@@ -223,7 +260,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
               <div className="upload-placeholder">
                 <div className="upload-icon">📁</div>
                 <p>Click to upload Excel file or drag and drop</p>
-                <p className="upload-hint">Supports .xlsx, .xls, and .csv files</p>
+                <p className="upload-hint">
+                  Supports .xlsx, .xls, and .csv files
+                </p>
               </div>
             </div>
 
@@ -231,7 +270,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
               <button className="template-btn" onClick={downloadTemplate}>
                 📥 Download Template
               </button>
-              <p className="template-hint">Use our template to ensure correct format</p>
+              <p className="template-hint">
+                Use our template to ensure correct format
+              </p>
             </div>
           </div>
 
@@ -255,15 +296,22 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                   </thead>
                   <tbody>
                     {previewData.map((task, index) => (
-                      <tr key={index} className={task.isValid ? 'valid-row' : 'invalid-row'}>
+                      <tr
+                        key={index}
+                        className={task.isValid ? "valid-row" : "invalid-row"}
+                      >
                         <td>{task.rowIndex}</td>
-                        <td>{task.title || 'Missing'}</td>
-                        <td>{task.assigned_to || 'Missing'}</td>
-                        <td>{task.target_date || 'Missing'}</td>
-                        <td>{task.status || 'Pending'}</td>
+                        <td>{task.title || "Missing"}</td>
+                        <td>{task.assigned_to || "Missing"}</td>
+                        <td>{task.target_date || "Missing"}</td>
+                        <td>{task.status || "Pending"}</td>
                         <td>
-                          <span className={`validity-badge ${task.isValid ? 'valid' : 'invalid'}`}>
-                            {task.isValid ? '✓' : '✗'}
+                          <span
+                            className={`validity-badge ${
+                              task.isValid ? "valid" : "invalid"
+                            }`}
+                          >
+                            {task.isValid ? "✓" : "✗"}
                           </span>
                         </td>
                       </tr>
@@ -277,8 +325,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           {loading && (
             <div className="upload-progress">
               <div className="progress-bar">
-                <div 
-                  className="progress-fill" 
+                <div
+                  className="progress-fill"
                   style={{ width: `${uploadProgress}%` }}
                 ></div>
               </div>
@@ -291,12 +339,12 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           <button className="bulk-upload-cancel" onClick={handleClose}>
             Cancel
           </button>
-          <button 
-            className="bulk-upload-submit" 
+          <button
+            className="bulk-upload-submit"
             onClick={handleUpload}
             disabled={loading || previewData.length === 0}
           >
-            {loading ? 'Uploading...' : 'Upload Tasks'}
+            {loading ? "Uploading..." : "Upload Tasks"}
           </button>
         </div>
       </div>
@@ -304,4 +352,4 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   );
 };
 
-export default BulkUploadModal; 
+export default BulkUploadModal;
