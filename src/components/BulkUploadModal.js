@@ -52,6 +52,24 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
     reader.readAsArrayBuffer(selectedFile);
   };
 
+  const toDDMMYYYY = (date) => {
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return date;
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
+  const excelSerialToDDMMYYYY = (serial) => {
+    if (typeof serial !== "number") return serial;
+    // Excel date serial: days since 1899-12-30
+    const millis = (serial - 25569) * 86400 * 1000;
+    const date = new Date(millis);
+    if (isNaN(date.getTime())) return serial;
+    return toDDMMYYYY(date);
+  };
+
   const processExcelData = (jsonData) => {
     if (jsonData.length < 2) {
       setError("File must contain at least a header row and one data row");
@@ -79,6 +97,11 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "desc":
             task.description = value;
             break;
+          case "assigned_email":
+          case "assignee_email":
+          case "assignee email":
+          case "assigned email":
+          case "email":
           case "assigned_to":
           case "assigned to":
           case "assignedto":
@@ -91,7 +114,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "targetdate":
           case "due date":
           case "duedate":
-            task.target_date = value;
+            task.target_date = typeof value === 'number' ? excelSerialToDDMMYYYY(value) : toDDMMYYYY(value);
             break;
           case "task_type":
           case "task type":
@@ -196,8 +219,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       [
         "Title",
         "Description",
-        "Assigned_To",
-        "Target_Date",
+        "Assigned_Email", // Use assignee email for precise matching
+        "Target_Date (DD-MM-YYYY)",
         "Task_Type",
         "Project",
         "Department",
@@ -207,7 +230,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       [
         "Sample Task 1",
         "This is a sample task description",
-        "John Doe",
+        "johndoe@example.com",
         "2024-01-15",
         "Development",
         "Project A",
@@ -218,7 +241,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       [
         "Sample Task 2",
         "Another sample task",
-        "Jane Smith",
+        "janesmith@example.com",
         "2024-01-20",
         "Design",
         "Project B",

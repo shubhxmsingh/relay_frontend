@@ -105,6 +105,9 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
           position: "relative",
           animation: "fadeInModal 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
           overflow: "hidden",
+          maxHeight: "85vh",
+          display: "flex",
+          flexDirection: "column",
         }}
       >
         <button
@@ -153,6 +156,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
             color: "white",
             textAlign: "center",
             position: "relative",
+            flex: "0 0 auto",
           }}
         >
           <h2
@@ -182,6 +186,8 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
           style={{
             padding: "32px",
             background: "#fafbfc",
+            flex: "1 1 auto",
+            overflowY: "auto",
           }}
         >
           <table
