@@ -137,6 +137,7 @@ const EditTaskModal = ({ open, onClose, onTaskUpdated, task, employees = [] }) =
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(requestBody),
+        credentials: 'include',
       });
 
       if (response.status === 200) {

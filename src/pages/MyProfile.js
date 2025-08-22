@@ -55,7 +55,7 @@ const MyProfile = () => {
         setUser(userData.user);
         setInitials(getInitials(userData.user.FirstName, userData.user.LastName));
         // Fetch extra details
-        const res = await fetch(`http://localhost:5000/api/profile/details/${userData.user.EmpCode}`);
+        const res = await fetch(`http://localhost:5000/api/profile/details/${userData.user.EmpCode}`, { credentials: 'include' });
         const data = await res.json();
         setExtra({
           dob: data.dob || '',
@@ -116,13 +116,14 @@ const MyProfile = () => {
       const response = await fetch('http://localhost:5000/api/profile/save-details', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ EmpCode: user.EmpCode, ...extra })
+        body: JSON.stringify({ EmpCode: user.EmpCode, ...extra }),
+        credentials: 'include'
       });
       const data = await response.json();
       if (data.success) {
         setEditMode(false);
         setMessage('Profile details saved successfully!');
-        const res = await fetch(`http://localhost:5000/api/profile/details/${user.EmpCode}`);
+        const res = await fetch(`http://localhost:5000/api/profile/details/${user.EmpCode}`, { credentials: 'include' });
         const newData = await res.json();
         setExtra({
           dob: newData.dob || '',

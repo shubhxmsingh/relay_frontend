@@ -21,6 +21,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   useEffect(() => {
     if (open) {
@@ -58,6 +59,19 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           console.error('Failed to fetch employees', err);
           setLoadingEmployees(false);
         });
+      // Get current user id
+      try {
+        const stored = localStorage.getItem('user');
+        if (stored) {
+          const u = JSON.parse(stored);
+          setCurrentUserId(u.userId || u.id || u.sub || null);
+        } else {
+          fetch('http://localhost:5000/api/auth/me', { credentials: 'include' })
+            .then(r => r.json())
+            .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
+            .catch(() => {});
+        }
+      } catch {}
     } else {
       // Hide modal with animation
       gsap.to(contentRef.current, {
@@ -134,8 +148,10 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     formData.append('target_date', targetDate);
     formData.append('description', description);
     formData.append('assigned_to', selectedEmployee);
-    // You may want to set these as needed:
-    formData.append('created_by', '1'); // Replace with actual user id if available
+    // Set creator from logged-in user
+    if (currentUserId) {
+      formData.append('created_by', String(currentUserId));
+    }
     formData.append('department_id', '1'); // Replace as needed
     formData.append('status', 'Pending'); // Default status
     formData.append('kpi', ''); // Set as needed
@@ -147,6 +163,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       const response = await fetch('http://localhost:5000/api/task/createTask', {
         method: 'POST',
         body: formData,
+        credentials: 'include',
       });
 
       if (response.status === 201) {

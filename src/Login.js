@@ -85,17 +85,22 @@ const Login = ({ onLogin }) => {
       const response = await fetch('http://localhost:5000/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, password }),
+        credentials: 'include',
       });
       const data = await response.json();
       if (response.ok) {
-        setToken(data.token);
         setError('Login successful!');
-        // Decode token to get user info
-        const user = jwtDecode(data.token);
-        localStorage.setItem('user', JSON.stringify(user));
+        // Prefer cookie-based auth; fetch current user info
+        try {
+          const meRes = await fetch('http://localhost:5000/api/auth/me', { credentials: 'include' });
+          const meData = await meRes.json();
+          if (meRes.ok && meData.user) {
+            localStorage.setItem('user', JSON.stringify(meData.user));
+          }
+        } catch {}
         if (onLogin) {
-          onLogin(data.token);
+          onLogin();
         } else {
           navigate('/dashboard');
         }

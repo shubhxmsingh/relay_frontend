@@ -125,7 +125,7 @@ const Task = () => {
 
   useEffect(() => {
     if (!userId) return;
-    fetch(`http://localhost:5000/api/task/user/${userId}`)
+    fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -134,8 +134,8 @@ const Task = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by TGT descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        // Sort by target_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
         setTasks(tasksArr);
         setFilteredTasks(tasksArr);
       })
@@ -216,6 +216,7 @@ const Task = () => {
       body: JSON.stringify({
         currentUserId: userId
       }),
+      credentials: 'include',
     })
     .then(res => {
       if (!res.ok) {
@@ -236,7 +237,7 @@ const Task = () => {
     setSuccessMessage('Task updated successfully!');
     setShowSuccess(true);
     // Refresh tasks list
-    fetch(`http://localhost:5000/api/task/user/${userId}`)
+    fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -245,8 +246,8 @@ const Task = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by TGT descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        // Sort by target_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
         setTasks(tasksArr);
       })
       .catch(err => {
@@ -259,7 +260,7 @@ const Task = () => {
     setShowSuccess(true);
     // Refresh tasks list
     if (userId) {
-      fetch(`http://localhost:5000/api/task/user/${userId}`)
+      fetch(`http://localhost:5000/api/task/user/${userId}`, { credentials: 'include' })
         .then(res => res.json())
         .then(data => {
           let tasksArr = [];
@@ -268,8 +269,8 @@ const Task = () => {
           } else if (data && Array.isArray(data.tasks)) {
             tasksArr = data.tasks;
           }
-          // Sort by TGT descending (newest first)
-          tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+          // Sort by target_date descending (newest first)
+          tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
           setTasks(tasksArr);
           setFilteredTasks(tasksArr);
         })

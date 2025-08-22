@@ -69,7 +69,7 @@ const TaskBoard = () => {
       });
 
     if (!userId) return;
-    fetch(`http://localhost:5000/api/task/myTask/${userId}`)
+    fetch(`http://localhost:5000/api/task/myTask/${userId}`, { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         let tasksArr = [];
@@ -78,8 +78,8 @@ const TaskBoard = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by TGT descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        // Sort by target_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
         setTasks(tasksArr);
       })
       .catch(() => setTasks([]));
@@ -98,7 +98,7 @@ const TaskBoard = () => {
 
   const filteredTasks = selectedStatus === 'All'
     ? (Array.isArray(tasks) ? tasks : [])
-    : (Array.isArray(tasks) ? tasks.filter(task => task.status === selectedStatus) : []);
+    : (Array.isArray(tasks) ? tasks.filter(task => (task.status || '').toLowerCase() === selectedStatus.toLowerCase()) : []);
 
   // Handle action button click
   const handleActionClick = (task) => {
@@ -135,6 +135,7 @@ const TaskBoard = () => {
       body: JSON.stringify({
         currentUserId: userId
       }),
+      credentials: 'include',
     })
     .then(res => {
       if (!res.ok) {
@@ -352,7 +353,8 @@ const TaskBoard = () => {
                           ...actionTask,
                           status: newStatus,
                           currentUserId: userId
-                        })
+                        }),
+                        credentials: 'include'
                       });
                       if (!res.ok) {
                         throw new Error('Failed to update status');
