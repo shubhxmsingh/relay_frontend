@@ -61,7 +61,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     })
       .then((res) => res.json())
       .then((data) => {
-        if (data.user) setUser(data.user);
+        if (data.user) {
+          setUser(data.user);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching user data:', err);
       });
   }, []);
 
@@ -105,6 +110,9 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     setUserMenuOpen(false);
     localStorage.removeItem("isLoggedIn");
     localStorage.removeItem("user"); // Remove user info on logout
+    // Clear remember me data on logout
+    localStorage.removeItem("rememberMe");
+    localStorage.removeItem("rememberedEmail");
     navigate("/");
   };
 
@@ -136,14 +144,20 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     confirmPassword,
   }) => {
     try {
-      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      // Use the current user state instead of localStorage
+      if (!user || !user.userId) {
+        window.alert("User information not available. Please refresh the page.");
+        return;
+      }
+
       const res = await fetch(
         `${process.env.REACT_APP_BASE_URL}api/auth/change-password`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: 'include', // Include cookies for authentication
           body: JSON.stringify({
-            userId: user.userId, // or user.EmpCode if your backend expects that
+            userId: user.userId,
             oldPassword,
             newPassword,
             confirmPassword,
@@ -184,7 +198,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
                   alt="V Mart Logo"
                   className="sidebar-logo"
                 />
-                <span className="sidebar-title">TaskBoard</span>
+                <span className="sidebar-title">Karma</span>
               </div>
             )}
             {!isMobile && (

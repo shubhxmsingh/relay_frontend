@@ -131,17 +131,9 @@ function LoginWrapper({ setLoggedIn }) {
   const location = useLocation();
   const from = location.state?.from?.pathname || "/mytask";
 
-  const handleLogin = async (email, password) => {
-    const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ email, password }),
-    });
-    if (res.ok) {
-      setLoggedIn(true);
-      window.location.replace(from);
-    }
+  const handleLogin = () => {
+    setLoggedIn(true);
+    window.location.replace(from);
   };
 
   return <Login onLogin={handleLogin} />;

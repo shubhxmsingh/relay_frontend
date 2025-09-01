@@ -86,8 +86,14 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         const cleanHeader = header
           ? header.toString().trim().toLowerCase()
           : "";
+        // Normalize headers: remove parenthetical hints and unify separators
+        const headerKey = cleanHeader
+          .replace(/\(.*?\)/g, "") // remove anything in parentheses
+          .replace(/\s+/g, " ")
+          .replace(/[\s]+/g, "_") // convert spaces to underscores
+          .trim();
 
-        switch (cleanHeader) {
+        switch (headerKey) {
           case "title":
           case "task name":
           case "taskname":
@@ -99,20 +105,20 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             break;
           case "assigned_email":
           case "assignee_email":
-          case "assignee email":
-          case "assigned email":
+          case "assignee_email":
+          case "assigned_email":
           case "email":
           case "assigned_to":
-          case "assigned to":
+          case "assigned_to":
           case "assignedto":
           case "employee":
-          case "employee name":
+          case "employee_name":
             task.assigned_to = value;
             break;
           case "target_date":
-          case "target date":
+          case "target_date":
           case "targetdate":
-          case "due date":
+          case "due_date":
           case "duedate":
             task.target_date = typeof value === 'number' ? excelSerialToDDMMYYYY(value) : toDDMMYYYY(value);
             break;
@@ -127,7 +133,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             break;
           case "department":
           case "department_id":
-          case "department id":
+          case "department_id":
             task.department = value;
             break;
           case "status":

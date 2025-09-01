@@ -1,16 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { gsap } from 'gsap';
 
-const memberOptions = [
-  { value: 'alice', label: 'Alice' },
-  { value: 'bob', label: 'Bob' },
-  { value: 'charlie', label: 'Charlie' },
-];
-
-const AddGroupModal = ({ open, onClose, onAddGroup }) => {
+const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => {
   const [groupName, setGroupName] = useState('');
   const [description, setDescription] = useState('');
   const [members, setMembers] = useState([]);
+  const [employeeOptions, setEmployeeOptions] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [userError, setUserError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [notificationPreferences, setNotificationPreferences] = useState({
+    email: true,
+    push: false,
+    sms: false
+  });
+  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
+  const [inviteEmails, setInviteEmails] = useState(''); // For external invites
   const modalRef = useRef(null);
 
   useEffect(() => {
@@ -23,13 +28,96 @@ const AddGroupModal = ({ open, onClose, onAddGroup }) => {
     }
   }, [open]);
 
+  // Fetch all users for the members multi-select
+  useEffect(() => {
+    const fetchEmployees = async () => {
+      setLoadingUsers(true);
+      setUserError('');
+      try {
+        const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`, { credentials: 'include' });
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          const opts = data.map((u) => ({
+            value: String(u.id),
+            label: `${u.FirstName || ''} ${u.LastName || ''}`.trim() + (u.email ? ` (${u.email})` : ''),
+            email: u.email,
+            department: u.department_id
+          }));
+          setEmployeeOptions(opts);
+        } else {
+          setEmployeeOptions([]);
+        }
+      } catch (e) {
+        setUserError('Failed to load users');
+        setEmployeeOptions([]);
+      } finally {
+        setLoadingUsers(false);
+      }
+    };
+    fetchEmployees();
+  }, []);
+
+  // Pre-fill fields when editing
+  useEffect(() => {
+    if (open && initialData) {
+      setGroupName(initialData.groupName || '');
+      setDescription(initialData.description || '');
+      setMembers(Array.isArray(initialData.members) ? initialData.members.map(String) : []);
+      if (initialData.notificationPreferences) {
+        setNotificationPreferences(initialData.notificationPreferences);
+      }
+    } else if (open && !initialData) {
+      setGroupName('');
+      setDescription('');
+      setMembers([]);
+      setNotificationPreferences({ email: true, push: false, sms: false });
+      setInviteEmails('');
+    }
+  }, [open, initialData]);
+
+  // Filter employees based on search query
+  const filteredEmployees = employeeOptions.filter(emp => 
+    emp.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    emp.email?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const handleAddMember = (memberId) => {
+    if (!members.includes(memberId)) {
+      setMembers(prev => [...prev, memberId]);
+    }
+  };
+
+  const handleRemoveMember = (memberId) => {
+    setMembers(prev => prev.filter(id => id !== memberId));
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!groupName || !description || members.length === 0) return;
-    onAddGroup({ groupName, description, members });
+    
+    const memberLabels = employeeOptions
+      .filter(opt => members.includes(opt.value))
+      .map(opt => opt.label);
+    
+    const payload = { 
+      groupName, 
+      description, 
+      members, 
+      memberLabels,
+      notificationPreferences,
+      inviteEmails: inviteEmails.split(',').map(email => email.trim()).filter(Boolean)
+    };
+    
+    if (onSubmit) onSubmit(payload);
+    else if (onAddGroup) onAddGroup(payload);
+    
+    // Reset form
     setGroupName('');
     setDescription('');
     setMembers([]);
+    setNotificationPreferences({ email: true, push: false, sms: false });
+    setInviteEmails('');
+    setSearchQuery('');
     onClose();
   };
 
@@ -37,10 +125,16 @@ const AddGroupModal = ({ open, onClose, onAddGroup }) => {
 
   return (
     <div style={{
-      position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
+      position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', 
+      background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
       display: 'flex', alignItems: 'center', justifyContent: 'center'
     }}>
-      <div ref={modalRef} style={{ background: '#fff', borderRadius: 24, width: 480, maxWidth: '95vw', padding: 0, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05)', position: 'relative', overflow: 'hidden' }}>
+      <div ref={modalRef} style={{ 
+        background: '#fff', borderRadius: 24, width: 600, maxWidth: '95vw', 
+        padding: 0, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05)', 
+        position: 'relative', overflow: 'hidden', maxHeight: '90vh'
+      }}>
+        {/* Header */}
         <button onClick={onClose} style={{ 
           position: 'absolute', 
           top: 20, 
@@ -74,6 +168,7 @@ const AddGroupModal = ({ open, onClose, onAddGroup }) => {
           e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.15)';
         }}
         >×</button>
+        
         <div style={{
           background: 'linear-gradient(135deg, #6c757d 0%, #868e96 100%)',
           padding: '32px 32px 24px 32px',
@@ -81,53 +176,247 @@ const AddGroupModal = ({ open, onClose, onAddGroup }) => {
           textAlign: 'center',
           position: 'relative'
         }}>
-          <h2 style={{ textAlign: 'center', margin: 0, fontWeight: 700, fontSize: '1.5rem', letterSpacing: '0.02em', textShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>Add Group</h2>
+          <h2 style={{ textAlign: 'center', margin: 0, fontWeight: 700, fontSize: '1.5rem', letterSpacing: '0.02em', textShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
+            {initialData ? 'Edit Group' : 'Create New Group'}
+          </h2>
           <div style={{ textAlign: 'center', color: 'rgba(255, 255, 255, 0.9)', marginBottom: 0, marginTop: 8, fontSize: '0.9rem', fontWeight: 400 }}>
-            Add the required details for Creating New Group
+            {initialData ? 'Update group details and member settings' : 'Set up a new group with enhanced member management'}
           </div>
         </div>
-        <div style={{ padding: '32px', background: '#fafbfc' }}>
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ fontWeight: 500 }}>Group Name <span style={{ color: 'red' }}>*</span></label>
-            <input
-              type="text"
-              value={groupName}
-              onChange={e => setGroupName(e.target.value)}
-              placeholder="Add Group Name"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #ccc', marginTop: 6, fontSize: 16 }}
-              required
-            />
-          </div>
-          <div style={{ marginBottom: 18 }}>
-            <label style={{ fontWeight: 500 }}>Description <span style={{ color: 'red' }}>*</span></label>
-            <textarea
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Add Description"
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #ccc', marginTop: 6, fontSize: 16, minHeight: 80 }}
-              required
-            />
-          </div>
-          <div style={{ marginBottom: 24 }}>
-            <label style={{ fontWeight: 500 }}>Add Members <span style={{ color: 'red' }}>*</span></label>
-            <select
-              multiple
-              value={members}
-              onChange={e => setMembers(Array.from(e.target.selectedOptions, option => option.value))}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #ccc', marginTop: 6, fontSize: 16 }}
-              required
+
+        <div style={{ padding: '32px', background: '#fafbfc', maxHeight: 'calc(90vh - 120px)', overflowY: 'auto' }}>
+          <form onSubmit={handleSubmit}>
+            {/* Basic Information */}
+            <div style={{ marginBottom: 24 }}>
+              <h3 style={{ margin: '0 0 16px 0', color: '#374151', fontSize: '1.1rem' }}>Basic Information</h3>
+              
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontWeight: 500, display: 'block', marginBottom: 6 }}>Group Name <span style={{ color: 'red' }}>*</span></label>
+                <input
+                  type="text"
+                  value={groupName}
+                  onChange={e => setGroupName(e.target.value)}
+                  placeholder="Enter group name"
+                  style={{ width: '100%', padding: '12px 16px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, transition: 'border-color 0.2s' }}
+                  required
+                />
+              </div>
+
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontWeight: 500, display: 'block', marginBottom: 6 }}>Description <span style={{ color: 'red' }}>*</span></label>
+                <textarea
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="Describe the purpose of this group"
+                  style={{ width: '100%', padding: '12px 16px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, minHeight: 80, resize: 'vertical' }}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Member Management */}
+            <div style={{ marginBottom: 24 }}>
+              <h3 style={{ margin: '0 0 16px 0', color: '#374151', fontSize: '1.1rem' }}>Member Management</h3>
+              
+              {/* Search and Add Members */}
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontWeight: 500, display: 'block', marginBottom: 6 }}>Search & Add Members <span style={{ color: 'red' }}>*</span></label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search employees by name or email..."
+                    style={{ width: '100%', padding: '12px 16px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16 }}
+                  />
+                  {searchQuery && (
+                    <div style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      background: 'white',
+                      border: '1px solid #d1d5db',
+                      borderRadius: 8,
+                      maxHeight: 200,
+                      overflowY: 'auto',
+                      zIndex: 1000,
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+                    }}>
+                      {filteredEmployees
+                        .filter(emp => !members.includes(emp.value))
+                        .slice(0, 10)
+                        .map(emp => (
+                          <div
+                            key={emp.value}
+                            onClick={() => handleAddMember(emp.value)}
+                            style={{
+                              padding: '12px 16px',
+                              cursor: 'pointer',
+                              borderBottom: '1px solid #f3f4f6',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 12
+                            }}
+                            onMouseOver={e => e.currentTarget.style.background = '#f9fafb'}
+                            onMouseOut={e => e.currentTarget.style.background = 'white'}
+                          >
+                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#6c757d', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.8rem' }}>
+                              {emp.label.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 500 }}>{emp.label.split(' (')[0]}</div>
+                              {emp.email && <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{emp.email}</div>}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* External Invites */}
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontWeight: 500, display: 'block', marginBottom: 6 }}>Invite External Members</label>
+                <input
+                  type="text"
+                  value={inviteEmails}
+                  onChange={e => setInviteEmails(e.target.value)}
+                  placeholder="Enter email addresses separated by commas"
+                  style={{ width: '100%', padding: '12px 16px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16 }}
+                />
+                <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: 4 }}>
+                  External members will receive email invitations
+                </div>
+              </div>
+
+              {/* Current Members */}
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ fontWeight: 500, display: 'block', marginBottom: 6 }}>
+                  Current Members ({members.length})
+                </label>
+                <div style={{
+                  border: '1px solid #d1d5db',
+                  borderRadius: 8,
+                  background: 'white',
+                  maxHeight: 200,
+                  overflowY: 'auto'
+                }}>
+                  {members.length === 0 ? (
+                    <div style={{ padding: '16px', textAlign: 'center', color: '#6b7280' }}>
+                      No members added yet
+                    </div>
+                  ) : (
+                    members.map(memberId => {
+                      const member = employeeOptions.find(opt => opt.value === memberId);
+                      if (!member) return null;
+                      
+                      return (
+                        <div key={memberId} style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '12px 16px',
+                          borderBottom: '1px solid #f3f4f6',
+                          background: '#f9fafb'
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#6c757d', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.8rem' }}>
+                              {member.label.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 500 }}>{member.label.split(' (')[0]}</div>
+                              {member.email && <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{member.email}</div>}
+                            </div>
+                          </div>
+                          
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(memberId)}
+                            style={{
+                              background: '#ef4444',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: 24,
+                              height: 24,
+                              cursor: 'pointer',
+                              fontSize: '0.8rem',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Advanced Settings Toggle */}
+            <div style={{ marginBottom: 24 }}>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#6c757d',
+                  cursor: 'pointer',
+                  fontSize: '0.9rem',
+                  textDecoration: 'underline',
+                  padding: 0
+                }}
+              >
+                {showAdvancedSettings ? 'Hide' : 'Show'} Advanced Settings
+              </button>
+            </div>
+
+            {/* Advanced Settings */}
+            {showAdvancedSettings && (
+              <div style={{ marginBottom: 24, padding: '20px', background: '#f8f9fa', borderRadius: 8 }}>
+                <h4 style={{ margin: '0 0 16px 0', color: '#374151' }}>Notification Preferences</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  {Object.entries(notificationPreferences).map(([key, value]) => (
+                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={value}
+                        onChange={e => setNotificationPreferences(prev => ({ ...prev, [key]: e.target.checked }))}
+                        style={{ width: 16, height: 16 }}
+                      />
+                      <span style={{ textTransform: 'capitalize' }}>{key} Notifications</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <button 
+              type="submit" 
+              style={{ 
+                width: '100%', 
+                background: '#5b7fff', 
+                color: '#fff', 
+                border: 'none', 
+                borderRadius: 8, 
+                padding: '14px 0', 
+                fontWeight: 600, 
+                fontSize: 16, 
+                cursor: 'pointer',
+                transition: 'background-color 0.2s'
+              }}
+              onMouseOver={e => e.currentTarget.style.background = '#4a6bff'}
+              onMouseOut={e => e.currentTarget.style.background = '#5b7fff'}
             >
-              <option value="" disabled>Select options...</option>
-              {memberOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-          <button type="submit" style={{ width: '100%', background: '#5b7fff', color: '#fff', border: 'none', borderRadius: 6, padding: '12px 0', fontWeight: 600, fontSize: 16, cursor: 'pointer' }}>
-            Add Group
-          </button>
-        </form>
+              {initialData ? 'Update Group' : 'Create Group'}
+            </button>
+          </form>
         </div>
       </div>
     </div>

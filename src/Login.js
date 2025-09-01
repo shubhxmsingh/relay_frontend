@@ -21,12 +21,40 @@ const Login = ({ onLogin }) => {
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0);
   const navigate = useNavigate();
 
+  // Load saved email and remember me preference on component mount
+  useEffect(() => {
+    const savedEmail = localStorage.getItem("rememberedEmail");
+    const savedRemember = localStorage.getItem("rememberMe") === "true";
+    
+    if (savedEmail && savedRemember) {
+      setEmail(savedEmail);
+      setRemember(true);
+    }
+  }, []);
+
+  // Save remember me preference when it changes
+  useEffect(() => {
+    if (remember) {
+      localStorage.setItem("rememberMe", "true");
+    } else {
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("rememberedEmail");
+    }
+  }, [remember]);
+
+  // Save email when remember me is checked and email changes
+  useEffect(() => {
+    if (remember && email) {
+      localStorage.setItem("rememberedEmail", email);
+    }
+  }, [email, remember]);
+
   // Dynamic features and thoughts about the app
   const appFeatures = [
     {
       title: "Streamline Your Workflow",
       description:
-        "Manage tasks, collaborate with teams, and boost productivity with our intuitive taskboard platform.",
+        "Manage tasks, collaborate with teams, and boost productivity with our intuitive Karma platform.",
       icon: "⚡",
     },
     {
@@ -94,28 +122,44 @@ const Login = ({ onLogin }) => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, remember }),
           credentials: "include",
         }
       );
       const data = await response.json();
+      
       if (response.ok) {
         setError("Login successful!");
-        // Prefer cookie-based auth; fetch current user info
+        
+        // Verify authentication by calling /me endpoint
         try {
           const meRes = await fetch(
             `${process.env.REACT_APP_BASE_URL}api/auth/me`,
             { credentials: "include" }
           );
           const meData = await meRes.json();
+          
           if (meRes.ok && meData.user) {
             localStorage.setItem("user", JSON.stringify(meData.user));
+            
+            // If remember me is not checked, clear any previously saved data
+            if (!remember) {
+              localStorage.removeItem("rememberMe");
+              localStorage.removeItem("rememberedEmail");
+            }
+            
+            // Call onLogin callback to update parent state
+            if (onLogin) {
+              onLogin();
+            } else {
+              // Fallback navigation if no callback provided
+              navigate("/mytask");
+            }
+          } else {
+            setError("Login successful but authentication verification failed. Please try again.");
           }
-        } catch {}
-        if (onLogin) {
-          onLogin();
-        } else {
-          navigate("/dashboard");
+        } catch (meErr) {
+          setError("Login successful but authentication verification failed. Please try again.");
         }
       } else {
         setError(data.message || "Login failed");
@@ -162,7 +206,7 @@ const Login = ({ onLogin }) => {
             <img src={vmartLogo} alt="V Mart Logo" className="modern-logo" />
             <h1 className="modern-title">Welcome Back</h1>
             <p className="modern-subtitle">
-              Sign in to your V Mart Taskboard account
+              Sign in to your account
             </p>
           </div>
 
@@ -175,7 +219,17 @@ const Login = ({ onLogin }) => {
                 type="email"
                 id="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  const newEmail = e.target.value;
+                  setEmail(newEmail);
+                  // If remember me is checked, update the saved email
+                  if (remember && newEmail) {
+                    localStorage.setItem("rememberedEmail", newEmail);
+                  } else if (remember && !newEmail) {
+                    // If email is cleared and remember me is checked, remove saved email
+                    localStorage.removeItem("rememberedEmail");
+                  }
+                }}
                 autoComplete="username"
                 placeholder="Enter your email"
                 className="modern-input"
@@ -200,7 +254,15 @@ const Login = ({ onLogin }) => {
                 <input
                   type="checkbox"
                   checked={remember}
-                  onChange={() => setRemember(!remember)}
+                  onChange={() => {
+                    const newRemember = !remember;
+                    setRemember(newRemember);
+                    // If unchecking, clear saved data immediately
+                    if (!newRemember) {
+                      localStorage.removeItem("rememberMe");
+                      localStorage.removeItem("rememberedEmail");
+                    }
+                  }}
                   className="modern-checkbox"
                 />
                 <span className="checkmark"></span>

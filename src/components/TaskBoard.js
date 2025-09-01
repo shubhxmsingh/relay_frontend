@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { FaEye } from "react-icons/fa";
+import { FaEye, FaDownload, FaFileCsv, FaFileExcel, FaFileCode } from "react-icons/fa";
 import "./TaskBoard.css";
 import TaskDetailsModal from "./TaskDetailsModal";
 import EditTaskModal from "./EditTaskModal";
@@ -74,6 +74,14 @@ const TaskBoard = () => {
   const [selectedStatusOption, setSelectedStatusOption] = useState(null);
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState("");
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTasks, setSelectedTasks] = useState([]);
+  const [selectAll, setSelectAll] = useState(false);
+  const [bulkCompleteLoading, setBulkCompleteLoading] = useState(false);
+  const [showBulkCompleteModal, setShowBulkCompleteModal] = useState(false);
+  const [bulkCompleteTasks, setBulkCompleteTasks] = useState([]);
 
   useEffect(() => {
     fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
@@ -113,9 +121,28 @@ const TaskBoard = () => {
       });
   }, [userId]);
 
-  const filteredTasks = selectedStatus === 'All'
-    ? (Array.isArray(tasks) ? tasks : [])
-    : (Array.isArray(tasks) ? tasks.filter(task => (task.status || '').toLowerCase() === selectedStatus.toLowerCase()) : []);
+  // Enhanced filtering with search
+  const filteredTasks = React.useMemo(() => {
+    let filtered = selectedStatus === 'All' ? tasks : tasks.filter(task => 
+      (task.status || '').toLowerCase() === selectedStatus.toLowerCase()
+    );
+
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter(task => 
+        (task.title || task.name || '').toLowerCase().includes(query) ||
+        (task.description || '').toLowerCase().includes(query) ||
+        (task.GivenByFirstName || task.FirstName || '').toLowerCase().includes(query) ||
+        (task.GivenByLastName || task.LastName || '').toLowerCase().includes(query) ||
+        (task.GivenByEmail || task.email || '').toLowerCase().includes(query) ||
+        (task.status || '').toLowerCase().includes(query) ||
+        (task.priority || '').toLowerCase().includes(query)
+      );
+    }
+
+    return filtered;
+  }, [tasks, selectedStatus, searchQuery]);
 
   // Handle action button click
   const handleActionClick = (task) => {
@@ -191,6 +218,320 @@ const TaskBoard = () => {
       });
   };
 
+  // Export functions
+  const exportToCSV = (data, filename) => {
+    if (!data || data.length === 0) {
+      alert("No data to export!");
+      return;
+    }
+
+    // Define CSV headers
+    const headers = [
+      "S. No.",
+      "Task Name",
+      "Description",
+      "Status",
+      "Priority",
+      "Target Date",
+      "Created Date",
+      "Ageing",
+      "Given By",
+      "Given By Email",
+      "Assigned To",
+      "Project",
+      "Department"
+    ];
+
+    // Prepare CSV data
+    const csvData = data.map((task, index) => [
+      index + 1,
+      task.title || task.name || "",
+      task.description || "",
+      task.status || "",
+      task.priority || "",
+      task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+      task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
+      calculateAgeingDisplay(task.created_at, task.status),
+      `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
+        `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+        task.givenBy ||
+        "",
+      task.GivenByEmail || task.email || task.givenByEmail || "",
+      task.assigned_to || "",
+      task.project || "",
+      task.department || ""
+    ]);
+
+    // Create CSV content
+    const csvContent = [
+      headers.join(","),
+      ...csvData.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    ].join("\n");
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${filename}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const exportToExcel = async (data, filename) => {
+    if (!data || data.length === 0) {
+      alert("No data to export!");
+      return;
+    }
+
+    try {
+      // Dynamic import of xlsx library
+      const XLSX = await import('xlsx');
+      
+      // Prepare data for Excel
+      const excelData = data.map((task, index) => ({
+        "S. No.": index + 1,
+        "Task Name": task.title || task.name || "",
+        "Description": task.description || "",
+        "Status": task.status || "",
+        "Priority": task.priority || "",
+        "Target Date": task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+        "Created Date": task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
+        "Ageing": calculateAgeingDisplay(task.created_at, task.status),
+        "Given By": `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
+                    `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+                    task.givenBy ||
+                    "",
+        "Given By Email": task.GivenByEmail || task.email || task.givenByEmail || "",
+        "Assigned To": task.assigned_to || "",
+        "Project": task.project || "",
+        "Department": task.department || ""
+      }));
+
+      // Create workbook and worksheet
+      const workbook = XLSX.utils.book_new();
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+
+      // Auto-size columns
+      const columnWidths = Object.keys(excelData[0]).map(key => ({
+        wch: Math.max(key.length, ...excelData.map(row => String(row[key]).length))
+      }));
+      worksheet['!cols'] = columnWidths;
+
+      // Add worksheet to workbook
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Tasks");
+
+      // Generate and download file
+      XLSX.writeFile(workbook, `${filename}.xlsx`);
+    } catch (error) {
+      console.error("Excel export failed:", error);
+      alert("Excel export failed. Please try CSV export instead.");
+    }
+  };
+
+  const exportToJSON = (data, filename) => {
+    if (!data || data.length === 0) {
+      alert("No data to export!");
+      return;
+    }
+
+    // Prepare JSON data with better formatting
+    const jsonData = {
+      exportInfo: {
+        exportedAt: new Date().toISOString(),
+        totalTasks: data.length,
+        status: selectedStatus,
+        searchQuery: searchQuery || null,
+        filters: {
+          status: selectedStatus,
+          search: searchQuery || null
+        }
+      },
+      tasks: data.map((task, index) => ({
+        serialNumber: index + 1,
+        taskName: task.title || task.name || "",
+        description: task.description || "",
+        status: task.status || "",
+        priority: task.priority || "",
+        targetDate: task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+        createdDate: task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
+        ageing: calculateAgeingDisplay(task.created_at, task.status),
+        givenBy: `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
+                 `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+                 task.givenBy ||
+                 "",
+        givenByEmail: task.GivenByEmail || task.email || task.givenByEmail || "",
+        assignedTo: task.assigned_to || "",
+        project: task.project || "",
+        department: task.department || "",
+        rawData: task // Include original task data for reference
+      }))
+    };
+
+    // Create and download file
+    const blob = new Blob([JSON.stringify(jsonData, null, 2)], { 
+      type: "application/json;charset=utf-8;" 
+    });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", `${filename}.json`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Handle select all
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedTasks([]);
+      setSelectAll(false);
+    } else {
+      setSelectedTasks(filteredTasks.map(task => task.id));
+      setSelectAll(true);
+    }
+  };
+
+  // Handle individual task selection
+  const handleTaskSelect = (taskId) => {
+    if (selectedTasks.includes(taskId)) {
+      setSelectedTasks(selectedTasks.filter(id => id !== taskId));
+      setSelectAll(false);
+    } else {
+      const newSelected = [...selectedTasks, taskId];
+      setSelectedTasks(newSelected);
+      if (newSelected.length === filteredTasks.length) {
+        setSelectAll(true);
+      }
+    }
+  };
+
+  // Get data to export (selected tasks or all filtered tasks)
+  const getExportData = () => {
+    if (selectedTasks.length > 0) {
+      return filteredTasks.filter(task => selectedTasks.includes(task.id));
+    }
+    return filteredTasks;
+  };
+
+  // Handle bulk complete
+  const handleBulkComplete = () => {
+    if (selectedTasks.length === 0) {
+      alert("Please select tasks to complete!");
+      return;
+    }
+
+    const tasksToComplete = filteredTasks.filter(task => selectedTasks.includes(task.id));
+    const incompleteTasks = tasksToComplete.filter(task => task.status !== 'Completed');
+    
+    if (incompleteTasks.length === 0) {
+      alert("All selected tasks are already completed!");
+      return;
+    }
+
+    setBulkCompleteTasks(incompleteTasks);
+    setShowBulkCompleteModal(true);
+  };
+
+  // Execute bulk complete
+  const executeBulkComplete = async () => {
+    setBulkCompleteLoading(true);
+    setShowBulkCompleteModal(false);
+
+    // Optimistic UI update
+    const prevTasks = [...tasks];
+    setTasks(tasks.map(task => 
+      selectedTasks.includes(task.id) && task.status !== 'Completed' 
+        ? { ...task, status: 'Completed' } 
+        : task
+    ));
+
+    // Clear selection
+    setSelectedTasks([]);
+    setSelectAll(false);
+
+    try {
+      // Update each task status to completed
+      const updatePromises = bulkCompleteTasks.map(task => 
+        fetch(`${process.env.REACT_APP_BASE_URL}api/task/${task.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...task,
+            status: 'Completed',
+            currentUserId: userId
+          }),
+          credentials: 'include'
+        })
+      );
+
+      const results = await Promise.all(updatePromises);
+      const failedUpdates = results.filter(res => !res.ok);
+
+      if (failedUpdates.length > 0) {
+        // Revert UI if any updates failed
+        setTasks(prevTasks);
+        alert(`Failed to complete ${failedUpdates.length} task(s). Please try again.`);
+        return;
+      }
+
+      setSuccessMessage(`${bulkCompleteTasks.length} task(s) marked as completed successfully!`);
+      setShowSuccess(true);
+    } catch (error) {
+      // Revert UI on error
+      setTasks(prevTasks);
+      console.error("Bulk complete failed:", error);
+      alert("Failed to complete tasks. Please try again.");
+    } finally {
+      setBulkCompleteLoading(false);
+    }
+  };
+
+  const handleExport = (format) => {
+    setExportLoading(true);
+    
+    // Get data to export based on selection or filters
+    const dataToExport = getExportData();
+
+    if (dataToExport.length === 0) {
+      alert("No data to export for the current selection!");
+      setExportLoading(false);
+      return;
+    }
+
+    // Create filename with selection info
+    let filename = `MyTasks_${selectedTasks.length > 0 ? 'Selected' : selectedStatus}`;
+    if (searchQuery) {
+      filename += `_Search_${searchQuery.replace(/[^a-zA-Z0-9]/g, '_')}`;
+    }
+    if (selectedTasks.length > 0) {
+      filename += `_${selectedTasks.length}Tasks`;
+    }
+    filename += `_${new Date().toISOString().split('T')[0]}`;
+
+    try {
+      if (format === 'csv') {
+        exportToCSV(dataToExport, filename);
+      } else if (format === 'excel') {
+        exportToExcel(dataToExport, filename);
+      } else if (format === 'json') {
+        exportToJSON(dataToExport, filename);
+      }
+      
+      setSuccessMessage(`Data exported successfully as ${format.toUpperCase()}!`);
+      setShowSuccess(true);
+      setShowExportModal(false);
+    } catch (error) {
+      console.error("Export failed:", error);
+      alert("Export failed. Please try again.");
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
   return (
     <div className="taskboard">
       <TaskDetailsModal
@@ -211,6 +552,365 @@ const TaskBoard = () => {
           message={successMessage}
           onClose={() => setShowSuccess(false)}
         />
+      )}
+      
+      {/* Bulk Complete Confirmation Modal */}
+      {showBulkCompleteModal && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: "rgba(0, 0, 0, 0.5)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 1000,
+        }}>
+          <div style={{
+            background: "#fff",
+            borderRadius: "12px",
+            padding: "24px",
+            maxWidth: "500px",
+            width: "90%",
+            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
+            animation: "fadeInModal 0.3s ease-out",
+          }}>
+            <h3 style={{
+              margin: "0 0 16px 0",
+              color: "#22223b",
+              fontSize: "1.2rem",
+              fontWeight: 700,
+            }}>
+              Confirm Bulk Complete
+            </h3>
+            <p style={{
+              margin: "0 0 20px 0",
+              color: "#666",
+              fontSize: "0.95rem",
+              lineHeight: 1.5,
+            }}>
+              Are you sure you want to mark <strong>{bulkCompleteTasks.length} task(s)</strong> as completed?
+            </p>
+            
+            <div style={{
+              background: "#f8f9fa",
+              border: "1px solid #e9ecef",
+              borderRadius: "8px",
+              padding: "12px",
+              marginBottom: "20px",
+              maxHeight: "200px",
+              overflowY: "auto",
+            }}>
+              <div style={{
+                fontSize: "0.85rem",
+                color: "#666",
+                marginBottom: "8px",
+                fontWeight: 600,
+              }}>
+                Tasks to be completed:
+              </div>
+              {bulkCompleteTasks.slice(0, 5).map((task, index) => (
+                <div key={task.id} style={{
+                  fontSize: "0.8rem",
+                  color: "#333",
+                  padding: "4px 0",
+                  borderBottom: index < Math.min(5, bulkCompleteTasks.length - 1) ? "1px solid #eee" : "none",
+                }}>
+                  • {task.title || task.name || "Untitled Task"}
+                </div>
+              ))}
+              {bulkCompleteTasks.length > 5 && (
+                <div style={{
+                  fontSize: "0.8rem",
+                  color: "#666",
+                  fontStyle: "italic",
+                  padding: "4px 0",
+                }}>
+                  ... and {bulkCompleteTasks.length - 5} more task(s)
+                </div>
+              )}
+            </div>
+            
+            <div style={{
+              display: "flex",
+              gap: "12px",
+              justifyContent: "flex-end",
+            }}>
+              <button
+                onClick={() => setShowBulkCompleteModal(false)}
+                style={{
+                  padding: "10px 20px",
+                  border: "1px solid #ddd",
+                  borderRadius: "6px",
+                  background: "#fff",
+                  color: "#666",
+                  cursor: "pointer",
+                  fontSize: "0.9rem",
+                  fontWeight: 500,
+                  transition: "all 0.2s",
+                }}
+                onMouseOver={(e) => {
+                  e.target.style.background = "#f5f5f5";
+                  e.target.style.borderColor = "#ccc";
+                }}
+                onMouseOut={(e) => {
+                  e.target.style.background = "#fff";
+                  e.target.style.borderColor = "#ddd";
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={executeBulkComplete}
+                disabled={bulkCompleteLoading}
+                style={{
+                  padding: "10px 20px",
+                  border: "none",
+                  borderRadius: "6px",
+                  background: bulkCompleteLoading ? "#ccc" : "#4caf50",
+                  color: "#fff",
+                  cursor: bulkCompleteLoading ? "not-allowed" : "pointer",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                  transition: "all 0.2s",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+                onMouseOver={(e) => {
+                  if (!bulkCompleteLoading) {
+                    e.target.style.background = "#45a049";
+                  }
+                }}
+                onMouseOut={(e) => {
+                  if (!bulkCompleteLoading) {
+                    e.target.style.background = "#4caf50";
+                  }
+                }}
+              >
+                {bulkCompleteLoading ? (
+                  <>
+                    <span
+                      className="spinner"
+                      style={{
+                        width: 16,
+                        height: 16,
+                        border: "2px solid #fff",
+                        borderTop: "2px solid #4caf50",
+                        borderRadius: "50%",
+                        display: "inline-block",
+                        animation: "spin 0.7s linear infinite",
+                      }}
+                    ></span>
+                    Completing...
+                  </>
+                ) : (
+                  "Complete Tasks"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Export Modal */}
+      {showExportModal && (
+        <div
+          className="export-modal-overlay"
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            background: "rgba(0,0,0,0.18)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          onClick={() => setShowExportModal(false)}
+        >
+          <div
+            className="export-modal"
+            style={{
+              background: "#fff",
+              borderRadius: 18,
+              boxShadow: "0 8px 32px rgba(60,60,120,0.18)",
+              minWidth: 400,
+              maxWidth: 500,
+              width: "90%",
+              padding: "32px 28px 28px 28px",
+              position: "relative",
+              animation: "fadeInModal 0.3s cubic-bezier(.4,2,.6,1)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 20,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="export-modal-header"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 10,
+              }}
+            >
+              <h3
+                style={{
+                  fontSize: "1.35rem",
+                  fontWeight: 700,
+                  color: "#22223b",
+                  margin: 0,
+                  letterSpacing: "-0.5px",
+                }}
+              >
+                Export Task Data
+              </h3>
+              <button
+                className="export-modal-close"
+                style={{
+                  background: "none",
+                  border: "none",
+                  fontSize: 22,
+                  color: "#888",
+                  cursor: "pointer",
+                  borderRadius: "50%",
+                  width: 32,
+                  height: 32,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  transition: "background 0.2s",
+                }}
+                onMouseOver={(e) => (e.currentTarget.style.background = "#f2f2f2")}
+                onMouseOut={(e) => (e.currentTarget.style.background = "none")}
+                onClick={() => setShowExportModal(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div
+              className="export-modal-content"
+              style={{
+                marginBottom: 20,
+                color: "#444",
+                fontSize: "1rem",
+                fontWeight: 500,
+              }}
+            >
+              <p
+                style={{
+                  margin: "0 0 18px 0",
+                  color: "#6c6c80",
+                  fontWeight: 500,
+                }}
+              >
+                Export {selectedTasks.length > 0 ? `${selectedTasks.length} selected` : selectedStatus === 'All' ? 'all' : selectedStatus.toLowerCase()} tasks ({getExportData().length} tasks)
+                {searchQuery && (
+                  <span style={{ color: "#7b6ef6", fontWeight: 600 }}> {" "}• Filtered by search: "{searchQuery}"</span>
+                )}
+                {selectedTasks.length > 0 && (
+                  <span style={{ color: "#4caf50", fontWeight: 600 }}> {" "}• {selectedTasks.length} tasks selected</span>
+                )}
+              </p>
+
+              <div className="export-options" style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                  <button
+                    style={{
+                      padding: "16px 20px",
+                      borderRadius: 12,
+                      background: "#4caf50",
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "1.1rem",
+                      border: "none",
+                      cursor: exportLoading ? "not-allowed" : "pointer",
+                      opacity: exportLoading ? 0.6 : 1,
+                      transition: "all 0.2s",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 12,
+                      boxShadow: "0 4px 16px rgba(76, 175, 80, 0.3)",
+                      minWidth: "140px",
+                    }}
+                    disabled={exportLoading}
+                    onClick={() => handleExport('csv')}
+                  >
+                    <FaFileCsv size={20} /> CSV
+                  </button>
+                  <button
+                    style={{
+                      padding: "16px 20px",
+                      borderRadius: 12,
+                      background: "#2196f3",
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "1.1rem",
+                      border: "none",
+                      cursor: exportLoading ? "not-allowed" : "pointer",
+                      opacity: exportLoading ? 0.6 : 1,
+                      transition: "all 0.2s",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 12,
+                      boxShadow: "0 4px 16px rgba(33, 150, 243, 0.3)",
+                      minWidth: "140px",
+                    }}
+                    disabled={exportLoading}
+                    onClick={() => handleExport('excel')}
+                  >
+                    <FaFileExcel size={20} /> Excel
+                  </button>
+                  <button
+                    style={{
+                      padding: "16px 20px",
+                      borderRadius: 12,
+                      background: "#ff9800",
+                      color: "#fff",
+                      fontWeight: 700,
+                      fontSize: "1.1rem",
+                      border: "none",
+                      cursor: exportLoading ? "not-allowed" : "pointer",
+                      opacity: exportLoading ? 0.6 : 1,
+                      transition: "all 0.2s",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 12,
+                      boxShadow: "0 4px 16px rgba(255, 152, 0, 0.3)",
+                      minWidth: "140px",
+                    }}
+                    disabled={exportLoading}
+                    onClick={() => handleExport('json')}
+                  >
+                    <FaFileCode size={20} /> JSON
+                  </button>
+                </div>
+                {selectedTasks.length === 0 && (
+                  <div style={{ textAlign: "center", padding: "12px", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #e9ecef", fontSize: "0.9rem", color: "#666" }}>
+                    💡 Tip: Use checkboxes to select specific tasks for export, or export all filtered results
+                  </div>
+                )}
+              </div>
+
+              {exportLoading && (
+                <div style={{ textAlign: "center", marginTop: 20, color: "#666", fontWeight: 500 }}>
+                  <div className="spinner" style={{ width: 24, height: 24, border: "3px solid #f3f3f3", borderTop: "3px solid #7b6ef6", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite", marginBottom: 10 }}></div>
+                  Preparing export...
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Action Modal */}
@@ -481,32 +1181,148 @@ const TaskBoard = () => {
       <div className="taskboard-header">
         <h2>My Task</h2>
         <div className="taskboard-header-actions">
-          <button className="taskboard-btn">Bulk Complete</button>
-          <button className="taskboard-btn">Export Data</button>
-          <input
-            className="taskboard-search"
-            type="text"
-            placeholder="Search..."
-          />
-          <button
+          <button 
+            className="taskboard-btn"
+            onClick={handleBulkComplete}
+            disabled={selectedTasks.length === 0 || bulkCompleteLoading}
             style={{
-              background: "#000",
-              border: "none",
-              borderRadius: "8px",
-              padding: "6px 12px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              marginLeft: 6,
+              background: "#dc3545",
+              opacity: (selectedTasks.length === 0 || bulkCompleteLoading) ? 0.6 : 1,
+              cursor: (selectedTasks.length === 0 || bulkCompleteLoading) ? 'not-allowed' : 'pointer',
+              transition: 'all 0.2s',
+            }}
+            onMouseOver={(e) => {
+              if (selectedTasks.length > 0 && !bulkCompleteLoading) {
+                e.target.style.background = "#c82333";
+                e.target.style.transform = "translateY(-1px)";
+              }
+            }}
+            onMouseOut={(e) => {
+              if (selectedTasks.length > 0 && !bulkCompleteLoading) {
+                e.target.style.background = "#dc3545";
+                e.target.style.transform = "translateY(0)";
+              }
             }}
           >
-            <img
-              src={require("../assets/magnifier.png")}
-              alt="Search"
-              style={{ width: 18, height: 18, filter: "invert(1)" }}
-            />
+            {bulkCompleteLoading ? (
+              <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span
+                  className="spinner"
+                  style={{
+                    width: 16,
+                    height: 16,
+                    border: "2px solid #fff",
+                    borderTop: "2px solid #7b6ef6",
+                    borderRadius: "50%",
+                    display: "inline-block",
+                    animation: "spin 0.7s linear infinite",
+                  }}
+                ></span>
+                Completing...
+              </span>
+            ) : (
+              `Bulk Complete ${selectedTasks.length > 0 ? `(${selectedTasks.length})` : ''}`
+            )}
           </button>
+          <button 
+            className="taskboard-btn"
+            onClick={() => setShowExportModal(true)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              cursor: "pointer",
+              transition: "all 0.2s",
+              background: "#dc3545",
+            }}
+            onMouseOver={(e) => {
+              e.target.style.background = "#c82333";
+              e.target.style.transform = "translateY(-1px)";
+            }}
+            onMouseOut={(e) => {
+              e.target.style.background = "#dc3545";
+              e.target.style.transform = "translateY(0)";
+            }}
+          >
+            <FaDownload size={14} />
+            Export Data
+          </button>
+          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <input
+              className="taskboard-search"
+              type="text"
+              placeholder="Search tasks, names, emails..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                minWidth: "200px",
+                padding: "8px 12px",
+                paddingRight: searchQuery ? "40px" : "12px",
+                border: "1px solid #ddd",
+                borderRadius: "6px",
+                fontSize: "0.9rem",
+                outline: "none",
+                transition: "all 0.2s",
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = "#7b6ef6";
+                e.target.style.boxShadow = "0 0 0 2px rgba(123, 110, 246, 0.1)";
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = "#ddd";
+                e.target.style.boxShadow = "none";
+              }}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                style={{
+                  position: "absolute",
+                  right: "8px",
+                  background: "none",
+                  border: "none",
+                  color: "#999",
+                  cursor: "pointer",
+                  padding: "4px",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "16px",
+                  transition: "all 0.2s",
+                }}
+                onMouseOver={(e) => {
+                  e.target.style.background = "#f0f0f0";
+                  e.target.style.color = "#666";
+                }}
+                onMouseOut={(e) => {
+                  e.target.style.background = "none";
+                  e.target.style.color = "#999";
+                }}
+                title="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          {(searchQuery || selectedStatus !== 'All') && (
+            <div style={{
+              fontSize: "0.8rem",
+              color: "#666",
+              marginTop: "4px",
+              fontWeight: 500,
+              textAlign: "center",
+              padding: "4px 8px",
+              background: "#f8f9fa",
+              borderRadius: "4px",
+              border: "1px solid #e9ecef"
+            }}>
+              Showing {filteredTasks.length} of {tasks.length} tasks
+              {searchQuery && ` matching "${searchQuery}"`}
+              {selectedStatus !== 'All' && ` with status "${selectedStatus}"`}
+            </div>
+          )}
+
         </div>
       </div>
 
@@ -540,10 +1356,89 @@ const TaskBoard = () => {
         ))}
       </div>
 
+      {selectedTasks.length > 0 && (
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "14px 18px",
+          background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
+          border: "1px solid #b7e1c1",
+          borderRadius: "12px",
+          marginTop: "8px",
+          marginBottom: "12px",
+          boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#2e7d32", fontWeight: 700 }}>
+            <span style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 22,
+              height: 22,
+              borderRadius: "50%",
+              background: "#2e7d32",
+              color: "#fff",
+              fontSize: 14,
+              boxShadow: "0 2px 8px rgba(46,125,50,0.25)"
+            }}>✓</span>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+              <span style={{ fontSize: "0.98rem" }}>
+                {selectedTasks.length} task{selectedTasks.length !== 1 ? 's' : ''} selected
+              </span>
+              {(() => {
+                const tasksToComplete = filteredTasks.filter(task => selectedTasks.includes(task.id));
+                const incompleteTasks = tasksToComplete.filter(task => task.status !== 'Completed');
+                if (incompleteTasks.length !== selectedTasks.length) {
+                  return (
+                    <span style={{ fontSize: "0.8rem", color: "#1b5e20", fontWeight: 500 }}>
+                      {incompleteTasks.length} will be completed ({selectedTasks.length - incompleteTasks.length} already completed)
+                    </span>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+          </div>
+          <button
+            onClick={() => { setSelectedTasks([]); setSelectAll(false); }}
+            style={{
+              background: "transparent",
+              border: "1.5px solid #2e7d32",
+              color: "#2e7d32",
+              padding: "8px 14px",
+              borderRadius: "999px",
+              cursor: "pointer",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              transition: "all 0.2s ease",
+              letterSpacing: 0.2
+            }}
+            onMouseOver={(e) => { e.target.style.background = "#2e7d32"; e.target.style.color = "#fff"; e.target.style.transform = "translateY(-1px)"; }}
+            onMouseOut={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#2e7d32"; e.target.style.transform = "translateY(0)"; }}
+          >
+            Clear Selection
+          </button>
+        </div>
+      )}
+
       <div className="taskboard-table-wrapper">
         <table className="taskboard-table">
           <thead>
             <tr>
+              <th style={{ width: "50px", textAlign: "center" }}>
+                <input
+                  type="checkbox"
+                  checked={selectAll}
+                  onChange={handleSelectAll}
+                  style={{
+                    width: "16px",
+                    height: "16px",
+                    cursor: "pointer",
+                    accentColor: "#7b6ef6"
+                  }}
+                />
+              </th>
               <th>S. No.</th>
               <th>Task Name</th>
               <th>TGT</th>
@@ -556,13 +1451,26 @@ const TaskBoard = () => {
           <tbody>
             {filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan="7" style={{ textAlign: "center" }}>
+                <td colSpan="8" style={{ textAlign: "center" }}>
                   No tasks for this status
                 </td>
               </tr>
             ) : (
               filteredTasks.map((task, idx) => (
                 <tr key={task.id || idx}>
+                  <td style={{ textAlign: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={selectedTasks.includes(task.id)}
+                      onChange={() => handleTaskSelect(task.id)}
+                      style={{
+                        width: "16px",
+                        height: "16px",
+                        cursor: "pointer",
+                        accentColor: "#7b6ef6"
+                      }}
+                    />
+                  </td>
                   <td>{idx + 1}</td>
                   <td>
                     <b>{(task.title || task.name || "").toUpperCase()}</b>

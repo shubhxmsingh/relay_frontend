@@ -102,6 +102,10 @@ const Task = () => {
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [selectedTasks, setSelectedTasks] = useState([]);
+  const [selectAll, setSelectAll] = useState(false);
 
   useEffect(() => {
     fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
@@ -199,6 +203,46 @@ const Task = () => {
 
     setFilteredTasks(filtered);
   }, [tasks, selectedDepartment, selectedEmployee, allEmployees]);
+
+  // Keep selection in sync with filtered view
+  useEffect(() => {
+    // Remove selections not present in current filteredTasks
+    const filteredIds = new Set(filteredTasks.map(t => t.id));
+    const nextSelected = selectedTasks.filter(id => filteredIds.has(id));
+    if (nextSelected.length !== selectedTasks.length) setSelectedTasks(nextSelected);
+    setSelectAll(nextSelected.length > 0 && nextSelected.length === filteredTasks.length && filteredTasks.length > 0);
+  }, [filteredTasks]);
+
+  // Selection handlers
+  const handleSelectAll = () => {
+    if (selectAll) {
+      setSelectedTasks([]);
+      setSelectAll(false);
+    } else {
+      setSelectedTasks(filteredTasks.map(t => t.id));
+      setSelectAll(true);
+    }
+  };
+
+  const handleTaskSelect = (taskId) => {
+    if (selectedTasks.includes(taskId)) {
+      const next = selectedTasks.filter(id => id !== taskId);
+      setSelectedTasks(next);
+      setSelectAll(false);
+    } else {
+      const next = [...selectedTasks, taskId];
+      setSelectedTasks(next);
+      if (next.length === filteredTasks.length) setSelectAll(true);
+    }
+  };
+
+  const getExportData = () => {
+    if (selectedTasks.length > 0) {
+      const setIds = new Set(selectedTasks);
+      return filteredTasks.filter(t => setIds.has(t.id));
+    }
+    return filteredTasks;
+  };
 
   const handleSearch = () => {
     // The filtering is already handled by useEffect above
@@ -303,6 +347,99 @@ const Task = () => {
           setFilteredTasks(tasksArr);
         })
         .catch(() => setTasks([]));
+    }
+  };
+
+  // Export helpers
+  const exportToCSV = (data, filename) => {
+    if (!data || data.length === 0) {
+      alert("No data to export!");
+      return;
+    }
+    const headers = [
+      "S. No.",
+      "Task Name",
+      "Target End Date",
+      "Task Type",
+      "Ageing",
+      "Status",
+      "Given To Name",
+      "Given To Email",
+    ];
+
+    const rows = data.map((task, idx) => [
+      idx + 1,
+      task.title || "",
+      task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+      task.TaskType || "",
+      calculateAgeingDisplay(task.created_at, task.status),
+      task.status || "",
+      `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
+      task.email || "",
+    ]);
+
+    const csv = [
+      headers.join(","),
+      ...rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${filename}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const exportToExcel = async (data, filename) => {
+    if (!data || data.length === 0) {
+      alert("No data to export!");
+      return;
+    }
+    try {
+      const XLSX = await import("xlsx");
+      const sheetData = data.map((task, idx) => ({
+        "S. No.": idx + 1,
+        "Task Name": task.title || "",
+        "Target End Date": task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+        "Task Type": task.TaskType || "",
+        "Ageing": calculateAgeingDisplay(task.created_at, task.status),
+        "Status": task.status || "",
+        "Given To Name": `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
+        "Given To Email": task.email || "",
+      }));
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const colWidths = Object.keys(sheetData[0]).map((key) => ({
+        wch: Math.max(key.length, ...sheetData.map((r) => String(r[key]).length)),
+      }));
+      ws["!cols"] = colWidths;
+      XLSX.utils.book_append_sheet(wb, ws, "Deputed Tasks");
+      XLSX.writeFile(wb, `${filename}.xlsx`);
+    } catch (e) {
+      console.error("Excel export failed", e);
+      alert("Excel export failed. Please try CSV instead.");
+    }
+  };
+
+  const handleExport = async (format) => {
+    setExportLoading(true);
+    try {
+      const dataToExport = getExportData();
+      if (!dataToExport || dataToExport.length === 0) {
+        alert("No data to export for current selection/filters!");
+        return;
+      }
+      let filename = `DeputedTasks_${selectedTasks.length > 0 ? 'Selected' : selectedStatus}_${new Date().toISOString().split('T')[0]}`;
+      if (format === "csv") exportToCSV(dataToExport, filename);
+      if (format === "excel") await exportToExcel(dataToExport, filename);
+      setShowExportModal(false);
+      setSuccessMessage(`Exported ${dataToExport.length} task(s) as ${format.toUpperCase()}`);
+      setShowSuccess(true);
+    } finally {
+      setExportLoading(false);
     }
   };
 
@@ -424,7 +561,7 @@ const Task = () => {
             </button>
           </div>
           <div className="task-action-buttons">
-            <button className="task-export-btn">Export Data</button>
+            <button className="task-export-btn" onClick={() => setShowExportModal(true)}>Export Data</button>
             <button
               className="task-bulk-btn"
               onClick={() => setShowBulkUpload(true)}
@@ -445,6 +582,134 @@ const Task = () => {
             </button>
           </div>
         </div>
+
+        {/* Export Modal */}
+        {showExportModal && (
+          <div
+            className="export-modal-overlay"
+            style={{
+              position: "fixed",
+              top: 0,
+              left: 0,
+              width: "100vw",
+              height: "100vh",
+              background: "rgba(0,0,0,0.18)",
+              zIndex: 9999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            onClick={() => setShowExportModal(false)}
+          >
+            <div
+              className="export-modal"
+              style={{
+                background: "#fff",
+                borderRadius: 18,
+                boxShadow: "0 8px 32px rgba(60,60,120,0.18)",
+                minWidth: 400,
+                maxWidth: 500,
+                width: "90%",
+                padding: "32px 28px 28px 28px",
+                position: "relative",
+                animation: "fadeInModal 0.3s cubic-bezier(.4,2,.6,1)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 20,
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="export-modal-header"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 10,
+                }}
+              >
+                <h3
+                  style={{
+                    fontSize: "1.35rem",
+                    fontWeight: 700,
+                    color: "#22223b",
+                    margin: 0,
+                    letterSpacing: "-0.5px",
+                  }}
+                >
+                  Export Deputed Task Data
+                </h3>
+                <button
+                  className="export-modal-close"
+                  style={{
+                    background: "none",
+                    border: "none",
+                    fontSize: 22,
+                    color: "#888",
+                    cursor: "pointer",
+                    borderRadius: "50%",
+                    width: 32,
+                    height: 32,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transition: "background 0.2s",
+                  }}
+                  onMouseOver={(e) =>
+                    (e.currentTarget.style.background = "#f2f2f2")
+                  }
+                  onMouseOut={(e) => (e.currentTarget.style.background = "none")}
+                  onClick={() => setShowExportModal(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={{ color: "#444", fontSize: "1rem", fontWeight: 500 }}>
+                {selectedTasks.length > 0 ? `Exporting ${selectedTasks.length} selected task(s)` : `Exporting ${filteredTasks.length} task(s) in view`}
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                <button
+                  onClick={() => handleExport("csv")}
+                  disabled={exportLoading}
+                  style={{
+                    padding: "16px 20px",
+                    borderRadius: 12,
+                    background: "#4caf50",
+                    color: "#fff",
+                    border: "none",
+                    cursor: exportLoading ? "not-allowed" : "pointer",
+                    fontWeight: 700,
+                    minWidth: 140
+                  }}
+                >
+                  CSV
+                </button>
+                <button
+                  onClick={() => handleExport("excel")}
+                  disabled={exportLoading}
+                  style={{
+                    padding: "16px 20px",
+                    borderRadius: 12,
+                    background: "#2196f3",
+                    color: "#fff",
+                    border: "none",
+                    cursor: exportLoading ? "not-allowed" : "pointer",
+                    fontWeight: 700,
+                    minWidth: 140
+                  }}
+                >
+                  Excel
+                </button>
+              </div>
+              {exportLoading && (
+                <div style={{ textAlign: "center", marginTop: 20, color: "#666", fontWeight: 500 }}>
+                  Preparing export...
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Status cards are now immediately above the table */}
         {/* Status cards row styled and animated like TaskBoard/MyTask */}
         <div className="status-cards-row">
@@ -476,10 +741,72 @@ const Task = () => {
             </div>
           ))}
         </div>
+
+        {/* Selection Summary */}
+        {selectedTasks.length > 0 && (
+          <div style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "14px 18px",
+            background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
+            border: "1px solid #b7e1c1",
+            borderRadius: "12px",
+            marginTop: "8px",
+            marginBottom: "12px",
+            boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#2e7d32", fontWeight: 700 }}>
+              <span style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 22,
+                height: 22,
+                borderRadius: "50%",
+                background: "#2e7d32",
+                color: "#fff",
+                fontSize: 14,
+                boxShadow: "0 2px 8px rgba(46,125,50,0.25)"
+              }}>✓</span>
+              <span style={{ fontSize: "0.98rem" }}>
+                {selectedTasks.length} task{selectedTasks.length !== 1 ? 's' : ''} selected
+              </span>
+            </div>
+            <button
+              onClick={() => { setSelectedTasks([]); setSelectAll(false); }}
+              style={{
+                background: "transparent",
+                border: "1.5px solid #2e7d32",
+                color: "#2e7d32",
+                padding: "8px 14px",
+                borderRadius: "999px",
+                cursor: "pointer",
+                fontSize: "0.85rem",
+                fontWeight: 700,
+                transition: "all 0.2s ease",
+                letterSpacing: 0.2
+              }}
+              onMouseOver={(e) => { e.target.style.background = "#2e7d32"; e.target.style.color = "#fff"; e.target.style.transform = "translateY(-1px)"; }}
+              onMouseOut={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#2e7d32"; e.target.style.transform = "translateY(0)"; }}
+            >
+              Clear Selection
+            </button>
+          </div>
+        )}
+
         <div className="taskboard-table-wrapper">
           <table className="taskboard-table">
             <thead>
               <tr>
+                <th style={{ width: "50px", textAlign: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={selectAll}
+                    onChange={handleSelectAll}
+                    style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                  />
+                </th>
                 <th>S. No.</th>
                 <th>Task Name</th>
                 <th>Target End Date</th>
@@ -494,13 +821,21 @@ const Task = () => {
             <tbody>
               {filteredTasks.length === 0 ? (
                 <tr>
-                  <td colSpan="9" style={{ textAlign: "center" }}>
+                  <td colSpan="10" style={{ textAlign: "center" }}>
                     No data available in table
                   </td>
                 </tr>
               ) : (
                 filteredTasks.map((task, idx) => (
                   <tr key={task.id}>
+                    <td style={{ textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedTasks.includes(task.id)}
+                        onChange={() => handleTaskSelect(task.id)}
+                        style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                      />
+                    </td>
                     <td>{idx + 1}</td>
                     <td>
                       <b>{(task.title || "").toUpperCase()}</b>

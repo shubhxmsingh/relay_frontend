@@ -7,38 +7,6 @@ import { FaSearch, FaSync } from 'react-icons/fa';
 import './Dashboard.css';
 import DashboardLayout from '../layouts/DashboardLayout';
 
-// Mock data for summary cards
-const statusSummary = [
-  { label: 'Pending', value: 20, color: '#a285e4' },
-  { label: 'Planned', value: 0, color: '#3b8beb' },
-  { label: 'Delegate', value: 0, color: '#ffb325' },
-  { label: 'WIP', value: 13, color: '#ff9999' },
-  { label: 'Completed', value: 43, color: '#4ad24a' },
-  { label: 'Overaging', value: 0, color: '#f09be0' },
-];
-
-// Mock data for main Task Status chart
-const taskStatusData = [
-  { month: 'Jan-25', Pending: 3, Planned: 0, Delegate: 0, WIP: 1, Completed: 6, Overaging: 0, Reopen: 0 },
-  { month: 'Feb-25', Pending: 2, Planned: 0, Delegate: 0, WIP: 2, Completed: 7, Overaging: 0, Reopen: 0 },
-  { month: 'Mar-25', Pending: 4, Planned: 0, Delegate: 0, WIP: 1, Completed: 5, Overaging: 0, Reopen: 0 },
-  { month: 'Apr-25', Pending: 2, Planned: 0, Delegate: 0, WIP: 3, Completed: 7, Overaging: 0, Reopen: 0 },
-  { month: 'May-25', Pending: 1, Planned: 0, Delegate: 0, WIP: 2, Completed: 9, Overaging: 0, Reopen: 0 },
-  { month: 'Jun-25', Pending: 3, Planned: 0, Delegate: 0, WIP: 1, Completed: 5, Overaging: 0, Reopen: 0 },
-  { month: 'Jul-25', Pending: 5, Planned: 0, Delegate: 0, WIP: 3, Completed: 4, Overaging: 0, Reopen: 0 },
-];
-
-// Mock data for department-wise charts
-const deptPending = [
-  { dept: 'Dept A', value: 0 },
-];
-const deptWIP = [
-  { dept: 'Dept A', value: 0 },
-];
-const deptCompleted = [
-  { dept: 'BUYING & MERCHANDISE...', value: 5 },
-];
-
 const mainChartMargin = { top: 20, right: 30, left: 0, bottom: 0 };
 const deptChartMargin = { left: 20 };
 
@@ -51,7 +19,7 @@ const MainTaskStatusChart = React.memo(({ data }) => (
       <Tooltip />
       <Legend iconType="circle" />
       <Area type="monotone" dataKey="Completed" stroke="#7be7a7" fill="#d6fbe7" fillOpacity={0.5} dot={{ r: 6, fill: '#7be7a7', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
-      <Area type="monotone" dataKey="Delegate" stroke="#ffe29e" fill="#fff7d6" fillOpacity={0.5} dot={{ r: 6, fill: '#ffe29e', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
+      <Area type="monotone" dataKey="Delegated" stroke="#ffe29e" fill="#fff7d6" fillOpacity={0.5} dot={{ r: 6, fill: '#ffe29e', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
       <Area type="monotone" dataKey="Overaging" stroke="#f7b6d2" fill="#fde6ef" fillOpacity={0.5} dot={{ r: 6, fill: '#f7b6d2', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
       <Area type="monotone" dataKey="Pending" stroke="#b3b7f7" fill="#e6e8fd" fillOpacity={0.5} dot={{ r: 6, fill: '#b3b7f7', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
       <Area type="monotone" dataKey="Planned" stroke="#b3f7f7" fill="#e6fafd" fillOpacity={0.5} dot={{ r: 6, fill: '#b3f7f7', stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 8 }} />
@@ -79,15 +47,48 @@ const DeptBarChart = React.memo(({ data, color, label }) => (
   </ResponsiveContainer>
 ));
 
-const FilterBar = React.memo(() => (
+const FilterBar = React.memo(({ filters, onFilterChange, onSearch, onReset }) => (
   <div className="dashboard-filter-bar">
-    <input type="date" className="dashboard-date-input" placeholder="From Date" />
-    <input type="date" className="dashboard-date-input" placeholder="To Date" />
-    <select className="dashboard-select"><option>Department: None</option></select>
-    <select className="dashboard-select"><option>Task: None</option></select>
-    <select className="dashboard-select"><option>Employee: None</option></select>
-    <button className="dashboard-filter-btn"><FaSearch /></button>
-    <button className="dashboard-reset-btn"><FaSync /></button>
+    <input 
+      type="date" 
+      className="dashboard-date-input" 
+      placeholder="From Date"
+      value={filters.fromDate}
+      onChange={(e) => onFilterChange('fromDate', e.target.value)}
+    />
+    <input 
+      type="date" 
+      className="dashboard-date-input" 
+      placeholder="To Date"
+      value={filters.toDate}
+      onChange={(e) => onFilterChange('toDate', e.target.value)}
+    />
+    <select 
+      className="dashboard-select"
+      value={filters.department}
+      onChange={(e) => onFilterChange('department', e.target.value)}
+    >
+      <option value="">Department: All</option>
+      {filters.departments.map(dept => (
+        <option key={dept.id} value={dept.id}>{dept.name}</option>
+      ))}
+    </select>
+    <select 
+      className="dashboard-select"
+      value={filters.employee}
+      onChange={(e) => onFilterChange('employee', e.target.value)}
+    >
+      <option value="">Employee: All</option>
+      {filters.employees.map(emp => (
+        <option key={emp.id} value={emp.id}>{emp.FirstName} {emp.LastName}</option>
+      ))}
+    </select>
+    <button className="dashboard-filter-btn" onClick={onSearch}>
+      <FaSearch />
+    </button>
+    <button className="dashboard-reset-btn" onClick={onReset}>
+      <FaSync />
+    </button>
   </div>
 ));
 
@@ -110,18 +111,242 @@ const DeptChartContainer = React.memo(({ title, children }) => (
 ));
 
 const Dashboard = () => {
-  // Memoize data to avoid unnecessary re-renders
-  const mainData = useMemo(() => taskStatusData, []);
-  const pendingData = useMemo(() => deptPending, []);
-  const wipData = useMemo(() => deptWIP, []);
-  const completedData = useMemo(() => deptCompleted, []);
-
-  // V loader state
+  // State for data and filters
+  const [tasks, setTasks] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [showLoader, setShowLoader] = useState(true);
   const [showCharts, setShowCharts] = useState(false);
+  const [userId, setUserId] = useState(null);
 
+  // Filter state
+  const [filters, setFilters] = useState({
+    fromDate: '',
+    toDate: '',
+    department: '',
+    employee: '',
+    departments: [],
+    employees: []
+  });
+
+  // Fetch user ID on component mount
   useEffect(() => {
-    // Only show charts after loader is hidden
+    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+      credentials: "include",
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.user) {
+          setUserId(data.user.userId || data.user.id || data.user.sub);
+        }
+      });
+  }, []);
+
+  // Fetch departments and employees
+  useEffect(() => {
+    // Fetch departments
+    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/departments`)
+      .then((res) => res.json())
+      .then((data) => {
+        setDepartments(data);
+        setFilters(prev => ({ ...prev, departments: data }));
+      })
+      .catch((err) => {
+        console.error("Error fetching departments:", err);
+      });
+
+    // Fetch employees
+    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
+      .then((res) => res.json())
+      .then((data) => {
+        setEmployees(data);
+        setFilters(prev => ({ ...prev, employees: data }));
+      })
+      .catch((err) => {
+        console.error("Error fetching employees:", err);
+      });
+  }, []);
+
+  // Fetch tasks data
+  useEffect(() => {
+    if (!userId) return;
+    
+    setLoading(true);
+    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { 
+      credentials: 'include' 
+    })
+      .then(res => res.json())
+      .then(data => {
+        let tasksArr = [];
+        if (Array.isArray(data)) {
+          tasksArr = data;
+        } else if (data && Array.isArray(data.tasks)) {
+          tasksArr = data.tasks;
+        }
+        setTasks(tasksArr);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error fetching tasks:", err);
+        setLoading(false);
+      });
+  }, [userId]);
+
+  // Calculate summary data
+  const statusSummary = useMemo(() => {
+    const filteredTasks = filterTasks(tasks, filters);
+    const statusCounts = {
+      'Pending': 0,
+      'Planned': 0,
+      'Delegated': 0,
+      'WIP': 0,
+      'Completed': 0,
+      'Overaging': 0
+    };
+
+    filteredTasks.forEach(task => {
+      const status = task.status || 'Pending';
+      if (statusCounts.hasOwnProperty(status)) {
+        statusCounts[status]++;
+      }
+    });
+
+    return [
+      { label: 'Pending', value: statusCounts['Pending'], color: '#a285e4' },
+      { label: 'Planned', value: statusCounts['Planned'], color: '#3b8beb' },
+      { label: 'Delegated', value: statusCounts['Delegated'], color: '#ffb325' },
+      { label: 'WIP', value: statusCounts['WIP'], color: '#ff9999' },
+      { label: 'Completed', value: statusCounts['Completed'], color: '#4ad24a' },
+      { label: 'Overaging', value: statusCounts['Overaging'], color: '#f09be0' },
+    ];
+  }, [tasks, filters]);
+
+  // Calculate department-wise data
+  const deptData = useMemo(() => {
+    const filteredTasks = filterTasks(tasks, filters);
+    
+    const deptPending = [];
+    const deptWIP = [];
+    const deptCompleted = [];
+
+    // Group tasks by department
+    const deptGroups = {};
+    filteredTasks.forEach(task => {
+      const deptId = task.department_id;
+      const deptName = departments.find(d => d.id === deptId)?.name || 'Unknown Department';
+      
+      if (!deptGroups[deptId]) {
+        deptGroups[deptId] = { name: deptName, pending: 0, wip: 0, completed: 0 };
+      }
+      
+      const status = task.status || 'Pending';
+      if (status === 'Pending') deptGroups[deptId].pending++;
+      else if (status === 'WIP') deptGroups[deptId].wip++;
+      else if (status === 'Completed') deptGroups[deptId].completed++;
+    });
+
+    // Convert to chart format
+    Object.values(deptGroups).forEach(dept => {
+      if (dept.pending > 0) {
+        deptPending.push({ dept: dept.name, value: dept.pending });
+      }
+      if (dept.wip > 0) {
+        deptWIP.push({ dept: dept.name, value: dept.wip });
+      }
+      if (dept.completed > 0) {
+        deptCompleted.push({ dept: dept.name, value: dept.completed });
+      }
+    });
+
+    return { deptPending, deptWIP, deptCompleted };
+  }, [tasks, filters, departments]);
+
+  // Calculate monthly trend data
+  const monthlyData = useMemo(() => {
+    const filteredTasks = filterTasks(tasks, filters);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const currentYear = new Date().getFullYear();
+    
+    const monthlyStats = months.map((month, index) => {
+      const monthTasks = filteredTasks.filter(task => {
+        const taskDate = new Date(task.created_at || task.target_date);
+        return taskDate.getMonth() === index && taskDate.getFullYear() === currentYear;
+      });
+
+      const statusCounts = {
+        Pending: 0, Planned: 0, Delegated: 0, WIP: 0, Completed: 0, Overaging: 0
+      };
+
+      monthTasks.forEach(task => {
+        const status = task.status || 'Pending';
+        if (statusCounts.hasOwnProperty(status)) {
+          statusCounts[status]++;
+        }
+      });
+
+      return {
+        month: `${month}-${currentYear.toString().slice(-2)}`,
+        ...statusCounts
+      };
+    });
+
+    return monthlyStats;
+  }, [tasks, filters]);
+
+  // Filter tasks based on current filters
+  function filterTasks(tasks, filters) {
+    return tasks.filter(task => {
+      // Date filter
+      if (filters.fromDate) {
+        const taskDate = new Date(task.created_at || task.target_date);
+        const fromDate = new Date(filters.fromDate);
+        if (taskDate < fromDate) return false;
+      }
+      
+      if (filters.toDate) {
+        const taskDate = new Date(task.created_at || task.target_date);
+        const toDate = new Date(filters.toDate);
+        if (taskDate > toDate) return false;
+      }
+
+      // Department filter
+      if (filters.department && task.department_id !== parseInt(filters.department)) {
+        return false;
+      }
+
+      // Employee filter
+      if (filters.employee && task.assigned_to !== parseInt(filters.employee)) {
+        return false;
+      }
+
+      return true;
+    });
+  }
+
+  // Filter change handler
+  const handleFilterChange = (field, value) => {
+    setFilters(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Search handler
+  const handleSearch = () => {
+    // Filters are applied automatically through useMemo
+  };
+
+  // Reset handler
+  const handleReset = () => {
+    setFilters(prev => ({
+      ...prev,
+      fromDate: '',
+      toDate: '',
+      department: '',
+      employee: ''
+    }));
+  };
+
+  // Loader effect
+  useEffect(() => {
     if (!showLoader) {
       const timer = setTimeout(() => setShowCharts(true), 150);
       return () => clearTimeout(timer);
@@ -131,7 +356,7 @@ const Dashboard = () => {
   }, [showLoader]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShowLoader(false), 1200); // slightly faster loader
+    const timer = setTimeout(() => setShowLoader(false), 1200);
     return () => clearTimeout(timer);
   }, []);
 
@@ -162,7 +387,6 @@ const Dashboard = () => {
                   filter="url(#v-glow)"
                 />
               </g>
-              {/* Background circle for depth */}
               <circle
                 cx="60"
                 cy="60"
@@ -176,23 +400,46 @@ const Dashboard = () => {
             </svg>
           </div>
         )}
+        
         {/* Filter Bar */}
-        {!showLoader && <FilterBar />}
+        {!showLoader && (
+          <FilterBar 
+            filters={filters}
+            onFilterChange={handleFilterChange}
+            onSearch={handleSearch}
+            onReset={handleReset}
+          />
+        )}
+        
         {/* Status Summary Cards */}
         {!showLoader && <StatusSummaryCards summary={statusSummary} />}
+        
         {/* Main Task Status Chart */}
-        {!showLoader && <h3>Task Status</h3>}
-        {showCharts && <div style={{ transition: 'opacity 0.3s', opacity: showCharts ? 1 : 0 }}><MainTaskStatusChart data={mainData} /></div>}
+        {!showLoader && <h3>Task Status Trend</h3>}
+        {showCharts && (
+          <div style={{ transition: 'opacity 0.3s', opacity: showCharts ? 1 : 0 }}>
+            <MainTaskStatusChart data={monthlyData} />
+          </div>
+        )}
+        
         {/* Department Wise Charts */}
-        {showCharts && <DeptChartContainer title="Department Wise Pending Task">
-          <DeptBarChart data={pendingData} color="#a285e4" />
-        </DeptChartContainer>}
-        {showCharts && <DeptChartContainer title="Department Wise WIP Task">
-          <DeptBarChart data={wipData} color="#ff9933" />
-        </DeptChartContainer>}
-        {showCharts && <DeptChartContainer title="Department Wise Completed Task">
-          <DeptBarChart data={completedData} color="#4ad24a" label={{ position: 'right' }} />
-        </DeptChartContainer>}
+        {showCharts && (
+          <DeptChartContainer title="Department Wise Pending Tasks">
+            <DeptBarChart data={deptData.deptPending} color="#a285e4" />
+          </DeptChartContainer>
+        )}
+        
+        {showCharts && (
+          <DeptChartContainer title="Department Wise WIP Tasks">
+            <DeptBarChart data={deptData.deptWIP} color="#ff9933" />
+          </DeptChartContainer>
+        )}
+        
+        {showCharts && (
+          <DeptChartContainer title="Department Wise Completed Tasks">
+            <DeptBarChart data={deptData.deptCompleted} color="#4ad24a" />
+          </DeptChartContainer>
+        )}
       </div>
     </DashboardLayout>
   );

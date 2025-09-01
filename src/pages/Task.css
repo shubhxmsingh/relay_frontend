@@ -10,7 +10,7 @@ html, body {
   
   
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: hidden;
   scrollbar-width: none; /* Firefox */
 }
 
@@ -110,37 +110,32 @@ html, body {
   gap: 18px;
 }
 
+/* Standardize action buttons to match MyTask button sizing */
 .task-export-btn, .task-bulk-btn, .task-transfer-btn, .task-create-btn {
-  min-width: 120px;
-  padding: 8px 0;
-  font-size: 15px;
-  border-radius: 7px;
-  font-weight: 100;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+  border-radius: 5px;
+  font-weight: 600;
   margin: 0;
   box-shadow: 0 1px 4px #0001;
   border: none;
   transition: background 0.18s, color 0.18s, box-shadow 0.18s, transform 0.13s;
   color: #fff;
-  background: #e30613;
+  background: #dc3545;
   cursor: pointer;
-}
-
-.task-bulk-btn {
-  
-}
-.task-transfer-btn {
-  
-  color: #fff;
-}
-.task-create-btn {
-  
-  width: 150px;
+  white-space: nowrap;
 }
 
 .task-export-btn:hover, .task-bulk-btn:hover, .task-transfer-btn:hover, .task-create-btn:hover {
   box-shadow: 0 4px 16px #0002;
-  transform: translateY(-2px) scale(1.04);
-  filter: brightness(1.08);
+  transform: translateY(-2px);
+  filter: none;
+  background: #c82333;
+}
+
+.task-create-btn {
+  /* remove forced width to keep consistency with MyTask */
+  width: auto;
 }
 
 .task-status-tabs {
@@ -190,6 +185,16 @@ html, body {
   box-shadow: 0 2px 16px #0001;
   margin-top: 10px;
   margin-bottom: 32px;
+}
+
+/* Add bottom margin to deputed task table wrapper */
+.taskboard-table-wrapper {
+  margin-top: 8px;
+  margin-bottom: 24px;
+  max-height: 62vh; /* keep table within the viewport */
+  overflow-y: auto; /* scroll inside the table */
+  overflow-x: hidden;
+  display: block;
 }
 
 .task-table-search {
@@ -413,4 +418,8 @@ html, body {
     padding: 10px 16px;
     font-size: 0.9rem;
   }
+} 
+
+.status-cards-row {
+  margin-bottom: 8px !important;
 } 

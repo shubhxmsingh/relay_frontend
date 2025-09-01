@@ -7,27 +7,50 @@
   overflow-y: auto;
   overflow-x: hidden;
 }
+
 .dashboard-filter-bar {
   display: flex;
   gap: 1rem;
   align-items: center;
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
+  background: #fff;
+  padding: 1rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(60,60,120,0.06);
 }
+
 .dashboard-date-input {
   padding: 0.5rem 1rem;
   border: 1px solid #d3d3d3;
   border-radius: 6px;
   font-size: 1rem;
   background: #fff;
+  transition: border-color 0.2s;
 }
+
+.dashboard-date-input:focus {
+  outline: none;
+  border-color: #7b6ef6;
+  box-shadow: 0 0 0 2px rgba(123, 110, 246, 0.1);
+}
+
 .dashboard-select {
   padding: 0.5rem 1.2rem;
   border: 1px solid #d3d3d3;
   border-radius: 6px;
   font-size: 1rem;
   background: #fff;
+  transition: border-color 0.2s;
+  min-width: 150px;
 }
+
+.dashboard-select:focus {
+  outline: none;
+  border-color: #7b6ef6;
+  box-shadow: 0 0 0 2px rgba(123, 110, 246, 0.1);
+}
+
 .dashboard-filter-btn, .dashboard-reset-btn {
   padding: 0.5rem 1rem;
   border: none;
@@ -36,25 +59,30 @@
   background: #000000;
   color: #fff;
   cursor: pointer;
-  transition: background 0.18s;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
+
 .dashboard-reset-btn {
   border-radius: 5px;
   background: #000000;
   color: #ffffff;
 }
-.dashboard-filter-btn:hover {
+
+.dashboard-filter-btn:hover, .dashboard-reset-btn:hover {
   background: #327df7;
+  transform: translateY(-1px);
 }
-.dashboard-reset-btn:hover {
-  background: #327df7;
-}
+
 .dashboard-status-cards {
   display: flex;
   gap: 1rem;
   margin-bottom: 1.2rem;
   flex-wrap: wrap;
 }
+
 .dashboard-status-card {
   flex: 1 1 110px;
   min-width: 110px;
@@ -64,13 +92,21 @@
   flex-direction: column;
   align-items: center;
   box-shadow: 0 2px 8px rgba(60,60,120,0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
 }
+
+.dashboard-status-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(60,60,120,0.12);
+}
+
 .dashboard-status-icon {
   font-size: 1.3rem;
   margin-right: 0.6rem;
   border-radius: 8px;
   padding: 0.3rem;
 }
+
 .dashboard-status-label {
   font-size: 0.92rem;
   font-weight: 600;
@@ -78,15 +114,18 @@
   color: #fff;
   text-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
+
 .dashboard-status-value {
   font-size: 1.08rem;
   font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 2px rgba(0,0,0,0.10);
 }
+
 .dashboard-status-card-content {
   min-width: 0;
 }
+
 .dashboard-main-chart {
   background: #fff;
   border-radius: 10px;
@@ -94,31 +133,93 @@
   padding: 1rem 0.7rem 0.7rem 0.7rem;
   margin-bottom: 1.2rem;
 }
+
 .dashboard-main-chart h3 {
   margin-bottom: 0.7rem;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #222;
+  color: #22223b;
+  padding: 0 0.7rem;
 }
-.dashboard-dept-charts {
-  display: flex;
-  gap: 0.7rem;
-  flex-wrap: wrap;
-}
+
 .dashboard-dept-chart {
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(60,60,120,0.10);
-  padding: 1.2rem 1.2rem 1rem 1.2rem;
-  margin-bottom: 1.5rem;
-  transition: box-shadow 0.3s;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(60,60,120,0.06);
+  padding: 1rem;
+  margin-bottom: 1.2rem;
+  transition: transform 0.2s, box-shadow 0.2s;
 }
+
 .dashboard-dept-chart:hover {
-  box-shadow: 0 8px 32px rgba(60,60,120,0.18);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(60,60,120,0.12);
 }
+
 .dashboard-dept-chart h4 {
-  font-size: 0.92rem;
-  font-weight: 600;
-  margin-bottom: 0.4rem;
-  color: #222;
+  margin: 0 0 1rem 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #22223b;
+  border-bottom: 2px solid #f0f0f0;
+  padding-bottom: 0.5rem;
+}
+
+/* Chart container styling */
+.dashboard-chart-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(60,60,120,0.06);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  transition: all 0.2s;
+}
+
+.dashboard-chart-container:hover {
+  box-shadow: 0 4px 16px rgba(60,60,120,0.12);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .dashboard-container {
+    padding: 1rem;
+  }
+  
+  .dashboard-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .dashboard-status-cards {
+    gap: 0.5rem;
+  }
+  
+  .dashboard-status-card {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-width: 120px;
+  }
+}
+
+/* Loading animation */
+.dashboard-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  font-size: 1.1rem;
+  color: #666;
+}
+
+/* Empty state */
+.dashboard-empty {
+  text-align: center;
+  padding: 2rem;
+  color: #666;
+  font-size: 1.1rem;
+}
+
+.dashboard-empty-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  opacity: 0.5;
 }

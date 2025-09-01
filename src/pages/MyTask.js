@@ -104,7 +104,9 @@ const MyTask = () => {
           Login successfully
         </div>
       )}
-      <TaskBoard />
+      <div className="mytask-wrapper">
+        <TaskBoard />
+      </div>
     </DashboardLayout>
   );
 };
