@@ -9,12 +9,20 @@
 
 .google-callback-content {
   background: white;
-  padding: 48px;
+  padding: 40px 36px;
   border-radius: 16px;
-  box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+  box-shadow: 0 30px 60px rgba(0,0,0,0.18);
   text-align: center;
-  max-width: 400px;
-  width: 90%;
+  max-width: 460px;
+  width: 92%;
+  position: relative;
+  transform: translateY(0);
+  animation: cardFloat 0.5s ease-out;
+}
+
+@keyframes cardFloat {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .google-callback-loader {
@@ -30,36 +38,56 @@
   100% { transform: rotate(360deg); }
 }
 
+.google-callback-icon {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px auto;
+  border-radius: 50%;
+  background: #fee2e2;
+  box-shadow: inset 0 0 0 2px #fecaca;
+}
+
 .google-callback-content h2 {
-  color: #333;
-  font-size: 24px;
-  font-weight: 600;
-  margin-bottom: 12px;
+  color: #111827;
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 8px;
 }
 
 .google-callback-content p {
-  color: #666;
-  font-size: 16px;
-  line-height: 1.5;
-  margin-bottom: 24px;
+  color: #4b5563;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 18px;
 }
 
 .google-callback-error {
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 
 .google-callback-retry-btn {
-  background: #4285F4;
+  background: #2563eb;
   color: white;
   border: none;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 500;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35);
 }
 
 .google-callback-retry-btn:hover {
-  background: #3367D6;
+  background: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(29, 78, 216, 0.4);
+}
+
+.google-callback-footer {
+  margin-top: 10px;
+  color: #6b7280;
+  font-size: 12px;
 } 

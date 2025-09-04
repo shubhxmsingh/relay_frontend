@@ -14,11 +14,12 @@ const GoogleCallback = ({ setLoggedIn }) => {
     const errorParam = searchParams.get("error");
 
     if (errorParam) {
-      setError("Google authentication failed. Please try again.");
+      // Show a friendlier message for domain restriction when applicable
+      const friendly = /domain is not allowed/i.test(errorParam)
+        ? "Your Google account's email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
+        : "Google authentication failed. Please try again.";
+      setError(friendly);
       setLoading(false);
-      setTimeout(() => {
-        navigate("/");
-      }, 3000);
       return;
     }
 
@@ -38,24 +39,15 @@ const GoogleCallback = ({ setLoggedIn }) => {
           } else {
             setError("Authentication failed. Please try again.");
             setLoading(false);
-            setTimeout(() => {
-              navigate("/");
-            }, 3000);
           }
         })
         .catch(() => {
           setError("Authentication failed. Please try again.");
           setLoading(false);
-          setTimeout(() => {
-            navigate("/");
-          }, 3000);
         });
     } else {
       setError("Authentication failed. Please try again.");
       setLoading(false);
-      setTimeout(() => {
-        navigate("/");
-      }, 3000);
     }
   }, [searchParams, navigate, setLoggedIn]);
 
@@ -122,17 +114,20 @@ const GoogleCallback = ({ setLoggedIn }) => {
       <div className="google-callback-container">
         <div className="google-callback-content">
           <div className="google-callback-error">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="#EA4335" strokeWidth="2" />
-              <path
-                d="M15 9l-6 6M9 9l6 6"
-                stroke="#EA4335"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <div className="google-callback-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <circle cx="12" cy="12" r="10" stroke="#ea4335" strokeWidth="2" />
+                <path d="M15 9l-6 6M9 9l6 6" stroke="#ea4335" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </div>
           </div>
           <h2>Authentication Failed</h2>
+          <p>
+            Sorry for the inconvenience — it looks like your email domain isn’t
+            permitted for access. Our records show this account as outside our
+            organization. If you believe this is a mistake, please contact your
+            administrator.
+          </p>
           <p>{error}</p>
           <button
             className="google-callback-retry-btn"
@@ -140,6 +135,9 @@ const GoogleCallback = ({ setLoggedIn }) => {
           >
             Back to Login
           </button>
+          <div className="google-callback-footer">
+            Allowed domains: limeroad.com, vmart.co.in, vmartretail.com
+          </div>
         </div>
       </div>
     );

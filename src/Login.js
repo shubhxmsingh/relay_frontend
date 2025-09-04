@@ -8,6 +8,8 @@ import ForgotPasswordModal from "./components/ForgotPasswordModal";
 import ResetPasswordModal from "./components/ResetPasswordModal";
 
 const Login = ({ onLogin }) => {
+  const ALLOWED_DOMAINS = ["limeroad.com", "vmart.co.in", "vmartretail.com"];
+  const getEmailDomain = (val) => (String(val || "").toLowerCase().split("@")[1] || "");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -115,6 +117,14 @@ const Login = ({ onLogin }) => {
       setError("Please enter both email and password.");
       return;
     }
+    // Client-side domain allowlist check for instant UX
+    const domain = getEmailDomain(email);
+    if (!ALLOWED_DOMAINS.includes(domain)) {
+      setError(
+        "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
+      );
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch(
@@ -162,7 +172,13 @@ const Login = ({ onLogin }) => {
           setError("Login successful but authentication verification failed. Please try again.");
         }
       } else {
-        setError(data.message || "Login failed");
+        if (response.status === 403) {
+          setError(
+            "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
+          );
+        } else {
+          setError(data.message || "Login failed");
+        }
       }
     } catch (err) {
       setError("Network error");
@@ -211,7 +227,18 @@ const Login = ({ onLogin }) => {
           </div>
 
           <form className="modern-login-form" onSubmit={handleSubmit}>
-            {error && <div className="modern-error">{error}</div>}
+            {error && (
+              <div className="modern-error">
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+                    <circle cx="12" cy="12" r="10" fill="#fee2e2" />
+                    <path d="M12 7v6" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" />
+                    <circle cx="12" cy="16" r="1.2" fill="#dc2626" />
+                  </svg>
+                  <span>{error}</span>
+                </div>
+              </div>
+            )}
 
             <div className="form-field">
               <label htmlFor="email">Email Address</label>

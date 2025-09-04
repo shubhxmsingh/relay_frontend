@@ -94,16 +94,17 @@
 }
 
 .modern-error {
-  background: #fbeee6;
-  color: #e30613;
+  background: #fff1f2;
+  color: #b91c1c;
   padding: 1rem;
   border-radius: 12px;
   font-size: 0.95rem;
   font-weight: 500;
-  border: 1px solid #feb2b2;
+  border: 1px solid #fecdd3;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  box-shadow: 0 8px 20px rgba(244, 63, 94, 0.12);
 }
 
 .modern-error::before {
