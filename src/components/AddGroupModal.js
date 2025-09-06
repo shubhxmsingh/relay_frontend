@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { gsap } from 'gsap';
+import './AddGroupModal.css';
 
 const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => {
   const [groupName, setGroupName] = useState('');
@@ -124,16 +125,8 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
   if (!open) return null;
 
   return (
-    <div style={{
-      position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', 
-      background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-      display: 'flex', alignItems: 'center', justifyContent: 'center'
-    }}>
-      <div ref={modalRef} style={{ 
-        background: '#fff', borderRadius: 24, width: 600, maxWidth: '95vw', 
-        padding: 0, boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.05)', 
-        position: 'relative', overflow: 'hidden', maxHeight: '90vh'
-      }}>
+    <div className="add-group-overlay">
+      <div ref={modalRef} className="add-group-modal">
         {/* Header */}
         <button onClick={onClose} style={{ 
           position: 'absolute', 

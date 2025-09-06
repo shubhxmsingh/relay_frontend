@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
+import "./ResponsiveModal.css";
 import Select from "react-select";
 
 const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
@@ -286,27 +287,19 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   };
 
   return (
-    <div ref={overlayRef} className="modal-overlay" style={{ display: "none" }}>
-      <div ref={contentRef} className="modal-content">
-        <button className="modal-close" onClick={handleClose}>
+    <div ref={overlayRef} className="modal-overlay modal-overlay-responsive" style={{ display: "none" }}>
+      <div ref={contentRef} className="modal-content modal-content-responsive">
+        <button className="modal-close modal-close-responsive" onClick={handleClose}>
           &times;
         </button>
-        <div
-          style={{
-            background: "linear-gradient(135deg, #6c757d 0%, #868e96 100%)",
-            padding: "32px 32px 24px 32px",
-            color: "white",
-            textAlign: "center",
-            position: "relative",
-          }}
-        >
-          <h2 className="modal-title">Add Task</h2>
+        <div className="modal-header-responsive gradient-header">
+          <h2 className="modal-title-responsive">Add Task</h2>
           <div className="modal-subtitle">
             Add the required details for the new Tasks
           </div>
         </div>
-        <div style={{ padding: "32px", background: "#fafbfc" }}>
-          <form className="add-task-form" onSubmit={handleSubmit}>
+        <div className="modal-body-responsive modal-scrollable-content">
+          <form id="add-task-form" className="add-task-form modal-form-responsive" onSubmit={handleSubmit}>
             <label>
               <span className="label-row">
                 Add Task<span className="required">*</span>
@@ -486,20 +479,17 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               <span className="label-row">Choose File</span>
               <input type="file" onChange={(e) => setFile(e.target.files[0])} />
             </label>
-            <div className="modal-submit-row">
-              <button type="submit" className="modal-submit" disabled={loading}>
-                {loading ? "Creating..." : "Add Task"}
-              </button>
-            </div>
             {error && (
-              <div
-                className="error"
-                style={{ color: "red", marginTop: "10px" }}
-              >
+              <div className="modal-error-responsive">
                 {error}
               </div>
             )}
           </form>
+        </div>
+        <div className="modal-footer-responsive">
+          <button type="submit" form="add-task-form" className="modal-btn-primary-responsive" disabled={loading}>
+            {loading ? "Creating..." : "Add Task"}
+          </button>
         </div>
       </div>
     </div>

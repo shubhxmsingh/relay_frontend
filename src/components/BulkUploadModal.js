@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import * as XLSX from "xlsx";
 import "./BulkUploadModal.css";
+import "./ResponsiveModal.css";
 
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const [file, setFile] = useState(null);
@@ -9,6 +10,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadDetails, setUploadDetails] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -190,14 +192,24 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       const result = await response.json();
 
       if (response.ok) {
-        setSuccess(`Successfully uploaded ${result.createdCount} tasks!`);
-        setUploadProgress(100);
+        if (result.success && result.createdCount > 0) {
+          setSuccess(
+            `✅ ${result.message} ${
+              result.errorCount > 0
+                ? `⚠️ ${result.errorCount} error(s) occurred.`
+                : ""
+            }`
+          );
+          setUploadProgress(100);
 
-        // Close modal after a delay
-        setTimeout(() => {
-          if (onBulkUploadSuccess) onBulkUploadSuccess();
-          handleClose();
-        }, 2000);
+          // Close modal after a delay
+          setTimeout(() => {
+            if (onBulkUploadSuccess) onBulkUploadSuccess();
+            handleClose();
+          }, 3000);
+        } else {
+          setError(`❌ ${result.message || "Upload failed"}`);
+        }
       } else {
         setError(result.message || "Upload failed");
       }
@@ -267,16 +279,16 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   if (!open) return null;
 
   return (
-    <div className="bulk-upload-overlay">
-      <div className="bulk-upload-modal">
-        <div className="bulk-upload-header">
-          <h3>Bulk Upload Tasks</h3>
-          <button className="bulk-upload-close" onClick={handleClose}>
+    <div className="bulk-upload-overlay modal-overlay-responsive">
+      <div className="bulk-upload-modal modal-content-responsive">
+        <div className="bulk-upload-header modal-header-responsive">
+          <h3 className="modal-title-responsive">Bulk Upload Tasks</h3>
+          <button className="bulk-upload-close modal-close-responsive" onClick={handleClose}>
             ×
           </button>
         </div>
 
-        <div className="bulk-upload-content">
+        <div className="bulk-upload-content modal-body-responsive modal-scrollable-content">
           <div className="upload-section">
             <div className="file-upload-area">
               <input
@@ -364,7 +376,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           )}
         </div>
 
-        <div className="bulk-upload-actions">
+        <div className="bulk-upload-actions modal-footer-responsive">
           <button className="bulk-upload-cancel" onClick={handleClose}>
             Cancel
           </button>
