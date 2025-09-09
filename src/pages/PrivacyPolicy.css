@@ -1,0 +1,150 @@
+.pp-hero {
+  width: 100%;
+  background: radial-gradient(1200px 220px at 50% -20px, #fde9d9 0%, #fff 70%);
+  padding: 28px 0 80px 0;
+}
+
+.pp-titlebar {
+  max-width: 1040px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.pp-titlebar .pp-title {
+  color: #e54b2c;
+  font-weight: 700;
+}
+
+.pp-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: #fff;
+  padding: 0 24px 24px 24px;
+  margin-top: -60px; /* overlap hero */
+}
+
+.pp-card {
+  max-width: 1040px;
+  width: 100%;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.08);
+  padding: 28px 32px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.pp-title {
+  margin: 0 0 4px 0;
+  font-size: 32px;
+}
+
+.pp-updated {
+  color: #6b7280;
+  margin-top: 0;
+}
+
+.pp-divider {
+  border: 0;
+  border-top: 1px solid #eee;
+  margin: 16px 0;
+}
+
+.pp-section {
+  margin: 20px 0;
+}
+
+.pp-subheading {
+  margin: 0 0 10px 0;
+  font-size: 20px;
+  color: #111827;
+}
+
+.pp-body {
+  color: #374151;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.pp-list {
+  padding-left: 18px;
+  margin: 8px 0 0 0;
+  color: #374151;
+  list-style: disc;
+}
+
+.pp-minihead {
+  margin: 8px 0;
+}
+
+.pp-actions {
+  margin-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pp-link {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.pp-source {
+  color: #6b7280;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .pp-card { padding: 16px; max-height: calc(100vh - 32px); }
+  .pp-title { font-size: 26px; }
+}
+
+/* Custom scrollbar for the policy card */
+.pp-card::-webkit-scrollbar { width: 10px; }
+.pp-card::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 8px; }
+.pp-card::-webkit-scrollbar-thumb { background: #c9ccd3; border-radius: 8px; }
+.pp-card::-webkit-scrollbar-thumb:hover { background: #aeb3bd; }
+
+/* Firefox */
+.pp-card { scrollbar-width: thin; scrollbar-color: #c9ccd3 #f1f1f1; }
+
+/* Footer */
+.pp-footer {
+  background: #0f172a;
+  color: #e5e7eb;
+  margin-top: 24px;
+}
+
+.pp-footer-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pp-footer-copy {
+  font-size: 12px;
+}
+
+.pp-footer-links {
+  display: flex;
+  gap: 16px;
+}
+
+.pp-footer .pp-link {
+  color: #93c5fd;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.pp-footer .pp-link:hover {
+  text-decoration: underline;
+}
+
+

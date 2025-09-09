@@ -333,7 +333,7 @@
 .illustration-container {
   position: relative;
   width: 100%;
-  max-width: 500px;
+  max-width: 520px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -344,7 +344,7 @@
 
 .modern-illustration {
   width: 100%;
-  max-width: 450px;
+  max-width: 420px;
   height: auto;
   border-radius: 20px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
