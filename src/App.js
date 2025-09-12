@@ -20,6 +20,7 @@ import GoogleCallback from "./components/GoogleCallback";
 import YesNo from "./pages/YesNo";
 import NotFound404 from "./pages/NotFound404";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
+import Signup from "./pages/Signup";
 
 // Auth check using /me endpoint and cookie
 const isAuthenticated = async () => {
@@ -123,6 +124,7 @@ function App() {
         <Route path="/create-user" element={<CreateUser />} />
         <Route path="/myprofile" element={<MyProfile />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/signup" element={<Signup />} />
         <Route path="*" element={<NotFound404 />} />
       </Routes>
     </Router>

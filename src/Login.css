@@ -9,14 +9,12 @@
   display: flex;
   background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  overflow: hidden;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* Internet Explorer 10+ */
+  overflow-y: auto;
 }
 
-.modern-login-container::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
+.modern-login-container::-webkit-scrollbar { width: 10px; }
+.modern-login-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+.modern-login-container::-webkit-scrollbar-track { background: transparent; }
 
 .login-left-panel {
   flex: 1;
@@ -26,14 +24,11 @@
   justify-content: center;
   padding: 2rem;
   height: 100vh;
-  overflow: hidden;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* Internet Explorer 10+ */
+  overflow-y: auto;
 }
 
-.login-left-panel::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
+.login-left-panel::-webkit-scrollbar { width: 8px; }
+.login-left-panel::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 8px; }
 
 .login-content {
   width: 100%;

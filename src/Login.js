@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import "./Login.css";
 import vmartLogo from "./assets/vmart-logo.png";
 import illustration from "./assets/illustration.png";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 import ForgotPasswordModal from "./components/ForgotPasswordModal";
 import ResetPasswordModal from "./components/ResetPasswordModal";
@@ -338,6 +338,13 @@ const Login = ({ onLogin }) => {
                 "Sign In"
               )}
             </button>
+
+            <div style={{ marginTop: 10, fontSize: 14, textAlign: "center" }}>
+              Don't have an account?{" "}
+              <Link to="/signup" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 600 }}>
+                Create one
+              </Link>
+            </div>
 
             <div className="divider">
               <span>or continue with</span>
