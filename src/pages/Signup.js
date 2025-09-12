@@ -50,11 +50,11 @@ const Signup = () => {
         <form onSubmit={submit} className="signup-form">
           <div className="signup-field">
             <label>First name</label>
-            <input name="FirstName" onChange={update} value={form.FirstName} placeholder="Jane" className="modern-input" />
+            <input name="FirstName" onChange={update} value={form.FirstName} placeholder="First name" className="modern-input" />
           </div>
           <div className="signup-field">
             <label>Last name</label>
-            <input name="LastName" onChange={update} value={form.LastName} placeholder="Doe" className="modern-input" />
+            <input name="LastName" onChange={update} value={form.LastName} placeholder="Last name" className="modern-input" />
           </div>
           <div className="signup-field">
             <label>Email</label>
