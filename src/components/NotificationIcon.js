@@ -1,14 +1,12 @@
-import React, { useRef, useEffect, useState } from 'react';
-import { FaBell, FaRegCheckCircle, FaRegClipboard } from 'react-icons/fa';
+import React, { useRef, useEffect, useContext } from 'react';
+import { FaBell } from 'react-icons/fa';
 import { gsap } from 'gsap';
+import { NotificationsContext } from '../context/NotificationsContext';
 
 const NotificationIcon = () => {
   const iconRef = useRef(null);
   const btnRef = useRef(null);
-  const dropdownRef = useRef(null);
-  const optionRefs = [useRef(null), useRef(null)];
-  const notificationCount = 3; // Example count
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { unreadCount, openModal } = useContext(NotificationsContext);
 
   useEffect(() => {
     if (iconRef.current) {
@@ -38,39 +36,6 @@ const NotificationIcon = () => {
     };
   }, []);
 
-  // Modern dropdown animation
-  useEffect(() => {
-    if (dropdownOpen && dropdownRef.current) {
-      const tl = gsap.timeline();
-      tl.fromTo(
-        dropdownRef.current,
-        { y: 30, scale: 0.85, opacity: 0 },
-        { y: 0, scale: 1, opacity: 1, duration: 0.38, ease: 'elastic.out(1, 0.6)' }
-      );
-      tl.fromTo(
-        optionRefs.map(ref => ref.current),
-        { y: 20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.32, stagger: 0.08, ease: 'back.out(1.7)' },
-        '-=0.18'
-      );
-    }
-  }, [dropdownOpen]);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const handleClick = (e) => {
-      if (
-        btnRef.current && !btnRef.current.contains(e.target) &&
-        dropdownRef.current && !dropdownRef.current.contains(e.target)
-      ) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [dropdownOpen]);
-
   return (
     <>
       <div
@@ -92,10 +57,10 @@ const NotificationIcon = () => {
           cursor: 'pointer',
           transition: 'box-shadow 0.2s, transform 0.2s',
         }}
-        onClick={() => setDropdownOpen((open) => !open)}
+        onClick={() => openModal()}
       >
         <FaBell ref={iconRef} size={28} color="#1976d2" />
-        {notificationCount > 0 && (
+        {unreadCount > 0 && (
           <span
             style={{
               position: 'absolute',
@@ -116,76 +81,10 @@ const NotificationIcon = () => {
               padding: '0 5px',
             }}
           >
-            {notificationCount}
+            {unreadCount}
           </span>
         )}
       </div>
-      {dropdownOpen && (
-        <div
-          ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            bottom: 100,
-            right: 32,
-            zIndex: 2100,
-            background: '#fff',
-            borderRadius: 16,
-            boxShadow: '0 4px 24px rgba(0,0,0,0.13)',
-            minWidth: 64,
-            padding: '10px 0',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <button
-            ref={optionRefs[0]}
-            style={{
-              background: 'none',
-              border: 'none',
-              outline: 'none',
-              width: 44,
-              height: 44,
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 2,
-              cursor: 'pointer',
-              transition: 'background 0.18s',
-              fontSize: 26,
-              color: '#7c5cff',
-            }}
-            onMouseOver={e => (e.currentTarget.style.background = '#f3f0ff')}
-            onMouseOut={e => (e.currentTarget.style.background = 'none')}
-          >
-            <FaRegCheckCircle />
-          </button>
-          <button
-            ref={optionRefs[1]}
-            style={{
-              background: 'none',
-              border: 'none',
-              outline: 'none',
-              width: 44,
-              height: 44,
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              transition: 'background 0.18s',
-              fontSize: 22,
-              color: '#b0b0b0',
-            }}
-            onMouseOver={e => (e.currentTarget.style.background = '#f3f0ff')}
-            onMouseOut={e => (e.currentTarget.style.background = 'none')}
-          >
-            <FaRegClipboard />
-          </button>
-        </div>
-      )}
     </>
   );
 };

@@ -173,7 +173,7 @@ const Dashboard = () => {
     if (!userId) return;
     
     setLoading(true);
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { 
+    fetch(`${process.env.REACT_APP_BASE_URL}api/task/myTask/${userId}`, { 
       credentials: 'include' 
     })
       .then(res => res.json())

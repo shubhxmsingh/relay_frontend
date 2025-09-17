@@ -1,9 +1,11 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useContext } from "react";
 import * as XLSX from "xlsx";
 import "./BulkUploadModal.css";
 import "./ResponsiveModal.css";
+import { NotificationsContext } from "../context/NotificationsContext";
 
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
+  const { addNotification } = useContext(NotificationsContext);
   const [file, setFile] = useState(null);
   const [previewData, setPreviewData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -201,6 +203,16 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             }`
           );
           setUploadProgress(100);
+
+          // Fire a single summary notification
+          try {
+            addNotification({
+              type: 'task_created',
+              title: 'Bulk upload complete',
+              message: `${result.createdCount} task(s) created${result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ''}.`,
+              meta: { created: result.createdCount, errors: result.errorCount }
+            });
+          } catch {}
 
           // Close modal after a delay
           setTimeout(() => {

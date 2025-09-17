@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useContext } from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
 import Select from "react-select";
+import { NotificationsContext } from "../context/NotificationsContext";
 
 const EditTaskModal = ({
   open,
@@ -25,6 +26,8 @@ const EditTaskModal = ({
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { addNotification } = useContext(NotificationsContext);
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   // Initialize form with task data when task changes
   useEffect(() => {
@@ -80,6 +83,12 @@ const EditTaskModal = ({
           console.error("Failed to fetch employees", err);
           setLoadingEmployees(false);
         });
+
+      // Resolve current user for permissions (assignee-only status change)
+      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
+        .catch(() => {});
     } else {
       // Hide modal with animation
       gsap.to(contentRef.current, {
@@ -130,6 +139,17 @@ const EditTaskModal = ({
     setLoading(true);
 
     try {
+      const previousStatus = task?.status || "";
+      const currentUser = JSON.parse(localStorage.getItem("user")) || {};
+      const currentUserIdLocal = currentUser?.userId || currentUser?.id;
+      const effectiveUserId = currentUserId || currentUserIdLocal;
+      const isAssignee = task && String(task.assigned_to) === String(effectiveUserId);
+      const currentUserName = (
+        [currentUser?.FirstName, currentUser?.LastName].filter(Boolean).join(" ") ||
+        currentUser?.name ||
+        currentUser?.email ||
+        "User"
+      );
       const requestBody = {
         title,
         TaskType: taskType,
@@ -137,12 +157,11 @@ const EditTaskModal = ({
         target_date: targetDate,
         description,
         assigned_to: selectedEmployee,
-        status,
+        // Only assignee can change status; editors cannot
+        status: isAssignee ? status : previousStatus,
         department_id: null,
         kpi: null,
-        currentUserId:
-          JSON.parse(localStorage.getItem("user"))?.userId ||
-          JSON.parse(localStorage.getItem("user"))?.id,
+        currentUserId: effectiveUserId,
       };
       
       const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${task.id}`, {
@@ -156,6 +175,7 @@ const EditTaskModal = ({
 
       if (response.status === 200) {
         if (onTaskUpdated) onTaskUpdated();
+        // Server will create notifications (updated/status-changed/reassigned)
         handleClose();
         return;
       }
@@ -166,6 +186,7 @@ const EditTaskModal = ({
       }
 
       if (onTaskUpdated) onTaskUpdated();
+      // Notifications are handled by the server; no client emit to avoid duplicates
       handleClose();
     } catch (err) {
       setError(err.message || "Something went wrong");
@@ -190,8 +211,18 @@ const EditTaskModal = ({
   ];
 
   return (
-    <div ref={overlayRef} className="modal-overlay" style={{ display: "none" }}>
-      <div ref={contentRef} className="modal-content">
+    <div ref={overlayRef} className="modal-overlay modal-overlay-responsive" style={{ display: "none" }}>
+      <div
+        ref={contentRef}
+        className="modal-content modal-content-responsive"
+        style={{
+          maxHeight: "90vh",
+          width: "min(720px, 95vw)",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column"
+        }}
+      >
         <button className="modal-close" onClick={handleClose}>
           &times;
         </button>
@@ -207,7 +238,14 @@ const EditTaskModal = ({
           <h2 className="modal-title">Edit Task</h2>
           <div className="modal-subtitle">Update the task details</div>
         </div>
-        <div style={{ padding: "32px", background: "#fafbfc" }}>
+        <div
+          style={{
+            padding: "24px 24px 16px 24px",
+            background: "#fafbfc",
+            flex: 1,
+            overflowY: "auto"
+          }}
+        >
           <form className="add-task-form" onSubmit={handleSubmit}>
             <label>
               <span className="label-row">

@@ -58,8 +58,8 @@ function App() {
   }, []);
 
   return (
-    <Router>
-      <Routes>
+      <Router>
+        <Routes>
         <Route path="/" element={<LoginWrapper setLoggedIn={setLoggedIn} />} />
         <Route
           path="/google-callback"
@@ -126,8 +126,8 @@ function App() {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="*" element={<NotFound404 />} />
-      </Routes>
-    </Router>
+        </Routes>
+      </Router>
   );
 }
 

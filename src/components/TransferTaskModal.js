@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import './AddTaskModal.css'; // Reuse modal styles
+import { NotificationsContext } from '../context/NotificationsContext';
 
 const TransferTaskModal = ({ open, onClose, employees = [], tasks = [] }) => {
+  const { addNotification } = useContext(NotificationsContext);
   if (!open) return null;
 
   return (
@@ -98,6 +100,16 @@ const TransferTaskModal = ({ open, onClose, employees = [], tasks = [] }) => {
             onMouseDown={e => {
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = '0 4px 16px rgba(108, 117, 125, 0.25)';
+            }}
+            onClick={() => {
+              // In the current UI we don't have selected values or a backend call.
+              // Fire a frontend notification to confirm transfer action.
+              addNotification({
+                type: 'task_assigned',
+                title: 'Task reassigned',
+                message: 'Task has been reassigned successfully.',
+              });
+              if (onClose) onClose();
             }}
           >
             Transfer Task

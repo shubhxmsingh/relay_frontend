@@ -17,35 +17,39 @@ const statusCards = [
   { label: "Reopen", color: "#90a4ae" },
 ];
 
-function calculateAgeingDisplay(createdAt, status) {
+function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  if (status === "Completed") return "Not aged";
-
-  const created = new Date(createdAt);
+  const start = new Date(createdAt);
   const now = new Date();
+  let ms = Math.max(0, now - start);
 
-  // Zero out the time for both dates to compare only the date part
-  const createdDateOnly = new Date(
-    created.getFullYear(),
-    created.getMonth(),
-    created.getDate()
-  );
-  const nowDateOnly = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
 
-  const diffDays = Math.floor(
-    (nowDateOnly - createdDateOnly) / (1000 * 60 * 60 * 24)
-  );
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
 
-  if (diffDays === 0) {
-    // Show hours, always positive and at least 0
-    const diffHrs = Math.max(0, Math.floor((now - created) / (1000 * 60 * 60)));
-    return `${diffHrs} hr${diffHrs !== 1 ? "s" : ""}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const remM = minutes % 60;
+    return remM > 0 ? `${hours}h ${remM}m` : `${hours}h`;
   }
-  return `${Math.max(0, diffDays)} day${diffDays !== 1 ? "s" : ""}`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) {
+    const remH = hours % 24;
+    return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+  }
+
+  const months = Math.floor(days / 30);
+  if (months < 12) {
+    const remD = days % 30;
+    return remD > 0 ? `${months}mo ${remD}d` : `${months}mo`;
+  }
+
+  const years = Math.floor(months / 12);
+  const remMo = months % 12;
+  return remMo > 0 ? `${years}y ${remMo}mo` : `${years}y`;
 }
 
 function formatDate(dateStr) {
@@ -61,6 +65,7 @@ function formatDate(dateStr) {
 const TaskBoard = () => {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [tasks, setTasks] = useState([]);
+  const [nowTick, setNowTick] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [showActionModal, setShowActionModal] = useState(false);
@@ -120,6 +125,12 @@ const TaskBoard = () => {
         setEmployees([]);
       });
   }, [userId]);
+
+  // Re-render every second to keep ageing live (seconds -> minutes etc.)
+  useEffect(() => {
+    const id = setInterval(() => setNowTick((t) => (t + 1) % 1_000_000), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   // Enhanced filtering with search
   const filteredTasks = React.useMemo(() => {
@@ -1477,7 +1488,7 @@ const TaskBoard = () => {
                   </td>
                   <td>{formatDate(task.target_date)}</td>
                   <td>
-                    {calculateAgeingDisplay(task.created_at, task.status)}
+                    {calculateAgeingDisplay(task.created_at)}
                   </td>
                   <td>
                     <div>

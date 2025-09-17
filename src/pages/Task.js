@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import "../components/TaskBoard.css";
 import "./Task.css";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -9,6 +9,7 @@ import SuccessPopup from "../components/SuccessPopup";
 import BulkUploadModal from "../components/BulkUploadModal";
 import { FaEye } from "react-icons/fa";
 import TaskDetailsModal from "../components/TaskDetailsModal";
+import { NotificationsContext } from "../context/NotificationsContext";
 
 const statusSummary = [
   { label: "All", color: "#7b6ef6" },
@@ -25,49 +26,55 @@ function calculateAgeing(createdAt, targetDate) {
   if (!createdAt || !targetDate) return "";
   const created = new Date(createdAt);
   const target = new Date(targetDate);
-  const diffTime = target - created;
+  const diffTime = Math.max(0, target - created);
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays;
 }
 
-function calculateAgeingFromNow(createdAt, status) {
-  if (!createdAt || status === "Completed") return "";
+function calculateAgeingFromNow(createdAt) {
+  if (!createdAt) return "";
   const created = new Date(createdAt);
   const now = new Date();
-  const diffTime = now - created;
+  const diffTime = Math.max(0, now - created);
   const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
   return diffDays;
 }
 
-function calculateAgeingDisplay(createdAt, status) {
+function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  if (status === "Completed") return "Not aged";
-
-  const created = new Date(createdAt);
+  const start = new Date(createdAt);
   const now = new Date();
+  // Handle possible timezone skew where createdAt parses slightly in the future
+  let ms = now - start;
+  if (ms < 0) ms = Math.abs(ms);
 
-  // Zero out the time for both dates to compare only the date part
-  const createdDateOnly = new Date(
-    created.getFullYear(),
-    created.getMonth(),
-    created.getDate()
-  );
-  const nowDateOnly = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
 
-  const diffDays = Math.floor(
-    (nowDateOnly - createdDateOnly) / (1000 * 60 * 60 * 24)
-  );
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
 
-  if (diffDays === 0) {
-    // Show hours, always positive and at least 0
-    const diffHrs = Math.max(0, Math.floor((now - created) / (1000 * 60 * 60)));
-    return `${diffHrs} hr${diffHrs !== 1 ? "s" : ""}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const remM = minutes % 60;
+    return remM > 0 ? `${hours}h ${remM}m` : `${hours}h`;
   }
-  return `${Math.max(0, diffDays)} day${diffDays !== 1 ? "s" : ""}`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) {
+    const remH = hours % 24;
+    return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+  }
+
+  const months = Math.floor(days / 30);
+  if (months < 12) {
+    const remD = days % 30;
+    return remD > 0 ? `${months}mo ${remD}d` : `${months}mo`;
+  }
+
+  const years = Math.floor(months / 12);
+  const remMo = months % 12;
+  return remMo > 0 ? `${years}y ${remMo}mo` : `${years}y`;
 }
 
 function formatDate(dateStr) {
@@ -106,6 +113,8 @@ const Task = () => {
   const [exportLoading, setExportLoading] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
+  const { addNotification } = useContext(NotificationsContext);
+  const [nowTick, setNowTick] = useState(0);
 
   useEffect(() => {
     fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
@@ -144,18 +153,26 @@ const Task = () => {
       });
   }, [userId, showSuccess]);
 
+  // Live ageing ticker: re-render every second so seconds/minutes update
+  useEffect(() => {
+    const id = setInterval(() => setNowTick((t) => (t + 1) % 1_000_000), 1000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     if (!userId) return;
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
+    const base = process.env.REACT_APP_BASE_URL || '';
+    fetch(`${base}api/task/user/${userId}`, { credentials: 'include' })
       .then(res => res.json())
-      .then(data => {
+      .then(async data => {
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by target_date descending (newest first)
+        // No fallback to assigned tasks here; Deputed page should show only tasks you assigned
+        tasksArr = tasksArr || [];
         tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
         setTasks(tasksArr);
         setFilteredTasks(tasksArr);
@@ -179,9 +196,15 @@ const Task = () => {
     }
   }, [selectedDepartment, allEmployees]);
 
-  // Filter tasks based on selected department and employee
+  // Filter tasks based on selected status, department and employee
   useEffect(() => {
     let filtered = [...tasks];
+
+    if (selectedStatus && selectedStatus !== "All") {
+      const norm = (s) => (s || "").toString().trim().toLowerCase();
+      const target = norm(selectedStatus);
+      filtered = filtered.filter(t => norm(t.status) === target);
+    }
 
     if (selectedDepartment) {
       filtered = filtered.filter((task) => {
@@ -202,7 +225,7 @@ const Task = () => {
     }
 
     setFilteredTasks(filtered);
-  }, [tasks, selectedDepartment, selectedEmployee, allEmployees]);
+  }, [tasks, selectedStatus, selectedDepartment, selectedEmployee, allEmployees]);
 
   // Keep selection in sync with filtered view
   useEffect(() => {
@@ -275,11 +298,14 @@ const Task = () => {
     if (!actionTask) return;
     // Optimistic UI update
     const prevTasks = [...tasks];
+    const deletedTaskTitle = actionTask?.title;
+    const deletedTaskId = actionTask?.id;
     setTasks(tasks.filter((task) => task.id !== actionTask.id));
     setShowActionModal(false);
     setActionTask(null);
     setSuccessMessage("Task deleted successfully!");
     setShowSuccess(true);
+    // Do not emit optimistic delete notification; backend now persists it to avoid duplicates
     fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
       method: "DELETE",
       headers: {
@@ -301,6 +327,14 @@ const Task = () => {
         setTasks(prevTasks);
         alert("Failed to delete task.");
         setShowSuccess(false);
+        try {
+          addNotification({
+            type: 'info',
+            title: 'Delete failed',
+            message: deletedTaskTitle ? `Couldn't delete "${deletedTaskTitle}". Restored in the list.` : "Couldn't delete the task. Restored in the list.",
+            meta: { taskId: deletedTaskId }
+          });
+        } catch {}
       });
   };
 
@@ -910,3 +944,4 @@ const Task = () => {
 };
 
 export default Task;
+

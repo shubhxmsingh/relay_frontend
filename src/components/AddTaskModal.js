@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useContext } from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
 import Select from "react-select";
+import { NotificationsContext } from "../context/NotificationsContext";
 
 const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const modalRef = useRef(null);
@@ -26,6 +27,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [currentUserId, setCurrentUserId] = useState(null);
+  const { addNotification } = useContext(NotificationsContext);
 
   useEffect(() => {
     if (open) {
@@ -54,19 +56,20 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         }
       );
 
-      // Get current user id first
-      try {
-        const stored = localStorage.getItem('user');
-        if (stored) {
-          const u = JSON.parse(stored);
-          setCurrentUserId(u.userId || u.id || u.sub || null);
-        } else {
-          fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
-            .then(r => r.json())
-            .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
-            .catch(() => {});
-        }
-      } catch {}
+      // Always resolve current user from server to avoid stale localStorage
+      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
+        .then(r => r.json())
+        .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
+        .catch(() => {
+          // Best-effort fallback to localStorage if server fails
+          try {
+            const stored = localStorage.getItem('user');
+            if (stored) {
+              const u = JSON.parse(stored);
+              setCurrentUserId(u.userId || u.id || u.sub || null);
+            }
+          } catch {}
+        });
 
       // Fetch employees
       setLoadingEmployees(true);
@@ -227,9 +230,17 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       }
     }
 
-    // Set creator from logged-in user
-    if (currentUserId) {
-      formData.append('created_by', String(currentUserId));
+    // Set creator from logged-in user (guarantee from server if missing)
+    let creatorId = currentUserId;
+    if (!creatorId) {
+      try {
+        const meRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+        const me = await meRes.json();
+        creatorId = me?.user?.userId || me?.user?.id || me?.user?.sub || null;
+      } catch {}
+    }
+    if (creatorId) {
+      formData.append('created_by', String(creatorId));
     }
     formData.append('department_id', '1'); // Replace as needed
     formData.append('status', 'Pending'); // Default status
@@ -246,6 +257,36 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       });
 
       if (response.status === 201) {
+        try {
+          const data = await response.json();
+          let assignerName;
+          try {
+            const meRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+            const me = await meRes.json();
+            assignerName = me?.user ? `${me.user.FirstName || ''} ${me.user.LastName || ''}`.trim() : undefined;
+          } catch {}
+          // Notify the assignee with assigner name (only when assigning to someone else)
+          if (assignType === 'members' && selectedEmployee) {
+            // Resolve creator id if missing
+            let creatorIdSafe = creatorId;
+            if (!creatorIdSafe) {
+              try {
+                const meRes2 = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+                const me2 = await meRes2.json();
+                creatorIdSafe = me2?.user?.userId || me2?.user?.id || me2?.user?.sub || null;
+              } catch {}
+            }
+            if (!creatorIdSafe || String(selectedEmployee) !== String(creatorIdSafe)) {
+              addNotification({
+                type: 'task_assigned',
+                title: 'New task assigned',
+                message: title ? `"${title}" has been assigned to you.` : 'A new task has been assigned to you.',
+                meta: { taskId: data?.task?.id || data?.id, assignedToId: selectedEmployee, taskTitle: title, assignerName },
+                targetUserId: selectedEmployee
+              });
+            }
+          }
+        } catch {}
         if (onTaskCreated) onTaskCreated();
         handleClose();
         return;
@@ -255,6 +296,15 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         throw new Error("Failed to create task");
       }
 
+      try {
+        const data = await response.json();
+        addNotification({
+          type: 'task_created',
+          title: 'Task created',
+          message: title ? `"${title}" has been created.` : 'A new task has been created.',
+          meta: { taskId: data?.task?.id || data?.id }
+        });
+      } catch {}
       if (onTaskCreated) onTaskCreated();
       handleClose();
     } catch (err) {

@@ -17,12 +17,47 @@ const Groups = () => {
     setShowEditor(true);
   };
 
-  // Initial load from backend
+  // Initial load from backend, scoped to current user
   React.useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, { credentials: 'include' })
-      .then(r => r.json())
-      .then(data => { if (Array.isArray(data)) setGroups(data); })
-      .catch(() => setGroups([]));
+    const load = async () => {
+      try {
+        const meRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+        if (!meRes.ok) { setGroups([]); return; }
+        const meData = await meRes.json();
+        const me = meData?.user;
+        if (!me) { setGroups([]); return; }
+        const myId = me.userId || me.id || me.sub;
+        const myEmail = me.email || '';
+
+        const gRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, { credentials: 'include' });
+        const allGroups = await gRes.json();
+        if (!Array.isArray(allGroups)) { setGroups([]); return; }
+
+        const isMember = (g) => {
+          if (Array.isArray(g.members)) {
+            return g.members.some(m => String(m.id || m.user_id) === String(myId));
+          }
+          if (Array.isArray(g.memberIds)) {
+            return g.memberIds.some(id => String(id) === String(myId));
+          }
+          if (Array.isArray(g.memberLabels)) {
+            return g.memberLabels.some(lbl => typeof lbl === 'string' && (lbl.includes(myEmail)));
+          }
+          if (Array.isArray(g.member_labels)) {
+            return g.member_labels.some(lbl => typeof lbl === 'string' && (lbl.includes(myEmail)));
+          }
+          return false;
+        };
+
+        const createdBy = (g) => String(g.created_by || g.createdBy || g.owner_id || '') === String(myId);
+
+        const filtered = allGroups.filter(g => createdBy(g) || isMember(g));
+        setGroups(filtered);
+      } catch {
+        setGroups([]);
+      }
+    };
+    load();
   }, []);
 
   const memberNameMap = useMemo(() => {
@@ -225,6 +260,8 @@ const Groups = () => {
         padding: '2rem', 
         background: '#f8f9fa', 
         minHeight: '100vh',
+        maxHeight: '100vh',
+        overflowY: 'auto',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}>
         {/* Header Section */}
