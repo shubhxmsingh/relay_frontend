@@ -3,6 +3,12 @@ import { gsap } from 'gsap';
 
 const SuccessPopup = ({ message, onClose }) => {
   const popupRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  // Keep latest onClose without retriggering main effect
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     // Animate in
@@ -18,11 +24,11 @@ const SuccessPopup = ({ message, onClose }) => {
         opacity: 0,
         duration: 0.4,
         ease: 'power2.in',
-        onComplete: onClose,
+        onComplete: () => onCloseRef.current && onCloseRef.current(),
       });
     }, 2000);
     return () => clearTimeout(timer);
-  }, [onClose]);
+  }, []);
 
   return (
     <div

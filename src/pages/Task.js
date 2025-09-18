@@ -22,31 +22,22 @@ const statusSummary = [
   { label: "Reopen", color: "#90a4ae" },
 ];
 
-function calculateAgeing(createdAt, targetDate) {
-  if (!createdAt || !targetDate) return "";
-  const created = new Date(createdAt);
-  const target = new Date(targetDate);
-  const diffTime = Math.max(0, target - created);
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-}
-
-function calculateAgeingFromNow(createdAt) {
-  if (!createdAt) return "";
-  const created = new Date(createdAt);
-  const now = new Date();
-  const diffTime = Math.max(0, now - created);
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-}
-
 function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  const start = new Date(createdAt);
-  const now = new Date();
-  // Handle possible timezone skew where createdAt parses slightly in the future
-  let ms = now - start;
-  if (ms < 0) ms = Math.abs(ms);
+  const nowMs = Date.now();
+  let ms;
+  if (createdAt instanceof Date) {
+    ms = nowMs - createdAt.getTime();
+  } else {
+    const raw = String(createdAt);
+    const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
+    const baseStr = /[T]/.test(raw) ? raw : raw.replace(' ', 'T');
+    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + 'Z');
+    if (isNaN(parsed)) return "";
+    ms = nowMs - parsed;
+  }
+  ms += 19800 * 1000;
+  if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return `${seconds}s`;
@@ -93,6 +84,14 @@ const Task = () => {
   const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const lastPopupAtRef = React.useRef(0);
+  const showSuccessOnce = (msg) => {
+    const now = Date.now();
+    if (now - lastPopupAtRef.current < 2500) return;
+    lastPopupAtRef.current = now;
+    setSuccessMessage(msg);
+    setShowSuccess(true);
+  };
   const [tasks, setTasks] = useState([]);
   const [selectedTask, setSelectedTask] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
@@ -487,8 +486,7 @@ const Task = () => {
         open={showAddTask}
         onClose={() => setShowAddTask(false)}
         onTaskCreated={() => {
-          setSuccessMessage("Task created successfully!");
-          setShowSuccess(true);
+          showSuccessOnce("Task created successfully!");
         }}
       />
       <TransferTaskModal

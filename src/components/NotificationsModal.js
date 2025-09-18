@@ -67,10 +67,10 @@ export default function NotificationsModal() {
         ) : null;
       }
       case 'task_status_changed': {
+        // Backend message already places the task name after "for ..."
         return (
           <>
-            {titleCaps && (<span className="notif-task-name">{titleCaps}</span>)}
-            {item.message ? ` ${item.message.replace(/"([^"]+)"/, '').trim()}` : ' status updated.'}
+            {item.message ? item.message : 'Status updated.'}
             {actor ? ` Updated by ${actor}.` : ''}
           </>
         );

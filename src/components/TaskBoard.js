@@ -12,6 +12,7 @@ const statusCards = [
   { label: "Planned", color: "#4fc3f7" },
   { label: "WIP", color: "#ff9800" },
   { label: "Completed", color: "#4caf50" },
+  { label: "Hold", color: "#b0bec5" },
   { label: "Overaging", color: "#f48fb1" },
   { label: "Delegated", color: "#ffb300" },
   { label: "Reopen", color: "#90a4ae" },
@@ -19,9 +20,22 @@ const statusCards = [
 
 function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  const start = new Date(createdAt);
-  const now = new Date();
-  let ms = Math.max(0, now - start);
+  const nowMs = Date.now();
+  let ms;
+  if (createdAt instanceof Date) {
+    ms = nowMs - createdAt.getTime();
+  } else {
+    const raw = String(createdAt);
+    const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
+    const baseStr = /[T]/.test(raw) ? raw : raw.replace(' ', 'T');
+    // Assume UTC when no timezone info is present
+    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + 'Z');
+    if (isNaN(parsed)) return "";
+    ms = nowMs - parsed;
+  }
+  // Apply global offset of +19800 seconds (~5h30m) to account for UTC vs IST skew
+  ms += 19800 * 1000;
+  if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return `${seconds}s`;
@@ -75,10 +89,19 @@ const TaskBoard = () => {
   const [employees, setEmployees] = useState([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const lastPopupAtRef = React.useRef(0);
+  const showSuccessOnce = (msg) => {
+    const now = Date.now();
+    if (now - lastPopupAtRef.current < 2500) return;
+    lastPopupAtRef.current = now;
+    setSuccessMessage(msg);
+    setShowSuccess(true);
+  };
   const [userId, setUserId] = useState(null);
   const [selectedStatusOption, setSelectedStatusOption] = useState(null);
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState("");
+  const [statusRemark, setStatusRemark] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -161,6 +184,7 @@ const TaskBoard = () => {
     setSelectedStatusOption({ value: task.status, label: task.status });
     setUpdateLoading(false);
     setUpdateError("");
+    setStatusRemark("");
     setShowActionModal(true);
   };
 
@@ -180,8 +204,7 @@ const TaskBoard = () => {
     setTasks(tasks.filter((task) => task.id !== actionTask.id));
     setShowActionModal(false);
     setActionTask(null);
-    setSuccessMessage("Task deleted successfully!");
-    setShowSuccess(true);
+    showSuccessOnce("Task deleted successfully!");
     fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
       method: "DELETE",
       headers: {
@@ -208,8 +231,7 @@ const TaskBoard = () => {
 
   // Handle task updated
   const handleTaskUpdated = () => {
-    setSuccessMessage("Task updated successfully!");
-    setShowSuccess(true);
+    showSuccessOnce("Task updated successfully!");
     // Refresh tasks list
     fetch(`${process.env.REACT_APP_BASE_URL}api/task/myTask/${userId}`)
       .then((res) => res.json())
@@ -489,8 +511,7 @@ const TaskBoard = () => {
         return;
       }
 
-      setSuccessMessage(`${bulkCompleteTasks.length} task(s) marked as completed successfully!`);
-      setShowSuccess(true);
+      showSuccessOnce(`${bulkCompleteTasks.length} task(s) marked as completed successfully!`);
     } catch (error) {
       // Revert UI on error
       setTasks(prevTasks);
@@ -532,8 +553,7 @@ const TaskBoard = () => {
         exportToJSON(dataToExport, filename);
       }
       
-      setSuccessMessage(`Data exported successfully as ${format.toUpperCase()}!`);
-      setShowSuccess(true);
+      showSuccessOnce(`Data exported successfully as ${format.toUpperCase()}!`);
       setShowExportModal(false);
     } catch (error) {
       console.error("Export failed:", error);
@@ -1035,6 +1055,7 @@ const TaskBoard = () => {
                     { value: "Planned", label: "Planned" },
                     { value: "WIP", label: "WIP" },
                     { value: "Completed", label: "Completed" },
+                    { value: "Hold", label: "Hold" },
                     { value: "Overaging", label: "Overaging" },
                     { value: "Delegated", label: "Delegated" },
                     { value: "Reopen", label: "Reopen" },
@@ -1073,6 +1094,23 @@ const TaskBoard = () => {
                     }),
                   }}
                 />
+                {(selectedStatusOption?.value === 'Hold' || selectedStatusOption?.value === 'Overaging') && (
+                  <textarea
+                    value={statusRemark}
+                    onChange={(e) => setStatusRemark(e.target.value)}
+                    placeholder={selectedStatusOption?.value === 'Hold' ? "Add remark for Hold" : "Add remark for Overaging"}
+                    rows={3}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid #d3d3e7',
+                      background: '#fafafa',
+                      fontSize: '0.95rem',
+                      outline: 'none'
+                    }}
+                  />
+                )}
                 <button
                   style={{
                     marginTop: 12,
@@ -1123,8 +1161,7 @@ const TaskBoard = () => {
                     );
                     setShowActionModal(false);
                     setActionTask(null);
-                    setSuccessMessage("Task status updated successfully!");
-                    setShowSuccess(true);
+                    showSuccessOnce("Task status updated successfully!");
                     try {
                       const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
                         method: 'PUT',
@@ -1132,7 +1169,8 @@ const TaskBoard = () => {
                         body: JSON.stringify({
                           ...actionTask,
                           status: newStatus,
-                          currentUserId: userId
+                          currentUserId: userId,
+                          statusRemark: (newStatus === 'Hold' || newStatus === 'Overaging') ? statusRemark : undefined
                         }),
                         credentials: 'include'
                       });
