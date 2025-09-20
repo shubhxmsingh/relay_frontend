@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 const SuccessPopup = ({ message, onClose }) => {
   const popupRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const hasAnimatedRef = useRef(false);
 
   // Keep latest onClose without retriggering main effect
   useEffect(() => {
@@ -11,6 +12,10 @@ const SuccessPopup = ({ message, onClose }) => {
   }, [onClose]);
 
   useEffect(() => {
+    // Prevent multiple animations in production
+    if (hasAnimatedRef.current) return;
+    hasAnimatedRef.current = true;
+
     // Animate in
     gsap.fromTo(
       popupRef.current,

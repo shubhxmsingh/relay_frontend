@@ -92,7 +92,7 @@ const TaskBoard = () => {
   const lastPopupAtRef = React.useRef(0);
   const showSuccessOnce = (msg) => {
     const now = Date.now();
-    if (now - lastPopupAtRef.current < 2500) return;
+    if (now - lastPopupAtRef.current < 3000) return; // Increased to 3 seconds
     lastPopupAtRef.current = now;
     setSuccessMessage(msg);
     setShowSuccess(true);
