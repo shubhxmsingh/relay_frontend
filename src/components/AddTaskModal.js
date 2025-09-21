@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useContext } from "react";
 import { gsap } from "gsap";
+import { useNavigate } from "react-router-dom";
 import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
 import Select from "react-select";
@@ -9,13 +10,16 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const modalRef = useRef(null);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
+  const navigate = useNavigate();
   const [employees, setEmployees] = useState([]);
   const [groups, setGroups] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState("");
   const [selectedGroup, setSelectedGroup] = useState("");
   const [assignType, setAssignType] = useState("members"); // "members" or "group"
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [loadingGroups, setLoadingGroups] = useState(false);
+  const [loadingProjects, setLoadingProjects] = useState(false);
 
   // New state for form fields
   const [title, setTitle] = useState("");
@@ -28,6 +32,31 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [error, setError] = useState("");
   const [currentUserId, setCurrentUserId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
+
+  // Handle project selection
+  const handleProjectChange = (selectedOption) => {
+    if (selectedOption && selectedOption.value === 'create_project') {
+      // Navigate to Project page to create new project
+      onClose(); // Close the modal first
+      navigate('/project');
+    } else {
+      setProject(selectedOption ? selectedOption.value : '');
+    }
+  };
+
+  // Prepare project options for dropdown
+  const projectOptions = [
+    { value: '', label: 'Select Project' },
+    ...projects.map(project => ({
+      value: project.name,
+      label: project.name
+    })),
+    { 
+      value: 'create_project', 
+      label: '+ Create New Project',
+      className: 'create-project-option'
+    }
+  ];
 
   useEffect(() => {
     if (open) {
@@ -82,6 +111,19 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         .catch((err) => {
           console.error("Failed to fetch employees", err);
           setLoadingEmployees(false);
+        });
+
+      // Fetch projects
+      setLoadingProjects(true);
+      fetch(`${process.env.REACT_APP_BASE_URL}api/projects`, { credentials: 'include' })
+        .then((res) => res.json())
+        .then((data) => {
+          setProjects(data);
+          setLoadingProjects(false);
+        })
+        .catch((err) => {
+          console.error("Failed to fetch projects", err);
+          setLoadingProjects(false);
         });
     } else {
       // Hide modal with animation
@@ -377,11 +419,21 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               </label>
               <label>
                 <span className="label-row">Project</span>
-                <input
-                  type="text"
+                <Select
+                  options={projectOptions}
+                  value={projectOptions.find(option => option.value === project)}
+                  onChange={handleProjectChange}
                   placeholder="Select Project"
-                  value={project}
-                  onChange={(e) => setProject(e.target.value)}
+                  isLoading={loadingProjects}
+                  isSearchable={true}
+                  className="react-select-container"
+                  classNamePrefix="react-select"
+                  styles={{
+                    container: (base) => ({
+                      ...base,
+                      marginTop: "2px",
+                    }),
+                  }}
                 />
               </label>
               <label>
@@ -422,7 +474,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               {assignType === "group" ? (
                 <>
                   <Select
-                    className="modal-select"
+                    className="react-select-container"
+                    classNamePrefix="react-select"
                     options={allGroupOptions}
                     value={
                       allGroupOptions.find(
@@ -445,16 +498,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                     styles={{
                       container: (base) => ({
                         ...base,
-                        marginTop: "0.3rem",
-                        marginBottom: "0.7rem",
-                      }),
-                      control: (base) => ({
-                        ...base,
-                        borderRadius: "6px",
-                        border: "1px solid #d3d3d3",
-                        fontSize: "1rem",
-                        minHeight: "44px",
-                        boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                        marginTop: "2px",
                       }),
                     }}
                   />
@@ -481,7 +525,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                 </>
               ) : (
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={employeeOptions}
                   value={
                     employeeOptions.find(
@@ -501,16 +546,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />

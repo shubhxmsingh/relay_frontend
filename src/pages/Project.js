@@ -1,57 +1,324 @@
-import React ,{useState}from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import AddProjectModal from '../components/AddProjectModel';
+import EditProjectModal from '../components/EditProjectModal';
+import { NotificationsContext } from '../context/NotificationsContext';
+import './Project.css';
 
+const Project = () => {
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userId, setUserId] = useState(null);
+  const { addNotification } = useContext(NotificationsContext);
 
-const Project = () => { const [showAddModal, setShowAddModal] = useState(false);
+  // Ensure API base URL is defined
+  const API_BASE_URL = (() => {
+    const baseUrl = process.env.REACT_APP_BASE_URL || 'http://localhost:5000/';
+    // Ensure the URL ends with a slash
+    return baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+  })();
+
+  // Fetch user ID on component mount
+  useEffect(() => {
+    const fetchUser = async () => {
+      try {
+        if (!API_BASE_URL) {
+          return;
+        }
+        
+        const response = await fetch(`${API_BASE_URL}api/auth/me`, {
+          credentials: 'include'
+        });
+        
+        if (response.ok) {
+          const userData = await response.json();
+          const userId = userData.user?.userId || userData.user?.id || userData.userId || userData.id;
+          
+          if (userId) {
+            setUserId(userId);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching user:', error);
+      }
+    };
+    fetchUser();
+  }, []);
+
+  // Fetch projects when userId is available
+  useEffect(() => {
+    if (userId) {
+      fetchProjects();
+    }
+  }, [userId]);
+
+  // Fetch projects from backend
+  const fetchProjects = async () => {
+    try {
+      if (!API_BASE_URL) {
+        return;
+      }
+      
+      setLoading(true);
+      const response = await fetch(`${API_BASE_URL}api/projects`, {
+        credentials: 'include'
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setProjects(data);
+      } else {
+        const errorData = await response.json();
+        throw new Error(`Failed to fetch projects: ${errorData.message || 'Unknown error'}`);
+      }
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+      addNotification({ 
+        type: 'error', 
+        title: 'Error', 
+        message: 'Failed to load projects' 
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle project creation
+  const handleAddProject = async (projectData) => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_BASE_URL}api/projects`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify(projectData)
+      });
+      
+      if (response.ok) {
+        addNotification({ 
+          type: 'success', 
+          title: 'Success', 
+          message: 'Project created successfully!' 
+        });
+        fetchProjects(); // Refresh the projects list
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to create project');
+      }
+    } catch (error) {
+      console.error('Error creating project:', error);
+      addNotification({ 
+        type: 'error', 
+        title: 'Error', 
+        message: error.message 
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle project editing
+  const handleEditProject = (project) => {
+    setEditingProject(project);
+    setShowEditModal(true);
+  };
+
+  // Handle project update
+  const handleUpdateProject = async (projectId, projectData) => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_BASE_URL}api/projects/${projectId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify(projectData)
+      });
+
+      if (response.ok) {
+        addNotification({ 
+          type: 'success', 
+          title: 'Success', 
+          message: 'Project updated successfully!' 
+        });
+        fetchProjects(); // Refresh the projects list
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update project');
+      }
+    } catch (error) {
+      console.error('Error updating project:', error);
+      addNotification({ 
+        type: 'error', 
+        title: 'Error', 
+        message: error.message 
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle project deletion
+  const handleDeleteProject = async (projectId) => {
+    if (!window.confirm('Are you sure you want to delete this project?')) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_BASE_URL}api/projects/${projectId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        addNotification({ 
+          type: 'success', 
+          title: 'Success', 
+          message: 'Project deleted successfully!' 
+        });
+        fetchProjects(); // Refresh the projects list
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to delete project');
+      }
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      addNotification({ 
+        type: 'error', 
+        title: 'Error', 
+        message: error.message 
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Filter projects based on search query
+  const filteredProjects = projects.filter(project =>
+    project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    project.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (project.department_name && project.department_name.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
 
   return (
   <DashboardLayout>
-    <div style={{ padding: 32 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+    <div className="project-container">
+      <div className="project-header">
         <div>
-          <h2 style={{ margin: 0 }}>Project</h2>
-          <div style={{ color: '#666', fontSize: 16 }}>Managing your Project here.</div>
+          <h2 className="project-title">Project</h2>
+          <div className="project-subtitle">Managing your Project here.</div>
         </div>
-        <div style={{ display: 'flex', gap: 16 }}>
+        <div className="project-actions">
           <button className="taskboard-btn">&#128190; Export Data</button>
           <button className="taskboard-btn" onClick={() => setShowAddModal(true)}>Create New Project</button>
         </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <label style={{ fontWeight: 500, fontSize: 16, display: 'flex', alignItems: 'center' }}>
+      <div className="search-container">
+        <label className="search-label">
           Search:
-          <input type="text" style={{ marginLeft: 8, padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc', fontSize: 15 }} />
-          <button style={{ background: '#000', border: 'none', borderRadius: '12px', width: 42, height: 37, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', marginLeft: 6, transition: 'background 0.18s' }} onMouseOver={e => e.currentTarget.style.background = '#27272a'} onMouseOut={e => e.currentTarget.style.background = '#000'}>
+          <input 
+            type="text" 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search projects..."
+            className="search-input"
+          />
+          <button className="search-btn">
             <img src={require('../assets/magnifier.png')} alt="Search" style={{ width: 17, height: 17, filter: 'invert(1)' }} />
           </button>
         </label>
       </div>
-      <div style={{ border: '1px solid #e0e0e0', borderRadius: 6, overflow: 'hidden', background: '#fafafa' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
-          <thead style={{ background: '#f5f5f5' }}>
+      <div className="projects-table-container">
+        <table className="projects-table">
+          <thead>
             <tr>
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid #e0e0e0' }}>Project Name</th>
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid #e0e0e0' }}>Project Type</th>
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid #e0e0e0' }}>Department</th>
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid #e0e0e0' }}>Description</th>
-              <th style={{ padding: '12px 8px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid #e0e0e0' }}>Action</th>
+              <th>Project Name</th>
+              <th>Project Type</th>
+              <th>Department</th>
+              <th>Description</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td colSpan={5} style={{ textAlign: 'center', padding: 32, color: '#666' }}>No data available in table</td>
-            </tr>
+            {loading ? (
+              <tr>
+                <td colSpan={5} className="loading-state">
+                  Loading projects...
+                </td>
+              </tr>
+            ) : filteredProjects.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="empty-state">
+                  {searchQuery ? 'No projects found matching your search.' : 'No projects created yet. Create your first project!'}
+                </td>
+              </tr>
+            ) : (
+              (() => {
+                console.log('Rendering projects table with filteredProjects:', filteredProjects);
+                return filteredProjects.map((project) => (
+                <tr key={project.id}>
+                  <td className="project-name">{project.name}</td>
+                  <td>
+                    <span className="project-type-badge">
+                      {project.type}
+                    </span>
+                  </td>
+                  <td>{project.department_name || 'N/A'}</td>
+                  <td className="project-description">
+                    {project.description || 'No description'}
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        onClick={() => handleEditProject(project)}
+                        className="edit-btn"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteProject(project.id)}
+                        className="delete-btn"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                ));
+              })()
+            )}
           </tbody>
         </table>
       </div>
-      <div style={{ marginTop: 12, color: '#666', fontSize: 15 }}>
-        Showing 0 to 0 of 0 entries
+      <div className="projects-count">
+        Showing {filteredProjects.length} of {projects.length} projects
       </div>
-      <AddProjectModal open={showAddModal} onClose={() => setShowAddModal(false)} />
+      <AddProjectModal 
+        open={showAddModal} 
+        onClose={() => setShowAddModal(false)} 
+        onAddProject={handleAddProject}
+      />
+      <EditProjectModal 
+        open={showEditModal} 
+        onClose={() => {
+          setShowEditModal(false);
+          setEditingProject(null);
+        }} 
+        onUpdateProject={handleUpdateProject}
+        project={editingProject}
+      />
     </div>
   </DashboardLayout>
-);
+  );
 };
 
 export default Project; 

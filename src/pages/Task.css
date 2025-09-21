@@ -362,7 +362,7 @@ html, body {
   gap: 12px;
 }
 
-.action-edit-btn, .action-delete-btn {
+.action-edit-btn, .action-remarks-btn, .action-delete-btn {
   padding: 12px 20px;
   border: none;
   border-radius: 8px;
@@ -383,6 +383,16 @@ html, body {
 
 .action-edit-btn:hover {
   background: #bbdefb;
+  transform: translateY(-1px);
+}
+
+.action-remarks-btn {
+  background: #f3e5f5;
+  color: #7b1fa2;
+}
+
+.action-remarks-btn:hover {
+  background: #e1bee7;
   transform: translateY(-1px);
 }
 
@@ -414,7 +424,7 @@ html, body {
     gap: 10px;
   }
   
-  .action-edit-btn, .action-delete-btn {
+  .action-edit-btn, .action-remarks-btn, .action-delete-btn {
     padding: 10px 16px;
     font-size: 0.9rem;
   }

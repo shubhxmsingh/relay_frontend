@@ -60,7 +60,12 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
     e.preventDefault();
     if (!projectName || !projectType || !department_id || !description) return;
     if (onAddProject)
-      onAddProject({ projectName, projectType, department_id, description });
+      onAddProject({ 
+        name: projectName, 
+        type: projectType, 
+        department_id: department_id, 
+        description: description 
+      });
     setProjectName("");
     setProjectType("");
     setDepartmentId("");

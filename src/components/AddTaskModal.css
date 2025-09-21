@@ -126,7 +126,7 @@
 .add-task-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   font-size: 15px;
   padding: 0;
   overflow-y: visible;
@@ -139,7 +139,7 @@
   color: #23272f;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   margin-bottom: 0;
   position: relative;
 }
@@ -154,56 +154,84 @@
 .add-task-form input[type="text"],
 .add-task-form input[type="date"],
 .add-task-form textarea {
-  padding: 9px 13px;
+  padding: 12px 16px;
   border-radius: 8px;
   border: 1.5px solid #e5e7eb;
   font-size: 1rem;
   background: #f8fafc;
   margin-top: 2px;
-  transition: border 0.18s, box-shadow 0.18s;
+  transition: all 0.2s ease;
   outline: none;
+  min-height: 44px;
+  box-sizing: border-box;
 }
 .add-task-form input[type="text"]:focus,
 .add-task-form input[type="date"]:focus,
 .add-task-form textarea:focus {
   border: 1.5px solid #2563eb;
-  box-shadow: 0 2px 8px #2563eb22;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  background: #ffffff;
 }
 
 .add-task-form textarea {
   resize: vertical;
-  min-height: 38px;
+  min-height: 44px;
 }
 
 .add-task-form input[type="file"] {
   background: #f8fafc;
   border-radius: 8px;
-  padding: 7px 0;
-  font-size: 0.98rem;
+  padding: 12px 16px;
+  font-size: 1rem;
+  border: 1.5px solid #e5e7eb;
+  margin-top: 2px;
+  transition: all 0.2s ease;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.add-task-form input[type="file"]:focus {
+  border: 1.5px solid #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  background: #ffffff;
 }
 
 .modal-row {
   display: flex;
-  gap: 18px;
+  gap: 20px;
+  align-items: flex-start;
 }
 
 .radio-row {
   align-items: center;
-  gap: 18px;
-  margin-bottom: -8px;
-  margin-top: 2px;
+  gap: 24px;
+  margin-bottom: 0;
+  margin-top: 0;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
 }
 .radio-row label {
   flex-direction: row;
-  gap: 6px;
-  font-weight: 400;
-  color: #444;
+  gap: 8px;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+  margin-bottom: 0;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+.radio-row label:hover {
+  background: rgba(37, 99, 235, 0.05);
 }
 .add-task-form input[type="radio"] {
   accent-color: #2563eb;
-  width: 16px;
-  height: 16px;
-  margin-right: 3px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
 }
 
 .required {
@@ -212,6 +240,43 @@
   font-size: 1.1em;
   display: inline-block;
   position: static;
+}
+
+/* Focus states for better accessibility */
+.add-task-form input:focus,
+.add-task-form textarea:focus,
+.add-task-form input[type="file"]:focus {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+/* Error message styling */
+.modal-error-responsive {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-top: 8px;
+}
+
+/* Loading state for form */
+.add-task-form.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Improved visual hierarchy */
+.modal-subtitle {
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+
+/* Better spacing for form sections */
+.add-task-form > label:not(:first-child) {
+  margin-top: 4px;
 }
 
 .modal-submit-row {
@@ -376,6 +441,138 @@
   
   .modal-row {
     flex-direction: column;
-    gap: 8px;
+    gap: 16px;
   }
+  
+  .radio-row {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  
+  .add-task-form {
+    gap: 16px;
+  }
+  
+  .add-task-form label {
+    gap: 4px;
+  }
+  
+  .add-task-form input[type="text"],
+  .add-task-form input[type="date"],
+  .add-task-form textarea,
+  .add-task-form input[type="file"] {
+    padding: 10px 12px;
+    font-size: 0.95rem;
+  }
+  
+  .react-select__control {
+    min-height: 40px !important;
+    font-size: 0.95rem !important;
+  }
+  
+  .react-select__value-container {
+    padding: 0 12px !important;
+  }
+  
+  .react-select__option {
+    padding: 10px 12px !important;
+    font-size: 0.95rem !important;
+  }
+}
+
+/* React Select Styling - Match input field styling */
+.react-select-container {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.react-select__control {
+  border: 1.5px solid #e5e7eb !important;
+  border-radius: 8px !important;
+  min-height: 44px !important;
+  box-shadow: none !important;
+  transition: all 0.2s ease !important;
+  background: #f8fafc !important;
+  font-size: 1rem !important;
+}
+
+.react-select__control:hover {
+  border-color: #9ca3af !important;
+}
+
+.react-select__control--is-focused {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+  background: #ffffff !important;
+}
+
+.react-select__value-container {
+  padding: 0 16px !important;
+}
+
+.react-select__input-container {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.react-select__placeholder {
+  color: #9ca3af !important;
+  font-size: 1rem !important;
+}
+
+.react-select__single-value {
+  color: #374151 !important;
+  font-size: 1rem !important;
+}
+
+.react-select__menu {
+  border-radius: 8px !important;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
+  border: 1.5px solid #e5e7eb !important;
+  z-index: 1001 !important;
+  margin-top: 4px !important;
+}
+
+.react-select__option {
+  padding: 12px 16px !important;
+  font-size: 1rem !important;
+  color: #374151 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+.react-select__option:hover {
+  background-color: #f3f4f6 !important;
+}
+
+.react-select__option--is-focused {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+}
+
+.react-select__option--is-selected {
+  background-color: #dbeafe !important;
+  color: #1d4ed8 !important;
+}
+
+.react-select__loading-indicator {
+  color: #6b7280 !important;
+}
+
+.react-select__indicator-separator {
+  background-color: #e5e7eb !important;
+}
+
+/* Special styling for Create New Project option */
+.react-select__option.create-project-option {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  font-weight: 500;
+  border-top: 1px solid #e0f2fe;
+}
+
+.react-select__option.create-project-option:hover {
+  background-color: #e0f2fe;
+  color: #0c4a6e;
 } 

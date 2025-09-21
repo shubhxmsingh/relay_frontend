@@ -114,6 +114,8 @@ const Task = () => {
   const [selectAll, setSelectAll] = useState(false);
   const { addNotification } = useContext(NotificationsContext);
   const [nowTick, setNowTick] = useState(0);
+  const [showRemarksModal, setShowRemarksModal] = useState(false);
+  const [taskRemarks, setTaskRemarks] = useState([]);
 
   useEffect(() => {
     fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
@@ -290,6 +292,65 @@ const Task = () => {
     setShowEditModal(true);
     setShowActionModal(false);
     setActionTask(null);
+  };
+
+  // Handle view remarks
+  const handleViewRemarks = async () => {
+    if (!actionTask) return;
+    
+    try {
+      // Fetch task details including remarks
+      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
+        credentials: 'include'
+      });
+      
+      if (response.ok) {
+        const taskData = await response.json();
+        
+        // Create remarks array with current status remark
+        const remarks = [];
+        
+        // Add current status remark if it exists
+        if (taskData.statusRemark && taskData.statusRemark.trim()) {
+          remarks.push({
+            id: 1,
+            status: taskData.status,
+            remark: taskData.statusRemark,
+            createdAt: new Date().toISOString(),
+            createdBy: taskData.FirstName ? `${taskData.FirstName} ${taskData.LastName}` : "System"
+          });
+        }
+        
+        // If no remarks, show a message
+        if (remarks.length === 0) {
+          remarks.push({
+            id: 1,
+            status: taskData.status,
+            remark: "No remarks available for this task.",
+            createdAt: new Date().toISOString(),
+            createdBy: "System"
+          });
+        }
+        
+        setTaskRemarks(remarks);
+        setShowRemarksModal(true);
+        setShowActionModal(false);
+      } else {
+        throw new Error("Failed to fetch task details");
+      }
+    } catch (error) {
+      console.error("Error fetching remarks:", error);
+      // Show error message if fetch fails
+      setTaskRemarks([{
+        id: 1,
+        status: actionTask.status,
+        remark: "Unable to load remarks. Please check your connection and try again.",
+        createdAt: new Date().toISOString(),
+        createdBy: "System"
+      }]);
+      setShowRemarksModal(true);
+      setShowActionModal(false);
+    }
   };
 
   // Handle delete task
@@ -542,6 +603,9 @@ const Task = () => {
               <button className="action-edit-btn" onClick={handleEditTask}>
                 ✏️ Edit Task
               </button>
+              <button className="action-remarks-btn" onClick={handleViewRemarks}>
+                📝 View Remarks
+              </button>
               <button className="action-delete-btn" onClick={handleDeleteTask}>
                 🗑️ Delete Task
               </button>
@@ -549,6 +613,97 @@ const Task = () => {
           </div>
         </div>
       )}
+
+      {/* Remarks Modal */}
+      {showRemarksModal && (
+        <div className="action-modal-overlay">
+          <div className="action-modal">
+            <div className="action-modal-header">
+              <h3>Task Remarks</h3>
+              <button
+                className="action-modal-close"
+                onClick={() => setShowRemarksModal(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="action-modal-content">
+              <p>
+                <strong>Task:</strong> {actionTask?.title}
+              </p>
+              <p>
+                <strong>Current Status:</strong> {actionTask?.status}
+              </p>
+            </div>
+            <div className="remarks-content" style={{ maxHeight: '400px', overflowY: 'auto', marginBottom: '20px' }}>
+              {taskRemarks.length > 0 ? (
+                taskRemarks.map((remark, index) => (
+                  <div key={remark.id || index} style={{
+                    border: '1px solid #e0e0e0',
+                    borderRadius: '8px',
+                    padding: '15px',
+                    marginBottom: '10px',
+                    background: '#f9f9f9'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span style={{ 
+                        fontWeight: 'bold', 
+                        color: '#333',
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        background: remark.status === 'Completed' ? '#e8f5e8' : 
+                                   remark.status === 'Hold' ? '#fff3cd' :
+                                   remark.status === 'Overaging' ? '#f8d7da' :
+                                   remark.status === 'WIP' ? '#d1ecf1' : '#e2e3e5'
+                      }}>
+                        {remark.status}
+                      </span>
+                      <span style={{ fontSize: '0.85rem', color: '#666' }}>
+                        {new Date(remark.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div style={{ 
+                      color: '#555', 
+                      lineHeight: '1.4',
+                      background: '#fff',
+                      padding: '10px',
+                      borderRadius: '4px',
+                      border: '1px solid #e9ecef',
+                      minHeight: '40px'
+                    }}>
+                      {remark.remark}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#888', marginTop: '8px' }}>
+                      <strong>By:</strong> {remark.createdBy}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div style={{ textAlign: 'center', color: '#666', padding: '20px' }}>
+                  No remarks available for this task.
+                </div>
+              )}
+            </div>
+            <div className="action-modal-buttons">
+              <button 
+                className="action-close-btn" 
+                onClick={() => setShowRemarksModal(false)}
+                style={{
+                  background: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  padding: '10px 20px',
+                  borderRadius: '5px',
+                  cursor: 'pointer'
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="task-page-container">
         {/* Move filters and action buttons above the cards */}
         <div className="task-page-filters">

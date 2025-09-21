@@ -188,6 +188,14 @@ const TaskBoard = () => {
     setShowActionModal(true);
   };
 
+  const handleCloseActionModal = () => {
+    setShowActionModal(false);
+    setActionTask(null);
+    setSelectedStatusOption(null);
+    setStatusRemark("");
+    setUpdateError("");
+  };
+
   // Handle edit task
   const handleEditTask = () => {
     setEditTask(actionTask);
@@ -1020,7 +1028,7 @@ const TaskBoard = () => {
                   (e.currentTarget.style.background = "#f2f2f2")
                 }
                 onMouseOut={(e) => (e.currentTarget.style.background = "none")}
-                onClick={() => setShowActionModal(false)}
+                onClick={handleCloseActionModal}
               >
                 ×
               </button>
@@ -1094,22 +1102,33 @@ const TaskBoard = () => {
                     }),
                   }}
                 />
-                {(selectedStatusOption?.value === 'Hold' || selectedStatusOption?.value === 'Overaging') && (
-                  <textarea
-                    value={statusRemark}
-                    onChange={(e) => setStatusRemark(e.target.value)}
-                    placeholder={selectedStatusOption?.value === 'Hold' ? "Add remark for Hold" : "Add remark for Overaging"}
-                    rows={3}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
-                      border: '1px solid #d3d3e7',
-                      background: '#fafafa',
-                      fontSize: '0.95rem',
-                      outline: 'none'
-                    }}
-                  />
+                {selectedStatusOption?.value && (
+                  <div>
+                    <textarea
+                      value={statusRemark}
+                      onChange={(e) => setStatusRemark(e.target.value)}
+                      placeholder={`Add remark for ${selectedStatusOption.value} status`}
+                      rows={3}
+                      maxLength={2000}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: '1px solid #d3d3e7',
+                        background: '#fafafa',
+                        fontSize: '0.95rem',
+                        outline: 'none'
+                      }}
+                    />
+                    <div style={{ 
+                      fontSize: '0.8rem', 
+                      color: '#666', 
+                      textAlign: 'right', 
+                      marginTop: '4px' 
+                    }}>
+                      {statusRemark.length}/2000 characters
+                    </div>
+                  </div>
                 )}
                 <button
                   style={{
@@ -1152,6 +1171,8 @@ const TaskBoard = () => {
                     setUpdateLoading(true);
                     setUpdateError("");
                     const newStatus = selectedStatusOption.value;
+                    
+                    
                     // Optimistically update UI
                     const prevTasks = [...tasks];
                     setTasks(
@@ -1163,15 +1184,18 @@ const TaskBoard = () => {
                     setActionTask(null);
                     showSuccessOnce("Task status updated successfully!");
                     try {
+                      const requestBody = {
+                        ...actionTask,
+                        status: newStatus,
+                        currentUserId: userId,
+                        statusRemark: statusRemark || undefined
+                      };
+                      
+                      
                       const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          ...actionTask,
-                          status: newStatus,
-                          currentUserId: userId,
-                          statusRemark: (newStatus === 'Hold' || newStatus === 'Overaging') ? statusRemark : undefined
-                        }),
+                        body: JSON.stringify(requestBody),
                         credentials: 'include'
                       });
                       if (!res.ok) {
@@ -1187,6 +1211,7 @@ const TaskBoard = () => {
                       );
                     } finally {
                       setUpdateLoading(false);
+                      setStatusRemark(""); // Reset statusRemark after update
                     }
                   }}
                 >
