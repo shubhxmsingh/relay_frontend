@@ -488,26 +488,17 @@ const Login = ({ onLogin }) => {
         onClose={() => setShowResetModal(false)}
       />
       {/* Footer */}
-      <div style={{
-        position: "fixed",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "rgba(255,255,255,0.9)",
-        borderTop: "1px solid #eee",
-        padding: "10px 16px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 16,
-        zIndex: 5
-      }}>
-        <span style={{ color: "#6b7280", fontSize: 12 }}>
-          © {new Date().getFullYear()} Vmart Taskboard
-        </span>
-        <a href="/privacy" style={{ color: "#2563eb", fontSize: 12, textDecoration: "none", fontWeight: 600 }}>
-          Privacy Policy
-        </a>
+      <div className="login-footer">
+        <div className="footer-content">
+          <span className="footer-copyright">
+            © {new Date().getFullYear()} Vmart Taskboard
+          </span>
+          <div className="footer-links">
+            <a href="/privacy" className="footer-link">Privacy Policy</a>
+            <a href="/terms" className="footer-link">Terms of Service</a>
+            <a href="/support" className="footer-link">Support</a>
+          </div>
+        </div>
       </div>
     </div>
   );
