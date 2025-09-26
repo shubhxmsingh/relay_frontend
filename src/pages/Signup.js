@@ -66,7 +66,7 @@ const Signup = () => {
           </div>
           <div className="signup-field">
             <label>Department (optional)</label>
-            <input name="department_id" onChange={update} value={form.department_id} placeholder="1" className="modern-input" />
+            <input name="department_id" onChange={update} value={form.department_id} placeholder="ID" className="modern-input" />
           </div>
           <button type="submit" className="primary-btn" disabled={loading}>{loading ? 'Creating...' : 'Sign Up'}</button>
         </form>
