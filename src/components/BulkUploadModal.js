@@ -119,18 +119,18 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "employee_name":
             task.assigned_to = value;
             break;
-          case "target_date":
-          case "target_date":
+          case "due_date":
+          case "due_date":
           case "targetdate":
           case "due_date":
           case "duedate":
-            task.target_date = typeof value === 'number' ? excelSerialToDDMMYYYY(value) : toDDMMYYYY(value);
+            task.due_date = typeof value === 'number' ? excelSerialToDDMMYYYY(value) : toDDMMYYYY(value);
             break;
           case "task_type":
           case "task type":
           case "tasktype":
           case "type":
-            task.task_type = value;
+            task.priority = value;
             break;
           case "project":
             task.project = value;
@@ -158,7 +158,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   };
 
   const validateTask = (task) => {
-    return task.title && task.assigned_to && task.target_date;
+    return task.title && task.assigned_to && task.due_date;
   };
 
   const handleUpload = async () => {
@@ -356,7 +356,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                         <td>{task.rowIndex}</td>
                         <td>{task.title || "Missing"}</td>
                         <td>{task.assigned_to || "Missing"}</td>
-                        <td>{task.target_date || "Missing"}</td>
+                        <td>{task.due_date || "Missing"}</td>
                         <td>{task.status || "Pending"}</td>
                         <td>
                           <span

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { jwtDecode } from "jwt-decode";
 import "./GoogleCallback.css";
+import getApiUrl from "../utils/api";
 
 const GoogleCallback = ({ setLoggedIn }) => {
   const [searchParams] = useSearchParams();
@@ -25,7 +25,7 @@ const GoogleCallback = ({ setLoggedIn }) => {
 
     if (success) {
       // Fetch user info from /me endpoint
-      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+      fetch(getApiUrl("api/auth/me"), {
         credentials: "include",
       })
         .then((res) => res.json())
@@ -115,9 +115,26 @@ const GoogleCallback = ({ setLoggedIn }) => {
         <div className="google-callback-content">
           <div className="google-callback-error">
             <div className="google-callback-icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <circle cx="12" cy="12" r="10" stroke="#ea4335" strokeWidth="2" />
-                <path d="M15 9l-6 6M9 9l6 6" stroke="#ea4335" strokeWidth="2" strokeLinecap="round" />
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="#ea4335"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M15 9l-6 6M9 9l6 6"
+                  stroke="#ea4335"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
               </svg>
             </div>
           </div>

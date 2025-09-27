@@ -10,12 +10,6 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [userError, setUserError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [notificationPreferences, setNotificationPreferences] = useState({
-    email: true,
-    push: false,
-    sms: false
-  });
-  const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [inviteEmails, setInviteEmails] = useState(''); // For external invites
   const modalRef = useRef(null);
 
@@ -64,14 +58,10 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
       setGroupName(initialData.groupName || '');
       setDescription(initialData.description || '');
       setMembers(Array.isArray(initialData.members) ? initialData.members.map(String) : []);
-      if (initialData.notificationPreferences) {
-        setNotificationPreferences(initialData.notificationPreferences);
-      }
     } else if (open && !initialData) {
       setGroupName('');
       setDescription('');
       setMembers([]);
-      setNotificationPreferences({ email: true, push: false, sms: false });
       setInviteEmails('');
     }
   }, [open, initialData]);
@@ -105,7 +95,6 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
       description, 
       members, 
       memberLabels,
-      notificationPreferences,
       inviteEmails: inviteEmails.split(',').map(email => email.trim()).filter(Boolean)
     };
     
@@ -116,7 +105,6 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
     setGroupName('');
     setDescription('');
     setMembers([]);
-    setNotificationPreferences({ email: true, push: false, sms: false });
     setInviteEmails('');
     setSearchQuery('');
     onClose();
@@ -350,44 +338,7 @@ const AddGroupModal = ({ open, onClose, onAddGroup, onSubmit, initialData }) => 
               </div>
             </div>
 
-            {/* Advanced Settings Toggle */}
-            <div style={{ marginBottom: 24 }}>
-              <button
-                type="button"
-                onClick={() => setShowAdvancedSettings(!showAdvancedSettings)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#6c757d',
-                  cursor: 'pointer',
-                  fontSize: '0.9rem',
-                  textDecoration: 'underline',
-                  padding: 0
-                }}
-              >
-                {showAdvancedSettings ? 'Hide' : 'Show'} Advanced Settings
-              </button>
-            </div>
 
-            {/* Advanced Settings */}
-            {showAdvancedSettings && (
-              <div style={{ marginBottom: 24, padding: '20px', background: '#f8f9fa', borderRadius: 8 }}>
-                <h4 style={{ margin: '0 0 16px 0', color: '#374151' }}>Notification Preferences</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  {Object.entries(notificationPreferences).map(([key, value]) => (
-                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={value}
-                        onChange={e => setNotificationPreferences(prev => ({ ...prev, [key]: e.target.checked }))}
-                        style={{ width: 16, height: 16 }}
-                      />
-                      <span style={{ textTransform: 'capitalize' }}>{key} Notifications</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {/* Submit Button */}
             <button 

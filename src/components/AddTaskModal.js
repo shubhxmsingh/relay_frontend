@@ -5,6 +5,7 @@ import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
 import Select from "react-select";
 import { NotificationsContext } from "../context/NotificationsContext";
+import getApiUrl from "../utils/api";
 
 const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const modalRef = useRef(null);
@@ -23,7 +24,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
   // New state for form fields
   const [title, setTitle] = useState("");
-  const [taskType, setTaskType] = useState("");
+  const [priority, setPriority] = useState("");
   const [project, setProject] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [description, setDescription] = useState("");
@@ -35,27 +36,27 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
   // Handle project selection
   const handleProjectChange = (selectedOption) => {
-    if (selectedOption && selectedOption.value === 'create_project') {
+    if (selectedOption && selectedOption.value === "create_project") {
       // Navigate to Project page to create new project
       onClose(); // Close the modal first
-      navigate('/project');
+      navigate("/project");
     } else {
-      setProject(selectedOption ? selectedOption.value : '');
+      setProject(selectedOption ? selectedOption.value : "");
     }
   };
 
   // Prepare project options for dropdown
   const projectOptions = [
-    { value: '', label: 'Select Project' },
-    ...projects.map(project => ({
-      value: project.name,
-      label: project.name
+    { value: "", label: "Select Project" },
+    ...projects.map((project) => ({
+      value: project.id,
+      label: project.name,
     })),
-    { 
-      value: 'create_project', 
-      label: '+ Create New Project',
-      className: 'create-project-option'
-    }
+    {
+      value: "create_project",
+      label: "+ Create New Project",
+      className: "create-project-option",
+    },
   ];
 
   useEffect(() => {
@@ -86,13 +87,17 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       );
 
       // Always resolve current user from server to avoid stale localStorage
-      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
-        .then(r => r.json())
-        .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
+      fetch(getApiUrl("api/auth/me"), { credentials: "include" })
+        .then((r) => r.json())
+        .then((d) =>
+          setCurrentUserId(
+            d?.user?.userId || d?.user?.id || d?.user?.sub || null
+          )
+        )
         .catch(() => {
           // Best-effort fallback to localStorage if server fails
           try {
-            const stored = localStorage.getItem('user');
+            const stored = localStorage.getItem("user");
             if (stored) {
               const u = JSON.parse(stored);
               setCurrentUserId(u.userId || u.id || u.sub || null);
@@ -102,7 +107,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
       // Fetch employees
       setLoadingEmployees(true);
-      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
+      fetch(getApiUrl("api/auth/employees"), { credentials: "include" })
         .then((res) => res.json())
         .then((data) => {
           setEmployees(data);
@@ -115,7 +120,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
       // Fetch projects
       setLoadingProjects(true);
-      fetch(`${process.env.REACT_APP_BASE_URL}api/projects`, { credentials: 'include' })
+      fetch(getApiUrl("api/project"), { credentials: "include" })
         .then((res) => res.json())
         .then((data) => {
           setProjects(data);
@@ -148,7 +153,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setSelectedGroup(""); // Reset group selection
       setAssignType("members"); // Reset to default
       setTitle("");
-      setTaskType("");
+      setPriority("");
       setProject("");
       setTargetDate("");
       setDescription("");
@@ -161,29 +166,27 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   useEffect(() => {
     if (assignType === "group" && currentUserId) {
       setLoadingGroups(true);
-      fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, { credentials: 'include' })
+      fetch(getApiUrl("api/group"), { credentials: "include" })
         .then((res) => res.json())
         .then((data) => {
-          console.log('Fetched groups:', data); // Debug log
-          console.log('Current user ID:', currentUserId); // Debug log
-          
           // Filter groups created by current user
-          const userGroups = Array.isArray(data) ? data.filter(group => {
-            console.log('Group created_by:', group.created_by, 'Type:', typeof group.created_by); // Debug log
-            console.log('Current user ID:', currentUserId, 'Type:', typeof currentUserId); // Debug log
-            return group.created_by === parseInt(currentUserId);
-          }) : [];
-          
-          console.log('Filtered user groups:', userGroups); // Debug log
-          
+          const userGroups = Array.isArray(data)
+            ? data.filter((group) => {
+                return group.created_by === parseInt(currentUserId);
+              })
+            : [];
+
           // If user hasn't created any groups, show all groups as fallback
-          if (userGroups.length === 0 && Array.isArray(data) && data.length > 0) {
-            console.log('No user groups found, showing all groups as fallback');
+          if (
+            userGroups.length === 0 &&
+            Array.isArray(data) &&
+            data.length > 0
+          ) {
             setGroups(data);
           } else {
             setGroups(userGroups);
           }
-          
+
           setLoadingGroups(false);
         })
         .catch((err) => {
@@ -248,23 +251,27 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
     // Prepare FormData
     const formData = new FormData();
-    formData.append('title', title);
-    formData.append('TaskType', taskType);
-    formData.append('project', project);
-    formData.append('target_date', targetDate);
-    formData.append('description', description);
-    
+    formData.append("title", title);
+    formData.append("priority", priority);
+    formData.append("project_id", project);
+    formData.append("due_date", targetDate);
+    formData.append("description", description);
+
     // Set assigned_to based on assignType
     if (assignType === "members") {
-      formData.append('assigned_to', selectedEmployee);
+      formData.append("assigned_to", selectedEmployee);
     } else if (assignType === "group") {
       // For group assignment, we'll need to handle this differently
       // For now, we'll assign to the first member of the group
-      const selectedGroupData = groups.find(g => g.id === selectedGroup);
-      if (selectedGroupData && selectedGroupData.members && selectedGroupData.members.length > 0) {
-        formData.append('assigned_to', selectedGroupData.members[0].id);
+      const selectedGroupData = groups.find((g) => g.id === selectedGroup);
+      if (
+        selectedGroupData &&
+        selectedGroupData.members &&
+        selectedGroupData.members.length > 0
+      ) {
+        formData.append("assigned_to", selectedGroupData.members[0].id);
         // Store group info for potential future use
-        formData.append('group_id', selectedGroup);
+        formData.append("group_id", selectedGroup);
       } else {
         setError("Selected group has no members.");
         setLoading(false);
@@ -276,26 +283,28 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     let creatorId = currentUserId;
     if (!creatorId) {
       try {
-        const meRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+        const meRes = await fetch(getApiUrl("api/auth/me"), {
+          credentials: "include",
+        });
         const me = await meRes.json();
         creatorId = me?.user?.userId || me?.user?.id || me?.user?.sub || null;
       } catch {}
     }
     if (creatorId) {
-      formData.append('created_by', String(creatorId));
+      formData.append("created_by", String(creatorId));
     }
-    formData.append('department_id', '1'); // Replace as needed
-    formData.append('status', 'Pending'); // Default status
-    formData.append('kpi', ''); // Set as needed
+    formData.append("department_id", "1"); // Replace as needed
+    formData.append("status", "Pending"); // Default status
+    formData.append("kpi", ""); // Set as needed
     if (file) {
       formData.append("file", file);
     }
 
     try {
-      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/createTask`, {
-        method: 'POST',
+      const response = await fetch(getApiUrl("api/task/createTask"), {
+        method: "POST",
         body: formData,
-        credentials: 'include',
+        credentials: "include",
       });
 
       if (response.status === 201) {
@@ -303,28 +312,45 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           const data = await response.json();
           let assignerName;
           try {
-            const meRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+            const meRes = await fetch(getApiUrl("api/auth/me"), {
+              credentials: "include",
+            });
             const me = await meRes.json();
-            assignerName = me?.user ? `${me.user.FirstName || ''} ${me.user.LastName || ''}`.trim() : undefined;
+            assignerName = me?.user
+              ? `${me.user.FirstName || ""} ${me.user.LastName || ""}`.trim()
+              : undefined;
           } catch {}
           // Notify the assignee with assigner name (only when assigning to someone else)
-          if (assignType === 'members' && selectedEmployee) {
+          if (assignType === "members" && selectedEmployee) {
             // Resolve creator id if missing
             let creatorIdSafe = creatorId;
             if (!creatorIdSafe) {
               try {
-                const meRes2 = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' });
+                const meRes2 = await fetch(getApiUrl("api/auth/me"), {
+                  credentials: "include",
+                });
                 const me2 = await meRes2.json();
-                creatorIdSafe = me2?.user?.userId || me2?.user?.id || me2?.user?.sub || null;
+                creatorIdSafe =
+                  me2?.user?.userId || me2?.user?.id || me2?.user?.sub || null;
               } catch {}
             }
-            if (!creatorIdSafe || String(selectedEmployee) !== String(creatorIdSafe)) {
+            if (
+              !creatorIdSafe ||
+              String(selectedEmployee) !== String(creatorIdSafe)
+            ) {
               addNotification({
-                type: 'task_assigned',
-                title: 'New task assigned',
-                message: title ? `"${title}" has been assigned to you.` : 'A new task has been assigned to you.',
-                meta: { taskId: data?.task?.id || data?.id, assignedToId: selectedEmployee, taskTitle: title, assignerName },
-                targetUserId: selectedEmployee
+                type: "task_assigned",
+                title: "New task assigned",
+                message: title
+                  ? `"${title}" has been assigned to you.`
+                  : "A new task has been assigned to you.",
+                meta: {
+                  taskId: data?.task?.id || data?.id,
+                  assignedToId: selectedEmployee,
+                  taskTitle: title,
+                  assignerName,
+                },
+                targetUserId: selectedEmployee,
               });
             }
           }
@@ -341,10 +367,12 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       try {
         const data = await response.json();
         addNotification({
-          type: 'task_created',
-          title: 'Task created',
-          message: title ? `"${title}" has been created.` : 'A new task has been created.',
-          meta: { taskId: data?.task?.id || data?.id }
+          type: "task_created",
+          title: "Task created",
+          message: title
+            ? `"${title}" has been created.`
+            : "A new task has been created.",
+          meta: { taskId: data?.task?.id || data?.id },
         });
       } catch {}
       if (onTaskCreated) onTaskCreated();
@@ -363,13 +391,17 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
   const groupOptions = groups.map((group) => ({
     value: group.id,
-    label: `${group.groupName} (${group.members ? group.members.length : 0} members)`,
+    label: `${group.groupName} (${
+      group.members ? group.members.length : 0
+    } members)`,
   }));
 
   // If no groups created by user, show all groups as fallback
   const allGroupOptions = groups.length === 0 ? [] : groupOptions;
   const hasUserGroups = groups.length > 0;
-  const isShowingAllGroups = groups.length > 0 && !groups.some(g => g.created_by === parseInt(currentUserId));
+  const isShowingAllGroups =
+    groups.length > 0 &&
+    !groups.some((g) => g.created_by === parseInt(currentUserId));
 
   const handleAssignTypeChange = (type) => {
     setAssignType(type);
@@ -379,9 +411,16 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   };
 
   return (
-    <div ref={overlayRef} className="modal-overlay modal-overlay-responsive" style={{ display: "none" }}>
+    <div
+      ref={overlayRef}
+      className="modal-overlay modal-overlay-responsive"
+      style={{ display: "none" }}
+    >
       <div ref={contentRef} className="modal-content modal-content-responsive">
-        <button className="modal-close modal-close-responsive" onClick={handleClose}>
+        <button
+          className="modal-close modal-close-responsive"
+          onClick={handleClose}
+        >
           &times;
         </button>
         <div className="modal-header-responsive gradient-header">
@@ -391,7 +430,11 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           </div>
         </div>
         <div className="modal-body-responsive modal-scrollable-content">
-          <form id="add-task-form" className="add-task-form modal-form-responsive" onSubmit={handleSubmit}>
+          <form
+            id="add-task-form"
+            className="add-task-form modal-form-responsive"
+            onSubmit={handleSubmit}
+          >
             <label>
               <span className="label-row">
                 Add Task<span className="required">*</span>
@@ -413,15 +456,17 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   type="text"
                   placeholder="Select Task"
                   required
-                  value={taskType}
-                  onChange={(e) => setTaskType(e.target.value)}
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
                 />
               </label>
               <label>
                 <span className="label-row">Project</span>
                 <Select
                   options={projectOptions}
-                  value={projectOptions.find(option => option.value === project)}
+                  value={projectOptions.find(
+                    (option) => option.value === project
+                  )}
                   onChange={handleProjectChange}
                   placeholder="Select Project"
                   isLoading={loadingProjects}
@@ -451,25 +496,28 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             </div>
             <div className="modal-row radio-row">
               <label>
-                <input 
-                  type="radio" 
-                  name="assignType" 
+                <input
+                  type="radio"
+                  name="assignType"
                   checked={assignType === "group"}
                   onChange={() => handleAssignTypeChange("group")}
-                /> Group
+                />{" "}
+                Group
               </label>
               <label>
-                <input 
-                  type="radio" 
-                  name="assignType" 
+                <input
+                  type="radio"
+                  name="assignType"
                   checked={assignType === "members"}
                   onChange={() => handleAssignTypeChange("members")}
-                /> Members
+                />{" "}
+                Members
               </label>
             </div>
             <label>
               <span className="label-row">
-                {assignType === "group" ? "Choose Group" : "Choose Employee"}<span className="required">*</span>
+                {assignType === "group" ? "Choose Group" : "Choose Employee"}
+                <span className="required">*</span>
               </span>
               {assignType === "group" ? (
                 <>
@@ -503,23 +551,30 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                     }}
                   />
                   {!loadingGroups && !hasUserGroups && (
-                    <div style={{ 
-                      marginTop: "8px", 
-                      fontSize: "14px", 
-                      color: "#6b7280",
-                      fontStyle: "italic"
-                    }}>
-                      You haven't created any groups yet, but you can assign tasks to existing groups. To create your own groups, go to the Groups page.
+                    <div
+                      style={{
+                        marginTop: "8px",
+                        fontSize: "14px",
+                        color: "#6b7280",
+                        fontStyle: "italic",
+                      }}
+                    >
+                      You haven't created any groups yet, but you can assign
+                      tasks to existing groups. To create your own groups, go to
+                      the Groups page.
                     </div>
                   )}
                   {!loadingGroups && isShowingAllGroups && (
-                    <div style={{ 
-                      marginTop: "8px", 
-                      fontSize: "14px", 
-                      color: "#4ade80",
-                      fontStyle: "italic"
-                    }}>
-                      Showing all available groups since you haven't created any yet.
+                    <div
+                      style={{
+                        marginTop: "8px",
+                        fontSize: "14px",
+                        color: "#4ade80",
+                        fontStyle: "italic",
+                      }}
+                    >
+                      Showing all available groups since you haven't created any
+                      yet.
                     </div>
                   )}
                 </>
@@ -565,15 +620,16 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               <span className="label-row">Choose File</span>
               <input type="file" onChange={(e) => setFile(e.target.files[0])} />
             </label>
-            {error && (
-              <div className="modal-error-responsive">
-                {error}
-              </div>
-            )}
+            {error && <div className="modal-error-responsive">{error}</div>}
           </form>
         </div>
         <div className="modal-footer-responsive">
-          <button type="submit" form="add-task-form" className="modal-btn-primary-responsive" disabled={loading}>
+          <button
+            type="submit"
+            form="add-task-form"
+            className="modal-btn-primary-responsive"
+            disabled={loading}
+          >
             {loading ? "Creating..." : "Add Task"}
           </button>
         </div>

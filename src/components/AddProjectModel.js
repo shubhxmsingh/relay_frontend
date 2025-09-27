@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { gsap } from "gsap";
+import getApiUrl from "../utils/api";
+import ModernDropdown from "./ModernDropdown";
 
 const projectTypes = [
   { value: "", label: "Select Project Type" },
@@ -17,19 +19,25 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
 
   // Fetch departments from backend
   useEffect(() => {
+    if (!open) return;
     const fetchDepartments = async () => {
       try {
-        const res = await fetch(
-          `${process.env.REACT_APP_BASE_URL}api/auth/departments`
-        );
+        const res = await fetch(getApiUrl("api/auth/departments"), {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+        });
         const data = await res.json();
         setDepartments(data);
       } catch (err) {
+        console.error("Error fetching departments:", err);
         setDepartments([]);
       }
     };
     fetchDepartments();
-  }, []);
+  }, [open]);
 
   // Animate bottom-to-up on open/close
   useEffect(() => {
@@ -58,13 +66,13 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!projectName || !projectType || !department_id || !description) return;
+    if (!projectName || !projectType) return;
     if (onAddProject)
-      onAddProject({ 
-        name: projectName, 
-        type: projectType, 
-        department_id: department_id, 
-        description: description 
+      onAddProject({
+        name: projectName,
+        type: projectType,
+        department_id: department_id || null,
+        description: description || null,
       });
     setProjectName("");
     setProjectType("");
@@ -228,35 +236,23 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
                 </select>
               </div>
               <div style={{ flex: 1 }}>
-                <label style={{ fontWeight: 500 }}>
-                  Department <span style={{ color: "red" }}>*</span>
-                </label>
-                <select
+                <label style={{ fontWeight: 500 }}>Department</label>
+                <ModernDropdown
+                  name="department_id"
+                  options={departments}
                   value={department_id}
                   onChange={(e) => setDepartmentId(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    marginTop: 6,
-                    fontSize: 16,
-                  }}
-                  required
-                >
-                  <option value="">Select Department</option>
-                  {departments.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={
+                    departments.length > 0
+                      ? "Select Department"
+                      : "Loading departments..."
+                  }
+                  disabled={departments.length === 0}
+                />
               </div>
             </div>
             <div style={{ marginBottom: 24 }}>
-              <label style={{ fontWeight: 500 }}>
-                Description <span style={{ color: "red" }}>*</span>
-              </label>
+              <label style={{ fontWeight: 500 }}>Description</label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -270,7 +266,6 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
                   fontSize: 16,
                   minHeight: 80,
                 }}
-                required
               />
             </div>
             <button

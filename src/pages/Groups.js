@@ -29,7 +29,7 @@ const Groups = () => {
         const myId = me.userId || me.id || me.sub;
         const myEmail = me.email || '';
 
-        const gRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, { credentials: 'include' });
+        const gRes = await fetch(`${process.env.REACT_APP_BASE_URL}api/group`, { credentials: 'include' });
         const allGroups = await gRes.json();
         if (!Array.isArray(allGroups)) { setGroups([]); return; }
 
@@ -83,21 +83,21 @@ const Groups = () => {
     try {
       if (editingIndex >= 0) {
         const current = groups[editingIndex];
-        await fetch(`${process.env.REACT_APP_BASE_URL}api/groups/${current.id}`, {
+        await fetch(`${process.env.REACT_APP_BASE_URL}api/group/${current.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(group),
         });
       } else {
-        await fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, {
+        await fetch(`${process.env.REACT_APP_BASE_URL}api/group`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify(group),
         });
       }
-      const refreshed = await fetch(`${process.env.REACT_APP_BASE_URL}api/groups`, { credentials: 'include' }).then(r => r.json());
+      const refreshed = await fetch(`${process.env.REACT_APP_BASE_URL}api/group`, { credentials: 'include' }).then(r => r.json());
       setGroups(Array.isArray(refreshed) ? refreshed : []);
     } catch (e) { /* ignore */ }
     finally {
@@ -123,7 +123,7 @@ const Groups = () => {
     if (!deleteTarget) return;
     
     const { target, idx } = deleteTarget;
-    await fetch(`${process.env.REACT_APP_BASE_URL}api/groups/${target.id}`, { method: 'DELETE', credentials: 'include' });
+    await fetch(`${process.env.REACT_APP_BASE_URL}api/group/${target.id}`, { method: 'DELETE', credentials: 'include' });
     setGroups(prev => prev.filter((_, i) => i !== idx));
     setShowDeleteModal(false);
     setDeleteTarget(null);

@@ -10,6 +10,7 @@ import BulkUploadModal from "../components/BulkUploadModal";
 import { FaEye } from "react-icons/fa";
 import TaskDetailsModal from "../components/TaskDetailsModal";
 import { NotificationsContext } from "../context/NotificationsContext";
+import getApiUrl from "../utils/api";
 
 const statusSummary = [
   { label: "All", color: "#7b6ef6" },
@@ -31,8 +32,8 @@ function calculateAgeingDisplay(createdAt) {
   } else {
     const raw = String(createdAt);
     const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
-    const baseStr = /[T]/.test(raw) ? raw : raw.replace(' ', 'T');
-    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + 'Z');
+    const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
+    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
     if (isNaN(parsed)) return "";
     ms = nowMs - parsed;
   }
@@ -118,7 +119,7 @@ const Task = () => {
   const [taskRemarks, setTaskRemarks] = useState([]);
 
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+    fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
     })
       .then((res) => res.json())
@@ -128,7 +129,7 @@ const Task = () => {
       });
 
     // Fetch employees for edit modal
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
+    fetch(getApiUrl("api/auth/employees"))
       .then((res) => res.json())
       .then((data) => {
         setEmployees(data);
@@ -143,7 +144,7 @@ const Task = () => {
       });
 
     // Fetch departments
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/departments`)
+    fetch(getApiUrl("api/auth/departments"))
       .then((res) => res.json())
       .then((data) => {
         setDepartments(data);
@@ -162,10 +163,9 @@ const Task = () => {
 
   useEffect(() => {
     if (!userId) return;
-    const base = process.env.REACT_APP_BASE_URL || '';
-    fetch(`${base}api/task/user/${userId}`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(async data => {
+    fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
+      .then((res) => res.json())
+      .then(async (data) => {
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
@@ -174,7 +174,7 @@ const Task = () => {
         }
         // No fallback to assigned tasks here; Deputed page should show only tasks you assigned
         tasksArr = tasksArr || [];
-        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
+        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
         setTasks(tasksArr);
         setFilteredTasks(tasksArr);
       })
@@ -204,7 +204,7 @@ const Task = () => {
     if (selectedStatus && selectedStatus !== "All") {
       const norm = (s) => (s || "").toString().trim().toLowerCase();
       const target = norm(selectedStatus);
-      filtered = filtered.filter(t => norm(t.status) === target);
+      filtered = filtered.filter((t) => norm(t.status) === target);
     }
 
     if (selectedDepartment) {
@@ -226,15 +226,26 @@ const Task = () => {
     }
 
     setFilteredTasks(filtered);
-  }, [tasks, selectedStatus, selectedDepartment, selectedEmployee, allEmployees]);
+  }, [
+    tasks,
+    selectedStatus,
+    selectedDepartment,
+    selectedEmployee,
+    allEmployees,
+  ]);
 
   // Keep selection in sync with filtered view
   useEffect(() => {
     // Remove selections not present in current filteredTasks
-    const filteredIds = new Set(filteredTasks.map(t => t.id));
-    const nextSelected = selectedTasks.filter(id => filteredIds.has(id));
-    if (nextSelected.length !== selectedTasks.length) setSelectedTasks(nextSelected);
-    setSelectAll(nextSelected.length > 0 && nextSelected.length === filteredTasks.length && filteredTasks.length > 0);
+    const filteredIds = new Set(filteredTasks.map((t) => t.id));
+    const nextSelected = selectedTasks.filter((id) => filteredIds.has(id));
+    if (nextSelected.length !== selectedTasks.length)
+      setSelectedTasks(nextSelected);
+    setSelectAll(
+      nextSelected.length > 0 &&
+        nextSelected.length === filteredTasks.length &&
+        filteredTasks.length > 0
+    );
   }, [filteredTasks]);
 
   // Selection handlers
@@ -243,14 +254,14 @@ const Task = () => {
       setSelectedTasks([]);
       setSelectAll(false);
     } else {
-      setSelectedTasks(filteredTasks.map(t => t.id));
+      setSelectedTasks(filteredTasks.map((t) => t.id));
       setSelectAll(true);
     }
   };
 
   const handleTaskSelect = (taskId) => {
     if (selectedTasks.includes(taskId)) {
-      const next = selectedTasks.filter(id => id !== taskId);
+      const next = selectedTasks.filter((id) => id !== taskId);
       setSelectedTasks(next);
       setSelectAll(false);
     } else {
@@ -263,7 +274,7 @@ const Task = () => {
   const getExportData = () => {
     if (selectedTasks.length > 0) {
       const setIds = new Set(selectedTasks);
-      return filteredTasks.filter(t => setIds.has(t.id));
+      return filteredTasks.filter((t) => setIds.has(t.id));
     }
     return filteredTasks;
   };
@@ -297,19 +308,19 @@ const Task = () => {
   // Handle view remarks
   const handleViewRemarks = async () => {
     if (!actionTask) return;
-    
+
     try {
       // Fetch task details including remarks
-      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
-        credentials: 'include'
+      const response = await fetch(getApiUrl(`api/task/${actionTask.id}`), {
+        credentials: "include",
       });
-      
+
       if (response.ok) {
         const taskData = await response.json();
-        
+
         // Create remarks array with current status remark
         const remarks = [];
-        
+
         // Add current status remark if it exists
         if (taskData.statusRemark && taskData.statusRemark.trim()) {
           remarks.push({
@@ -317,10 +328,12 @@ const Task = () => {
             status: taskData.status,
             remark: taskData.statusRemark,
             createdAt: new Date().toISOString(),
-            createdBy: taskData.FirstName ? `${taskData.FirstName} ${taskData.LastName}` : "System"
+            createdBy: taskData.FirstName
+              ? `${taskData.FirstName} ${taskData.LastName}`
+              : "System",
           });
         }
-        
+
         // If no remarks, show a message
         if (remarks.length === 0) {
           remarks.push({
@@ -328,10 +341,10 @@ const Task = () => {
             status: taskData.status,
             remark: "No remarks available for this task.",
             createdAt: new Date().toISOString(),
-            createdBy: "System"
+            createdBy: "System",
           });
         }
-        
+
         setTaskRemarks(remarks);
         setShowRemarksModal(true);
         setShowActionModal(false);
@@ -341,13 +354,16 @@ const Task = () => {
     } catch (error) {
       console.error("Error fetching remarks:", error);
       // Show error message if fetch fails
-      setTaskRemarks([{
-        id: 1,
-        status: actionTask.status,
-        remark: "Unable to load remarks. Please check your connection and try again.",
-        createdAt: new Date().toISOString(),
-        createdBy: "System"
-      }]);
+      setTaskRemarks([
+        {
+          id: 1,
+          status: actionTask.status,
+          remark:
+            "Unable to load remarks. Please check your connection and try again.",
+          createdAt: new Date().toISOString(),
+          createdBy: "System",
+        },
+      ]);
       setShowRemarksModal(true);
       setShowActionModal(false);
     }
@@ -366,7 +382,7 @@ const Task = () => {
     setSuccessMessage("Task deleted successfully!");
     setShowSuccess(true);
     // Do not emit optimistic delete notification; backend now persists it to avoid duplicates
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
+    fetch(getApiUrl(`api/task/${actionTask.id}`), {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -374,7 +390,7 @@ const Task = () => {
       body: JSON.stringify({
         currentUserId: userId,
       }),
-      credentials: 'include',
+      credentials: "include",
     })
       .then((res) => {
         if (!res.ok) {
@@ -389,10 +405,12 @@ const Task = () => {
         setShowSuccess(false);
         try {
           addNotification({
-            type: 'info',
-            title: 'Delete failed',
-            message: deletedTaskTitle ? `Couldn't delete "${deletedTaskTitle}". Restored in the list.` : "Couldn't delete the task. Restored in the list.",
-            meta: { taskId: deletedTaskId }
+            type: "info",
+            title: "Delete failed",
+            message: deletedTaskTitle
+              ? `Couldn't delete "${deletedTaskTitle}". Restored in the list.`
+              : "Couldn't delete the task. Restored in the list.",
+            meta: { taskId: deletedTaskId },
           });
         } catch {}
       });
@@ -403,17 +421,17 @@ const Task = () => {
     setSuccessMessage("Task updated successfully!");
     setShowSuccess(true);
     // Refresh tasks list
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(data => {
+    fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by target_date descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
+        // Sort by due_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
         setTasks(tasksArr);
       })
       .catch((err) => {
@@ -426,17 +444,17 @@ const Task = () => {
     setShowSuccess(true);
     // Refresh tasks list
     if (userId) {
-      fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => {
+      fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
+        .then((res) => res.json())
+        .then((data) => {
           let tasksArr = [];
           if (Array.isArray(data)) {
             tasksArr = data;
           } else if (data && Array.isArray(data.tasks)) {
             tasksArr = data.tasks;
           }
-          // Sort by target_date descending (newest first)
-          tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
+          // Sort by due_date descending (newest first)
+          tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
           setTasks(tasksArr);
           setFilteredTasks(tasksArr);
         })
@@ -464,8 +482,8 @@ const Task = () => {
     const rows = data.map((task, idx) => [
       idx + 1,
       task.title || "",
-      task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-      task.TaskType || "",
+      task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
+      task.priority || "",
       calculateAgeingDisplay(task.created_at, task.status),
       task.status || "",
       `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
@@ -474,7 +492,9 @@ const Task = () => {
 
     const csv = [
       headers.join(","),
-      ...rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+      ...rows.map((row) =>
+        row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")
+      ),
     ].join("\n");
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -497,17 +517,24 @@ const Task = () => {
       const sheetData = data.map((task, idx) => ({
         "S. No.": idx + 1,
         "Task Name": task.title || "",
-        "Target End Date": task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-        "Task Type": task.TaskType || "",
-        "Ageing": calculateAgeingDisplay(task.created_at, task.status),
-        "Status": task.status || "",
-        "Given To Name": `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
+        "Target End Date": task.due_date
+          ? new Date(task.due_date).toLocaleDateString()
+          : "",
+        Priority: task.priority || "",
+        Ageing: calculateAgeingDisplay(task.created_at, task.status),
+        Status: task.status || "",
+        "Given To Name": `${task.FirstName || ""} ${
+          task.LastName || ""
+        }`.trim(),
         "Given To Email": task.email || "",
       }));
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(sheetData);
       const colWidths = Object.keys(sheetData[0]).map((key) => ({
-        wch: Math.max(key.length, ...sheetData.map((r) => String(r[key]).length)),
+        wch: Math.max(
+          key.length,
+          ...sheetData.map((r) => String(r[key]).length)
+        ),
       }));
       ws["!cols"] = colWidths;
       XLSX.utils.book_append_sheet(wb, ws, "Deputed Tasks");
@@ -526,11 +553,15 @@ const Task = () => {
         alert("No data to export for current selection/filters!");
         return;
       }
-      let filename = `DeputedTasks_${selectedTasks.length > 0 ? 'Selected' : selectedStatus}_${new Date().toISOString().split('T')[0]}`;
+      let filename = `DeputedTasks_${
+        selectedTasks.length > 0 ? "Selected" : selectedStatus
+      }_${new Date().toISOString().split("T")[0]}`;
       if (format === "csv") exportToCSV(dataToExport, filename);
       if (format === "excel") await exportToExcel(dataToExport, filename);
       setShowExportModal(false);
-      setSuccessMessage(`Exported ${dataToExport.length} task(s) as ${format.toUpperCase()}`);
+      setSuccessMessage(
+        `Exported ${dataToExport.length} task(s) as ${format.toUpperCase()}`
+      );
       setShowSuccess(true);
     } finally {
       setExportLoading(false);
@@ -603,7 +634,10 @@ const Task = () => {
               <button className="action-edit-btn" onClick={handleEditTask}>
                 ✏️ Edit Task
               </button>
-              <button className="action-remarks-btn" onClick={handleViewRemarks}>
+              <button
+                className="action-remarks-btn"
+                onClick={handleViewRemarks}
+              >
                 📝 View Remarks
               </button>
               <button className="action-delete-btn" onClick={handleDeleteTask}>
@@ -635,66 +669,105 @@ const Task = () => {
                 <strong>Current Status:</strong> {actionTask?.status}
               </p>
             </div>
-            <div className="remarks-content" style={{ maxHeight: '400px', overflowY: 'auto', marginBottom: '20px' }}>
+            <div
+              className="remarks-content"
+              style={{
+                maxHeight: "400px",
+                overflowY: "auto",
+                marginBottom: "20px",
+              }}
+            >
               {taskRemarks.length > 0 ? (
                 taskRemarks.map((remark, index) => (
-                  <div key={remark.id || index} style={{
-                    border: '1px solid #e0e0e0',
-                    borderRadius: '8px',
-                    padding: '15px',
-                    marginBottom: '10px',
-                    background: '#f9f9f9'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <span style={{ 
-                        fontWeight: 'bold', 
-                        color: '#333',
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        background: remark.status === 'Completed' ? '#e8f5e8' : 
-                                   remark.status === 'Hold' ? '#fff3cd' :
-                                   remark.status === 'Overaging' ? '#f8d7da' :
-                                   remark.status === 'WIP' ? '#d1ecf1' : '#e2e3e5'
-                      }}>
+                  <div
+                    key={remark.id || index}
+                    style={{
+                      border: "1px solid #e0e0e0",
+                      borderRadius: "8px",
+                      padding: "15px",
+                      marginBottom: "10px",
+                      background: "#f9f9f9",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: "8px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontWeight: "bold",
+                          color: "#333",
+                          padding: "4px 8px",
+                          borderRadius: "4px",
+                          background:
+                            remark.status === "Completed"
+                              ? "#e8f5e8"
+                              : remark.status === "Hold"
+                              ? "#fff3cd"
+                              : remark.status === "Overaging"
+                              ? "#f8d7da"
+                              : remark.status === "WIP"
+                              ? "#d1ecf1"
+                              : "#e2e3e5",
+                        }}
+                      >
                         {remark.status}
                       </span>
-                      <span style={{ fontSize: '0.85rem', color: '#666' }}>
+                      <span style={{ fontSize: "0.85rem", color: "#666" }}>
                         {new Date(remark.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <div style={{ 
-                      color: '#555', 
-                      lineHeight: '1.4',
-                      background: '#fff',
-                      padding: '10px',
-                      borderRadius: '4px',
-                      border: '1px solid #e9ecef',
-                      minHeight: '40px'
-                    }}>
+                    <div
+                      style={{
+                        color: "#555",
+                        lineHeight: "1.4",
+                        background: "#fff",
+                        padding: "10px",
+                        borderRadius: "4px",
+                        border: "1px solid #e9ecef",
+                        minHeight: "40px",
+                      }}
+                    >
                       {remark.remark}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#888', marginTop: '8px' }}>
+                    <div
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#888",
+                        marginTop: "8px",
+                      }}
+                    >
                       <strong>By:</strong> {remark.createdBy}
                     </div>
                   </div>
                 ))
               ) : (
-                <div style={{ textAlign: 'center', color: '#666', padding: '20px' }}>
+                <div
+                  style={{
+                    textAlign: "center",
+                    color: "#666",
+                    padding: "20px",
+                  }}
+                >
                   No remarks available for this task.
                 </div>
               )}
             </div>
             <div className="action-modal-buttons">
-              <button 
-                className="action-close-btn" 
+              <button
+                className="action-close-btn"
                 onClick={() => setShowRemarksModal(false)}
                 style={{
-                  background: '#6c757d',
-                  color: 'white',
-                  border: 'none',
-                  padding: '10px 20px',
-                  borderRadius: '5px',
-                  cursor: 'pointer'
+                  background: "#6c757d",
+                  color: "white",
+                  border: "none",
+                  padding: "10px 20px",
+                  borderRadius: "5px",
+                  cursor: "pointer",
                 }}
               >
                 Close
@@ -748,7 +821,12 @@ const Task = () => {
             </button>
           </div>
           <div className="task-action-buttons">
-            <button className="task-export-btn" onClick={() => setShowExportModal(true)}>Export Data</button>
+            <button
+              className="task-export-btn"
+              onClick={() => setShowExportModal(true)}
+            >
+              Export Data
+            </button>
             <button
               className="task-bulk-btn"
               onClick={() => setShowBulkUpload(true)}
@@ -845,16 +923,27 @@ const Task = () => {
                   onMouseOver={(e) =>
                     (e.currentTarget.style.background = "#f2f2f2")
                   }
-                  onMouseOut={(e) => (e.currentTarget.style.background = "none")}
+                  onMouseOut={(e) =>
+                    (e.currentTarget.style.background = "none")
+                  }
                   onClick={() => setShowExportModal(false)}
                 >
                   ×
                 </button>
               </div>
               <div style={{ color: "#444", fontSize: "1rem", fontWeight: 500 }}>
-                {selectedTasks.length > 0 ? `Exporting ${selectedTasks.length} selected task(s)` : `Exporting ${filteredTasks.length} task(s) in view`}
+                {selectedTasks.length > 0
+                  ? `Exporting ${selectedTasks.length} selected task(s)`
+                  : `Exporting ${filteredTasks.length} task(s) in view`}
               </div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 <button
                   onClick={() => handleExport("csv")}
                   disabled={exportLoading}
@@ -866,7 +955,7 @@ const Task = () => {
                     border: "none",
                     cursor: exportLoading ? "not-allowed" : "pointer",
                     fontWeight: 700,
-                    minWidth: 140
+                    minWidth: 140,
                   }}
                 >
                   CSV
@@ -882,14 +971,21 @@ const Task = () => {
                     border: "none",
                     cursor: exportLoading ? "not-allowed" : "pointer",
                     fontWeight: 700,
-                    minWidth: 140
+                    minWidth: 140,
                   }}
                 >
                   Excel
                 </button>
               </div>
               {exportLoading && (
-                <div style={{ textAlign: "center", marginTop: 20, color: "#666", fontWeight: 500 }}>
+                <div
+                  style={{
+                    textAlign: "center",
+                    marginTop: 20,
+                    color: "#666",
+                    fontWeight: 500,
+                  }}
+                >
                   Preparing export...
                 </div>
               )}
@@ -931,37 +1027,55 @@ const Task = () => {
 
         {/* Selection Summary */}
         {selectedTasks.length > 0 && (
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "14px 18px",
-            background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
-            border: "1px solid #b7e1c1",
-            borderRadius: "12px",
-            marginTop: "8px",
-            marginBottom: "12px",
-            boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#2e7d32", fontWeight: 700 }}>
-              <span style={{
-                display: "inline-flex",
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "14px 18px",
+              background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
+              border: "1px solid #b7e1c1",
+              borderRadius: "12px",
+              marginTop: "8px",
+              marginBottom: "12px",
+              boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
                 alignItems: "center",
-                justifyContent: "center",
-                width: 22,
-                height: 22,
-                borderRadius: "50%",
-                background: "#2e7d32",
-                color: "#fff",
-                fontSize: 14,
-                boxShadow: "0 2px 8px rgba(46,125,50,0.25)"
-              }}>✓</span>
+                gap: 10,
+                color: "#2e7d32",
+                fontWeight: 700,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 22,
+                  height: 22,
+                  borderRadius: "50%",
+                  background: "#2e7d32",
+                  color: "#fff",
+                  fontSize: 14,
+                  boxShadow: "0 2px 8px rgba(46,125,50,0.25)",
+                }}
+              >
+                ✓
+              </span>
               <span style={{ fontSize: "0.98rem" }}>
-                {selectedTasks.length} task{selectedTasks.length !== 1 ? 's' : ''} selected
+                {selectedTasks.length} task
+                {selectedTasks.length !== 1 ? "s" : ""} selected
               </span>
             </div>
             <button
-              onClick={() => { setSelectedTasks([]); setSelectAll(false); }}
+              onClick={() => {
+                setSelectedTasks([]);
+                setSelectAll(false);
+              }}
               style={{
                 background: "transparent",
                 border: "1.5px solid #2e7d32",
@@ -972,10 +1086,18 @@ const Task = () => {
                 fontSize: "0.85rem",
                 fontWeight: 700,
                 transition: "all 0.2s ease",
-                letterSpacing: 0.2
+                letterSpacing: 0.2,
               }}
-              onMouseOver={(e) => { e.target.style.background = "#2e7d32"; e.target.style.color = "#fff"; e.target.style.transform = "translateY(-1px)"; }}
-              onMouseOut={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#2e7d32"; e.target.style.transform = "translateY(0)"; }}
+              onMouseOver={(e) => {
+                e.target.style.background = "#2e7d32";
+                e.target.style.color = "#fff";
+                e.target.style.transform = "translateY(-1px)";
+              }}
+              onMouseOut={(e) => {
+                e.target.style.background = "transparent";
+                e.target.style.color = "#2e7d32";
+                e.target.style.transform = "translateY(0)";
+              }}
             >
               Clear Selection
             </button>
@@ -991,7 +1113,12 @@ const Task = () => {
                     type="checkbox"
                     checked={selectAll}
                     onChange={handleSelectAll}
-                    style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                    style={{
+                      width: "16px",
+                      height: "16px",
+                      cursor: "pointer",
+                      accentColor: "#7b6ef6",
+                    }}
                   />
                 </th>
                 <th>S. No.</th>
@@ -1020,15 +1147,20 @@ const Task = () => {
                         type="checkbox"
                         checked={selectedTasks.includes(task.id)}
                         onChange={() => handleTaskSelect(task.id)}
-                        style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                        style={{
+                          width: "16px",
+                          height: "16px",
+                          cursor: "pointer",
+                          accentColor: "#7b6ef6",
+                        }}
                       />
                     </td>
                     <td>{idx + 1}</td>
                     <td>
                       <b>{(task.title || "").toUpperCase()}</b>
                     </td>
-                    <td>{formatDate(task.target_date)}</td>
-                    <td>{task.TaskType}</td>
+                    <td>{formatDate(task.due_date)}</td>
+                    <td>{task.priority}</td>
                     <td>
                       {calculateAgeingDisplay(task.created_at, task.status)}
                     </td>
@@ -1097,4 +1229,3 @@ const Task = () => {
 };
 
 export default Task;
-

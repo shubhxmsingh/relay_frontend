@@ -1,10 +1,17 @@
 import React, { useState, useEffect } from "react";
-import { FaEye, FaDownload, FaFileCsv, FaFileExcel, FaFileCode } from "react-icons/fa";
+import {
+  FaEye,
+  FaDownload,
+  FaFileCsv,
+  FaFileExcel,
+  FaFileCode,
+} from "react-icons/fa";
 import "./TaskBoard.css";
 import TaskDetailsModal from "./TaskDetailsModal";
 import EditTaskModal from "./EditTaskModal";
 import SuccessPopup from "./SuccessPopup";
 import Select from "react-select";
+import getApiUrl from "../utils/api";
 
 const statusCards = [
   { label: "All", color: "#7b6ef6" },
@@ -27,9 +34,9 @@ function calculateAgeingDisplay(createdAt) {
   } else {
     const raw = String(createdAt);
     const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
-    const baseStr = /[T]/.test(raw) ? raw : raw.replace(' ', 'T');
+    const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
     // Assume UTC when no timezone info is present
-    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + 'Z');
+    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
     if (isNaN(parsed)) return "";
     ms = nowMs - parsed;
   }
@@ -112,7 +119,7 @@ const TaskBoard = () => {
   const [bulkCompleteTasks, setBulkCompleteTasks] = useState([]);
 
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+    fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
     })
       .then((res) => res.json())
@@ -122,23 +129,23 @@ const TaskBoard = () => {
       });
 
     if (!userId) return;
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/myTask/${userId}`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(data => {
+    fetch(getApiUrl(`api/task/myTask/${userId}`), { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by target_date descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
+        // Sort by due_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
         setTasks(tasksArr);
       })
       .catch(() => setTasks([]));
 
     // Fetch employees for edit modal
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
+    fetch(getApiUrl("api/auth/employees"))
       .then((res) => res.json())
       .then((data) => {
         setEmployees(data);
@@ -157,21 +164,32 @@ const TaskBoard = () => {
 
   // Enhanced filtering with search
   const filteredTasks = React.useMemo(() => {
-    let filtered = selectedStatus === 'All' ? tasks : tasks.filter(task => 
-      (task.status || '').toLowerCase() === selectedStatus.toLowerCase()
-    );
+    let filtered =
+      selectedStatus === "All"
+        ? tasks
+        : tasks.filter(
+            (task) =>
+              (task.status || "").toLowerCase() === selectedStatus.toLowerCase()
+          );
 
     // Apply search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(task => 
-        (task.title || task.name || '').toLowerCase().includes(query) ||
-        (task.description || '').toLowerCase().includes(query) ||
-        (task.GivenByFirstName || task.FirstName || '').toLowerCase().includes(query) ||
-        (task.GivenByLastName || task.LastName || '').toLowerCase().includes(query) ||
-        (task.GivenByEmail || task.email || '').toLowerCase().includes(query) ||
-        (task.status || '').toLowerCase().includes(query) ||
-        (task.priority || '').toLowerCase().includes(query)
+      filtered = filtered.filter(
+        (task) =>
+          (task.title || task.name || "").toLowerCase().includes(query) ||
+          (task.description || "").toLowerCase().includes(query) ||
+          (task.GivenByFirstName || task.FirstName || "")
+            .toLowerCase()
+            .includes(query) ||
+          (task.GivenByLastName || task.LastName || "")
+            .toLowerCase()
+            .includes(query) ||
+          (task.GivenByEmail || task.email || "")
+            .toLowerCase()
+            .includes(query) ||
+          (task.status || "").toLowerCase().includes(query) ||
+          (task.priority || "").toLowerCase().includes(query)
       );
     }
 
@@ -213,7 +231,7 @@ const TaskBoard = () => {
     setShowActionModal(false);
     setActionTask(null);
     showSuccessOnce("Task deleted successfully!");
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
+    fetch(getApiUrl(`api/task/${actionTask.id}`), {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -221,7 +239,7 @@ const TaskBoard = () => {
       body: JSON.stringify({
         currentUserId: userId,
       }),
-      credentials: 'include',
+      credentials: "include",
     })
       .then((res) => {
         if (!res.ok) {
@@ -241,7 +259,7 @@ const TaskBoard = () => {
   const handleTaskUpdated = () => {
     showSuccessOnce("Task updated successfully!");
     // Refresh tasks list
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/myTask/${userId}`)
+    fetch(getApiUrl(`api/task/myTask/${userId}`), { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
         let tasksArr = [];
@@ -250,8 +268,8 @@ const TaskBoard = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by TGT descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.TGT) - new Date(a.TGT));
+        // Sort by due_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
         setTasks(tasksArr);
       })
       .catch((err) => {
@@ -280,7 +298,7 @@ const TaskBoard = () => {
       "Given By Email",
       "Assigned To",
       "Project",
-      "Department"
+      "Department",
     ];
 
     // Prepare CSV data
@@ -290,7 +308,7 @@ const TaskBoard = () => {
       task.description || "",
       task.status || "",
       task.priority || "",
-      task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
+      task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
       calculateAgeingDisplay(task.created_at, task.status),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
@@ -300,13 +318,15 @@ const TaskBoard = () => {
       task.GivenByEmail || task.email || task.givenByEmail || "",
       task.assigned_to || "",
       task.project || "",
-      task.department || ""
+      task.department || "",
     ]);
 
     // Create CSV content
     const csvContent = [
       headers.join(","),
-      ...csvData.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      ...csvData.map((row) =>
+        row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+      ),
     ].join("\n");
 
     // Create and download file
@@ -329,26 +349,34 @@ const TaskBoard = () => {
 
     try {
       // Dynamic import of xlsx library
-      const XLSX = await import('xlsx');
-      
+      const XLSX = await import("xlsx");
+
       // Prepare data for Excel
       const excelData = data.map((task, index) => ({
         "S. No.": index + 1,
         "Task Name": task.title || task.name || "",
-        "Description": task.description || "",
-        "Status": task.status || "",
-        "Priority": task.priority || "",
-        "Target Date": task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-        "Created Date": task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
-        "Ageing": calculateAgeingDisplay(task.created_at, task.status),
-        "Given By": `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
-                    `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
-                    task.givenBy ||
-                    "",
-        "Given By Email": task.GivenByEmail || task.email || task.givenByEmail || "",
+        Description: task.description || "",
+        Status: task.status || "",
+        Priority: task.priority || "",
+        "Target Date": task.due_date
+          ? new Date(task.due_date).toLocaleDateString()
+          : "",
+        "Created Date": task.created_at
+          ? new Date(task.created_at).toLocaleDateString()
+          : "",
+        Ageing: calculateAgeingDisplay(task.created_at, task.status),
+        "Given By":
+          `${task.GivenByFirstName || ""} ${
+            task.GivenByLastName || ""
+          }`.trim() ||
+          `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+          task.givenBy ||
+          "",
+        "Given By Email":
+          task.GivenByEmail || task.email || task.givenByEmail || "",
         "Assigned To": task.assigned_to || "",
-        "Project": task.project || "",
-        "Department": task.department || ""
+        Project: task.project || "",
+        Department: task.department || "",
       }));
 
       // Create workbook and worksheet
@@ -356,10 +384,13 @@ const TaskBoard = () => {
       const worksheet = XLSX.utils.json_to_sheet(excelData);
 
       // Auto-size columns
-      const columnWidths = Object.keys(excelData[0]).map(key => ({
-        wch: Math.max(key.length, ...excelData.map(row => String(row[key]).length))
+      const columnWidths = Object.keys(excelData[0]).map((key) => ({
+        wch: Math.max(
+          key.length,
+          ...excelData.map((row) => String(row[key]).length)
+        ),
       }));
-      worksheet['!cols'] = columnWidths;
+      worksheet["!cols"] = columnWidths;
 
       // Add worksheet to workbook
       XLSX.utils.book_append_sheet(workbook, worksheet, "Tasks");
@@ -387,8 +418,8 @@ const TaskBoard = () => {
         searchQuery: searchQuery || null,
         filters: {
           status: selectedStatus,
-          search: searchQuery || null
-        }
+          search: searchQuery || null,
+        },
       },
       tasks: data.map((task, index) => ({
         serialNumber: index + 1,
@@ -396,24 +427,32 @@ const TaskBoard = () => {
         description: task.description || "",
         status: task.status || "",
         priority: task.priority || "",
-        targetDate: task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-        createdDate: task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
+        targetDate: task.due_date
+          ? new Date(task.due_date).toLocaleDateString()
+          : "",
+        createdDate: task.created_at
+          ? new Date(task.created_at).toLocaleDateString()
+          : "",
         ageing: calculateAgeingDisplay(task.created_at, task.status),
-        givenBy: `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
-                 `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
-                 task.givenBy ||
-                 "",
-        givenByEmail: task.GivenByEmail || task.email || task.givenByEmail || "",
+        givenBy:
+          `${task.GivenByFirstName || ""} ${
+            task.GivenByLastName || ""
+          }`.trim() ||
+          `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+          task.givenBy ||
+          "",
+        givenByEmail:
+          task.GivenByEmail || task.email || task.givenByEmail || "",
         assignedTo: task.assigned_to || "",
         project: task.project || "",
         department: task.department || "",
-        rawData: task // Include original task data for reference
-      }))
+        rawData: task, // Include original task data for reference
+      })),
     };
 
     // Create and download file
-    const blob = new Blob([JSON.stringify(jsonData, null, 2)], { 
-      type: "application/json;charset=utf-8;" 
+    const blob = new Blob([JSON.stringify(jsonData, null, 2)], {
+      type: "application/json;charset=utf-8;",
     });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
@@ -431,7 +470,7 @@ const TaskBoard = () => {
       setSelectedTasks([]);
       setSelectAll(false);
     } else {
-      setSelectedTasks(filteredTasks.map(task => task.id));
+      setSelectedTasks(filteredTasks.map((task) => task.id));
       setSelectAll(true);
     }
   };
@@ -439,7 +478,7 @@ const TaskBoard = () => {
   // Handle individual task selection
   const handleTaskSelect = (taskId) => {
     if (selectedTasks.includes(taskId)) {
-      setSelectedTasks(selectedTasks.filter(id => id !== taskId));
+      setSelectedTasks(selectedTasks.filter((id) => id !== taskId));
       setSelectAll(false);
     } else {
       const newSelected = [...selectedTasks, taskId];
@@ -453,7 +492,7 @@ const TaskBoard = () => {
   // Get data to export (selected tasks or all filtered tasks)
   const getExportData = () => {
     if (selectedTasks.length > 0) {
-      return filteredTasks.filter(task => selectedTasks.includes(task.id));
+      return filteredTasks.filter((task) => selectedTasks.includes(task.id));
     }
     return filteredTasks;
   };
@@ -465,9 +504,13 @@ const TaskBoard = () => {
       return;
     }
 
-    const tasksToComplete = filteredTasks.filter(task => selectedTasks.includes(task.id));
-    const incompleteTasks = tasksToComplete.filter(task => task.status !== 'Completed');
-    
+    const tasksToComplete = filteredTasks.filter((task) =>
+      selectedTasks.includes(task.id)
+    );
+    const incompleteTasks = tasksToComplete.filter(
+      (task) => task.status !== "Completed"
+    );
+
     if (incompleteTasks.length === 0) {
       alert("All selected tasks are already completed!");
       return;
@@ -484,11 +527,13 @@ const TaskBoard = () => {
 
     // Optimistic UI update
     const prevTasks = [...tasks];
-    setTasks(tasks.map(task => 
-      selectedTasks.includes(task.id) && task.status !== 'Completed' 
-        ? { ...task, status: 'Completed' } 
-        : task
-    ));
+    setTasks(
+      tasks.map((task) =>
+        selectedTasks.includes(task.id) && task.status !== "Completed"
+          ? { ...task, status: "Completed" }
+          : task
+      )
+    );
 
     // Clear selection
     setSelectedTasks([]);
@@ -496,30 +541,34 @@ const TaskBoard = () => {
 
     try {
       // Update each task status to completed
-      const updatePromises = bulkCompleteTasks.map(task => 
-        fetch(`${process.env.REACT_APP_BASE_URL}api/task/${task.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+      const updatePromises = bulkCompleteTasks.map((task) =>
+        fetch(getApiUrl(`api/task/${task.id}`), {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...task,
-            status: 'Completed',
-            currentUserId: userId
+            status: "Completed",
+            currentUserId: userId,
           }),
-          credentials: 'include'
+          credentials: "include",
         })
       );
 
       const results = await Promise.all(updatePromises);
-      const failedUpdates = results.filter(res => !res.ok);
+      const failedUpdates = results.filter((res) => !res.ok);
 
       if (failedUpdates.length > 0) {
         // Revert UI if any updates failed
         setTasks(prevTasks);
-        alert(`Failed to complete ${failedUpdates.length} task(s). Please try again.`);
+        alert(
+          `Failed to complete ${failedUpdates.length} task(s). Please try again.`
+        );
         return;
       }
 
-      showSuccessOnce(`${bulkCompleteTasks.length} task(s) marked as completed successfully!`);
+      showSuccessOnce(
+        `${bulkCompleteTasks.length} task(s) marked as completed successfully!`
+      );
     } catch (error) {
       // Revert UI on error
       setTasks(prevTasks);
@@ -532,7 +581,7 @@ const TaskBoard = () => {
 
   const handleExport = (format) => {
     setExportLoading(true);
-    
+
     // Get data to export based on selection or filters
     const dataToExport = getExportData();
 
@@ -543,24 +592,26 @@ const TaskBoard = () => {
     }
 
     // Create filename with selection info
-    let filename = `MyTasks_${selectedTasks.length > 0 ? 'Selected' : selectedStatus}`;
+    let filename = `MyTasks_${
+      selectedTasks.length > 0 ? "Selected" : selectedStatus
+    }`;
     if (searchQuery) {
-      filename += `_Search_${searchQuery.replace(/[^a-zA-Z0-9]/g, '_')}`;
+      filename += `_Search_${searchQuery.replace(/[^a-zA-Z0-9]/g, "_")}`;
     }
     if (selectedTasks.length > 0) {
       filename += `_${selectedTasks.length}Tasks`;
     }
-    filename += `_${new Date().toISOString().split('T')[0]}`;
+    filename += `_${new Date().toISOString().split("T")[0]}`;
 
     try {
-      if (format === 'csv') {
+      if (format === "csv") {
         exportToCSV(dataToExport, filename);
-      } else if (format === 'excel') {
+      } else if (format === "excel") {
         exportToExcel(dataToExport, filename);
-      } else if (format === 'json') {
+      } else if (format === "json") {
         exportToJSON(dataToExport, filename);
       }
-      
+
       showSuccessOnce(`Data exported successfully as ${format.toUpperCase()}!`);
       setShowExportModal(false);
     } catch (error) {
@@ -592,91 +643,114 @@ const TaskBoard = () => {
           onClose={() => setShowSuccess(false)}
         />
       )}
-      
+
       {/* Bulk Complete Confirmation Modal */}
       {showBulkCompleteModal && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0, 0, 0, 0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000,
-        }}>
-          <div style={{
-            background: "#fff",
-            borderRadius: "12px",
-            padding: "24px",
-            maxWidth: "500px",
-            width: "90%",
-            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
-            animation: "fadeInModal 0.3s ease-out",
-          }}>
-            <h3 style={{
-              margin: "0 0 16px 0",
-              color: "#22223b",
-              fontSize: "1.2rem",
-              fontWeight: 700,
-            }}>
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0, 0, 0, 0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: "12px",
+              padding: "24px",
+              maxWidth: "500px",
+              width: "90%",
+              boxShadow: "0 20px 60px rgba(0, 0, 0, 0.3)",
+              animation: "fadeInModal 0.3s ease-out",
+            }}
+          >
+            <h3
+              style={{
+                margin: "0 0 16px 0",
+                color: "#22223b",
+                fontSize: "1.2rem",
+                fontWeight: 700,
+              }}
+            >
               Confirm Bulk Complete
             </h3>
-            <p style={{
-              margin: "0 0 20px 0",
-              color: "#666",
-              fontSize: "0.95rem",
-              lineHeight: 1.5,
-            }}>
-              Are you sure you want to mark <strong>{bulkCompleteTasks.length} task(s)</strong> as completed?
-            </p>
-            
-            <div style={{
-              background: "#f8f9fa",
-              border: "1px solid #e9ecef",
-              borderRadius: "8px",
-              padding: "12px",
-              marginBottom: "20px",
-              maxHeight: "200px",
-              overflowY: "auto",
-            }}>
-              <div style={{
-                fontSize: "0.85rem",
+            <p
+              style={{
+                margin: "0 0 20px 0",
                 color: "#666",
-                marginBottom: "8px",
-                fontWeight: 600,
-              }}>
+                fontSize: "0.95rem",
+                lineHeight: 1.5,
+              }}
+            >
+              Are you sure you want to mark{" "}
+              <strong>{bulkCompleteTasks.length} task(s)</strong> as completed?
+            </p>
+
+            <div
+              style={{
+                background: "#f8f9fa",
+                border: "1px solid #e9ecef",
+                borderRadius: "8px",
+                padding: "12px",
+                marginBottom: "20px",
+                maxHeight: "200px",
+                overflowY: "auto",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  color: "#666",
+                  marginBottom: "8px",
+                  fontWeight: 600,
+                }}
+              >
                 Tasks to be completed:
               </div>
               {bulkCompleteTasks.slice(0, 5).map((task, index) => (
-                <div key={task.id} style={{
-                  fontSize: "0.8rem",
-                  color: "#333",
-                  padding: "4px 0",
-                  borderBottom: index < Math.min(5, bulkCompleteTasks.length - 1) ? "1px solid #eee" : "none",
-                }}>
+                <div
+                  key={task.id}
+                  style={{
+                    fontSize: "0.8rem",
+                    color: "#333",
+                    padding: "4px 0",
+                    borderBottom:
+                      index < Math.min(5, bulkCompleteTasks.length - 1)
+                        ? "1px solid #eee"
+                        : "none",
+                  }}
+                >
                   • {task.title || task.name || "Untitled Task"}
                 </div>
               ))}
               {bulkCompleteTasks.length > 5 && (
-                <div style={{
-                  fontSize: "0.8rem",
-                  color: "#666",
-                  fontStyle: "italic",
-                  padding: "4px 0",
-                }}>
+                <div
+                  style={{
+                    fontSize: "0.8rem",
+                    color: "#666",
+                    fontStyle: "italic",
+                    padding: "4px 0",
+                  }}
+                >
                   ... and {bulkCompleteTasks.length - 5} more task(s)
                 </div>
               )}
             </div>
-            
-            <div style={{
-              display: "flex",
-              gap: "12px",
-              justifyContent: "flex-end",
-            }}>
+
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+                justifyContent: "flex-end",
+              }}
+            >
               <button
                 onClick={() => setShowBulkCompleteModal(false)}
                 style={{
@@ -826,7 +900,9 @@ const TaskBoard = () => {
                   justifyContent: "center",
                   transition: "background 0.2s",
                 }}
-                onMouseOver={(e) => (e.currentTarget.style.background = "#f2f2f2")}
+                onMouseOver={(e) =>
+                  (e.currentTarget.style.background = "#f2f2f2")
+                }
                 onMouseOut={(e) => (e.currentTarget.style.background = "none")}
                 onClick={() => setShowExportModal(false)}
               >
@@ -850,17 +926,39 @@ const TaskBoard = () => {
                   fontWeight: 500,
                 }}
               >
-                Export {selectedTasks.length > 0 ? `${selectedTasks.length} selected` : selectedStatus === 'All' ? 'all' : selectedStatus.toLowerCase()} tasks ({getExportData().length} tasks)
+                Export{" "}
+                {selectedTasks.length > 0
+                  ? `${selectedTasks.length} selected`
+                  : selectedStatus === "All"
+                  ? "all"
+                  : selectedStatus.toLowerCase()}{" "}
+                tasks ({getExportData().length} tasks)
                 {searchQuery && (
-                  <span style={{ color: "#7b6ef6", fontWeight: 600 }}> {" "}• Filtered by search: "{searchQuery}"</span>
+                  <span style={{ color: "#7b6ef6", fontWeight: 600 }}>
+                    {" "}
+                    • Filtered by search: "{searchQuery}"
+                  </span>
                 )}
                 {selectedTasks.length > 0 && (
-                  <span style={{ color: "#4caf50", fontWeight: 600 }}> {" "}• {selectedTasks.length} tasks selected</span>
+                  <span style={{ color: "#4caf50", fontWeight: 600 }}>
+                    {" "}
+                    • {selectedTasks.length} tasks selected
+                  </span>
                 )}
               </p>
 
-              <div className="export-options" style={{ display: "flex", flexDirection: "column", gap: 15 }}>
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+              <div
+                className="export-options"
+                style={{ display: "flex", flexDirection: "column", gap: 15 }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "10px",
+                    flexWrap: "wrap",
+                    justifyContent: "center",
+                  }}
+                >
                   <button
                     style={{
                       padding: "16px 20px",
@@ -881,7 +979,7 @@ const TaskBoard = () => {
                       minWidth: "140px",
                     }}
                     disabled={exportLoading}
-                    onClick={() => handleExport('csv')}
+                    onClick={() => handleExport("csv")}
                   >
                     <FaFileCsv size={20} /> CSV
                   </button>
@@ -905,7 +1003,7 @@ const TaskBoard = () => {
                       minWidth: "140px",
                     }}
                     disabled={exportLoading}
-                    onClick={() => handleExport('excel')}
+                    onClick={() => handleExport("excel")}
                   >
                     <FaFileExcel size={20} /> Excel
                   </button>
@@ -929,21 +1027,51 @@ const TaskBoard = () => {
                       minWidth: "140px",
                     }}
                     disabled={exportLoading}
-                    onClick={() => handleExport('json')}
+                    onClick={() => handleExport("json")}
                   >
                     <FaFileCode size={20} /> JSON
                   </button>
                 </div>
                 {selectedTasks.length === 0 && (
-                  <div style={{ textAlign: "center", padding: "12px", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #e9ecef", fontSize: "0.9rem", color: "#666" }}>
-                    💡 Tip: Use checkboxes to select specific tasks for export, or export all filtered results
+                  <div
+                    style={{
+                      textAlign: "center",
+                      padding: "12px",
+                      background: "#f8f9fa",
+                      borderRadius: "8px",
+                      border: "1px solid #e9ecef",
+                      fontSize: "0.9rem",
+                      color: "#666",
+                    }}
+                  >
+                    💡 Tip: Use checkboxes to select specific tasks for export,
+                    or export all filtered results
                   </div>
                 )}
               </div>
 
               {exportLoading && (
-                <div style={{ textAlign: "center", marginTop: 20, color: "#666", fontWeight: 500 }}>
-                  <div className="spinner" style={{ width: 24, height: 24, border: "3px solid #f3f3f3", borderTop: "3px solid #7b6ef6", borderRadius: "50%", display: "inline-block", animation: "spin 0.7s linear infinite", marginBottom: 10 }}></div>
+                <div
+                  style={{
+                    textAlign: "center",
+                    marginTop: 20,
+                    color: "#666",
+                    fontWeight: 500,
+                  }}
+                >
+                  <div
+                    className="spinner"
+                    style={{
+                      width: 24,
+                      height: 24,
+                      border: "3px solid #f3f3f3",
+                      borderTop: "3px solid #7b6ef6",
+                      borderRadius: "50%",
+                      display: "inline-block",
+                      animation: "spin 0.7s linear infinite",
+                      marginBottom: 10,
+                    }}
+                  ></div>
                   Preparing export...
                 </div>
               )}
@@ -1111,21 +1239,23 @@ const TaskBoard = () => {
                       rows={3}
                       maxLength={2000}
                       style={{
-                        width: '100%',
-                        padding: '10px 12px',
+                        width: "100%",
+                        padding: "10px 12px",
                         borderRadius: 8,
-                        border: '1px solid #d3d3e7',
-                        background: '#fafafa',
-                        fontSize: '0.95rem',
-                        outline: 'none'
+                        border: "1px solid #d3d3e7",
+                        background: "#fafafa",
+                        fontSize: "0.95rem",
+                        outline: "none",
                       }}
                     />
-                    <div style={{ 
-                      fontSize: '0.8rem', 
-                      color: '#666', 
-                      textAlign: 'right', 
-                      marginTop: '4px' 
-                    }}>
+                    <div
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#666",
+                        textAlign: "right",
+                        marginTop: "4px",
+                      }}
+                    >
                       {statusRemark.length}/2000 characters
                     </div>
                   </div>
@@ -1171,8 +1301,7 @@ const TaskBoard = () => {
                     setUpdateLoading(true);
                     setUpdateError("");
                     const newStatus = selectedStatusOption.value;
-                    
-                    
+
                     // Optimistically update UI
                     const prevTasks = [...tasks];
                     setTasks(
@@ -1188,16 +1317,18 @@ const TaskBoard = () => {
                         ...actionTask,
                         status: newStatus,
                         currentUserId: userId,
-                        statusRemark: statusRemark || undefined
+                        statusRemark: statusRemark || undefined,
                       };
-                      
-                      
-                      const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(requestBody),
-                        credentials: 'include'
-                      });
+
+                      const res = await fetch(
+                        getApiUrl(`api/task/${actionTask.id}`),
+                        {
+                          method: "PUT",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(requestBody),
+                          credentials: "include",
+                        }
+                      );
                       if (!res.ok) {
                         throw new Error("Failed to update status");
                       }
@@ -1255,15 +1386,19 @@ const TaskBoard = () => {
       <div className="taskboard-header">
         <h2>My Task</h2>
         <div className="taskboard-header-actions">
-          <button 
+          <button
             className="taskboard-btn"
             onClick={handleBulkComplete}
             disabled={selectedTasks.length === 0 || bulkCompleteLoading}
             style={{
               background: "#dc3545",
-              opacity: (selectedTasks.length === 0 || bulkCompleteLoading) ? 0.6 : 1,
-              cursor: (selectedTasks.length === 0 || bulkCompleteLoading) ? 'not-allowed' : 'pointer',
-              transition: 'all 0.2s',
+              opacity:
+                selectedTasks.length === 0 || bulkCompleteLoading ? 0.6 : 1,
+              cursor:
+                selectedTasks.length === 0 || bulkCompleteLoading
+                  ? "not-allowed"
+                  : "pointer",
+              transition: "all 0.2s",
             }}
             onMouseOver={(e) => {
               if (selectedTasks.length > 0 && !bulkCompleteLoading) {
@@ -1279,7 +1414,9 @@ const TaskBoard = () => {
             }}
           >
             {bulkCompleteLoading ? (
-              <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span
+                style={{ display: "flex", alignItems: "center", gap: "8px" }}
+              >
                 <span
                   className="spinner"
                   style={{
@@ -1295,10 +1432,12 @@ const TaskBoard = () => {
                 Completing...
               </span>
             ) : (
-              `Bulk Complete ${selectedTasks.length > 0 ? `(${selectedTasks.length})` : ''}`
+              `Bulk Complete ${
+                selectedTasks.length > 0 ? `(${selectedTasks.length})` : ""
+              }`
             )}
           </button>
-          <button 
+          <button
             className="taskboard-btn"
             onClick={() => setShowExportModal(true)}
             style={{
@@ -1321,7 +1460,13 @@ const TaskBoard = () => {
             <FaDownload size={14} />
             Export Data
           </button>
-          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+          <div
+            style={{
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
             <input
               className="taskboard-search"
               type="text"
@@ -1379,24 +1524,25 @@ const TaskBoard = () => {
               </button>
             )}
           </div>
-          {(searchQuery || selectedStatus !== 'All') && (
-            <div style={{
-              fontSize: "0.8rem",
-              color: "#666",
-              marginTop: "4px",
-              fontWeight: 500,
-              textAlign: "center",
-              padding: "4px 8px",
-              background: "#f8f9fa",
-              borderRadius: "4px",
-              border: "1px solid #e9ecef"
-            }}>
+          {(searchQuery || selectedStatus !== "All") && (
+            <div
+              style={{
+                fontSize: "0.8rem",
+                color: "#666",
+                marginTop: "4px",
+                fontWeight: 500,
+                textAlign: "center",
+                padding: "4px 8px",
+                background: "#f8f9fa",
+                borderRadius: "4px",
+                border: "1px solid #e9ecef",
+              }}
+            >
               Showing {filteredTasks.length} of {tasks.length} tasks
               {searchQuery && ` matching "${searchQuery}"`}
-              {selectedStatus !== 'All' && ` with status "${selectedStatus}"`}
+              {selectedStatus !== "All" && ` with status "${selectedStatus}"`}
             </div>
           )}
-
         </div>
       </div>
 
@@ -1431,42 +1577,71 @@ const TaskBoard = () => {
       </div>
 
       {selectedTasks.length > 0 && (
-        <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "14px 18px",
-          background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
-          border: "1px solid #b7e1c1",
-          borderRadius: "12px",
-          marginTop: "8px",
-          marginBottom: "12px",
-          boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#2e7d32", fontWeight: 700 }}>
-            <span style={{
-              display: "inline-flex",
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "14px 18px",
+            background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
+            border: "1px solid #b7e1c1",
+            borderRadius: "12px",
+            marginTop: "8px",
+            marginBottom: "12px",
+            boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              width: 22,
-              height: 22,
-              borderRadius: "50%",
-              background: "#2e7d32",
-              color: "#fff",
-              fontSize: 14,
-              boxShadow: "0 2px 8px rgba(46,125,50,0.25)"
-            }}>✓</span>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+              gap: 10,
+              color: "#2e7d32",
+              fontWeight: 700,
+            }}
+          >
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 22,
+                height: 22,
+                borderRadius: "50%",
+                background: "#2e7d32",
+                color: "#fff",
+                fontSize: 14,
+                boxShadow: "0 2px 8px rgba(46,125,50,0.25)",
+              }}
+            >
+              ✓
+            </span>
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "2px" }}
+            >
               <span style={{ fontSize: "0.98rem" }}>
-                {selectedTasks.length} task{selectedTasks.length !== 1 ? 's' : ''} selected
+                {selectedTasks.length} task
+                {selectedTasks.length !== 1 ? "s" : ""} selected
               </span>
               {(() => {
-                const tasksToComplete = filteredTasks.filter(task => selectedTasks.includes(task.id));
-                const incompleteTasks = tasksToComplete.filter(task => task.status !== 'Completed');
+                const tasksToComplete = filteredTasks.filter((task) =>
+                  selectedTasks.includes(task.id)
+                );
+                const incompleteTasks = tasksToComplete.filter(
+                  (task) => task.status !== "Completed"
+                );
                 if (incompleteTasks.length !== selectedTasks.length) {
                   return (
-                    <span style={{ fontSize: "0.8rem", color: "#1b5e20", fontWeight: 500 }}>
-                      {incompleteTasks.length} will be completed ({selectedTasks.length - incompleteTasks.length} already completed)
+                    <span
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#1b5e20",
+                        fontWeight: 500,
+                      }}
+                    >
+                      {incompleteTasks.length} will be completed (
+                      {selectedTasks.length - incompleteTasks.length} already
+                      completed)
                     </span>
                   );
                 }
@@ -1475,7 +1650,10 @@ const TaskBoard = () => {
             </div>
           </div>
           <button
-            onClick={() => { setSelectedTasks([]); setSelectAll(false); }}
+            onClick={() => {
+              setSelectedTasks([]);
+              setSelectAll(false);
+            }}
             style={{
               background: "transparent",
               border: "1.5px solid #2e7d32",
@@ -1486,10 +1664,18 @@ const TaskBoard = () => {
               fontSize: "0.85rem",
               fontWeight: 700,
               transition: "all 0.2s ease",
-              letterSpacing: 0.2
+              letterSpacing: 0.2,
             }}
-            onMouseOver={(e) => { e.target.style.background = "#2e7d32"; e.target.style.color = "#fff"; e.target.style.transform = "translateY(-1px)"; }}
-            onMouseOut={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#2e7d32"; e.target.style.transform = "translateY(0)"; }}
+            onMouseOver={(e) => {
+              e.target.style.background = "#2e7d32";
+              e.target.style.color = "#fff";
+              e.target.style.transform = "translateY(-1px)";
+            }}
+            onMouseOut={(e) => {
+              e.target.style.background = "transparent";
+              e.target.style.color = "#2e7d32";
+              e.target.style.transform = "translateY(0)";
+            }}
           >
             Clear Selection
           </button>
@@ -1509,7 +1695,7 @@ const TaskBoard = () => {
                     width: "16px",
                     height: "16px",
                     cursor: "pointer",
-                    accentColor: "#7b6ef6"
+                    accentColor: "#7b6ef6",
                   }}
                 />
               </th>
@@ -1541,7 +1727,7 @@ const TaskBoard = () => {
                         width: "16px",
                         height: "16px",
                         cursor: "pointer",
-                        accentColor: "#7b6ef6"
+                        accentColor: "#7b6ef6",
                       }}
                     />
                   </td>
@@ -1549,10 +1735,8 @@ const TaskBoard = () => {
                   <td>
                     <b>{(task.title || task.name || "").toUpperCase()}</b>
                   </td>
-                  <td>{formatDate(task.target_date)}</td>
-                  <td>
-                    {calculateAgeingDisplay(task.created_at)}
-                  </td>
+                  <td>{formatDate(task.due_date)}</td>
+                  <td>{calculateAgeingDisplay(task.created_at)}</td>
                   <td>
                     <div>
                       {`${task.GivenByFirstName || ""} ${

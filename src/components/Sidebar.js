@@ -14,6 +14,7 @@ import {
 import { useNavigate, useLocation } from "react-router-dom";
 import { gsap } from "gsap";
 import ChangePasswordModal from "./ChangePasswordModal";
+import getApiUrl from "../utils/api";
 
 const sidebarLinks = [
   { icon: <FaThLarge />, label: "Dashboard" },
@@ -56,7 +57,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const [showChangePassword, setShowChangePassword] = useState(false);
 
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+    fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
     })
       .then((res) => res.json())
@@ -66,7 +67,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
         }
       })
       .catch((err) => {
-        console.error('Error fetching user data:', err);
+        console.error("Error fetching user data:", err);
       });
   }, []);
 
@@ -106,14 +107,33 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     }
   }, [userMenuOpen]);
 
-  const handleLogout = () => {
-    setUserMenuOpen(false);
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("user"); // Remove user info on logout
-    // Clear remember me data on logout
-    localStorage.removeItem("rememberMe");
-    localStorage.removeItem("rememberedEmail");
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      setUserMenuOpen(false);
+
+      // Call logout API to clear server-side cookie
+      await fetch(getApiUrl("api/auth/logout"), {
+        method: "POST",
+        credentials: "include",
+      });
+
+      // Clear local storage
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("user");
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("rememberedEmail");
+
+      // Navigate to login page
+      navigate("/");
+    } catch (error) {
+      console.error("Logout error:", error);
+      // Even if API call fails, clear local storage and navigate
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("user");
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("rememberedEmail");
+      navigate("/");
+    }
   };
 
   const handleLinkClick = (label) => {
@@ -146,7 +166,9 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     try {
       // Use the current user state instead of localStorage
       if (!user || !user.userId) {
-        window.alert("User information not available. Please refresh the page.");
+        window.alert(
+          "User information not available. Please refresh the page."
+        );
         return;
       }
 
@@ -155,7 +177,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: 'include', // Include cookies for authentication
+          credentials: "include", // Include cookies for authentication
           body: JSON.stringify({
             userId: user.userId,
             oldPassword,

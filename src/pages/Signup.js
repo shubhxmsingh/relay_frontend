@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import ModernDropdown from "../components/ModernDropdown";
 import "./Signup.css";
 
 const Signup = () => {
@@ -8,8 +9,25 @@ const Signup = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [departments, setDepartments] = useState([]);
 
   const update = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  useEffect(() => {
+    // Fetch departments from backend
+    const fetchDepartments = async () => {
+      try {
+        const res = await fetch(
+          `${process.env.REACT_APP_BASE_URL}api/auth/departments`
+        );
+        const data = await res.json();
+        setDepartments(data);
+      } catch (err) {
+        setDepartments([]);
+      }
+    };
+    fetchDepartments();
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -66,7 +84,14 @@ const Signup = () => {
           </div>
           <div className="signup-field">
             <label>Department (optional)</label>
-            <input name="department_id" onChange={update} value={form.department_id} placeholder="1" className="modern-input" />
+            <ModernDropdown
+              name="department_id"
+              options={departments}
+              value={form.department_id}
+              onChange={update}
+              placeholder="Select Department"
+              className="modern-input"
+            />
           </div>
           <button type="submit" className="primary-btn" disabled={loading}>{loading ? 'Creating...' : 'Sign Up'}</button>
         </form>

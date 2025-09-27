@@ -253,16 +253,16 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
               <tr>
                 <td style={labelStyle}>Target Date</td>
                 <td style={valueStyle}>
-                  {task.target_date ? formatDate(task.target_date) : ""}
+                  {task.due_date ? formatDate(task.due_date) : ""}
                 </td>
               </tr>
               <tr>
                 <td style={labelStyle}>Task Type</td>
-                <td style={valueStyle}>{task.TaskType}</td>
+                <td style={valueStyle}>{task.priority}</td>
               </tr>
               <tr>
                 <td style={labelStyle}>Project</td>
-                <td style={valueStyle}>{task.project}</td>
+                <td style={valueStyle}>{task.project?.name || task.project_name || 'N/A'}</td>
               </tr>
               <tr>
                 <td style={labelStyle}>KPI</td>
