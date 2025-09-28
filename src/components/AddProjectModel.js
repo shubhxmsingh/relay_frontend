@@ -3,15 +3,8 @@ import { gsap } from "gsap";
 import getApiUrl from "../utils/api";
 import ModernDropdown from "./ModernDropdown";
 
-const projectTypes = [
-  { value: "", label: "Select Project Type" },
-  { value: "type1", label: "Type 1" },
-  { value: "type2", label: "Type 2" },
-];
-
 const AddProjectModal = ({ open, onClose, onAddProject }) => {
   const [projectName, setProjectName] = useState("");
-  const [projectType, setProjectType] = useState("");
   const [department_id, setDepartmentId] = useState("");
   const [description, setDescription] = useState("");
   const [departments, setDepartments] = useState([]);
@@ -66,16 +59,15 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!projectName || !projectType) return;
+    if (!projectName) return;
     if (onAddProject)
       onAddProject({
         name: projectName,
-        type: projectType,
         department_id: department_id || null,
         description: description || null,
       });
     setProjectName("");
-    setProjectType("");
+
     setDepartmentId("");
     setDescription("");
     handleClose();
@@ -206,50 +198,20 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
                 required
               />
             </div>
-            <div style={{ display: "flex", gap: 16, marginBottom: 18 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontWeight: 500 }}>
-                  Project Type <span style={{ color: "red" }}>*</span>
-                </label>
-                <select
-                  value={projectType}
-                  onChange={(e) => setProjectType(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    marginTop: 6,
-                    fontSize: 16,
-                  }}
-                  required
-                >
-                  {projectTypes.map((opt) => (
-                    <option
-                      key={opt.value}
-                      value={opt.value}
-                      disabled={opt.value === ""}
-                    >
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontWeight: 500 }}>Department</label>
-                <ModernDropdown
-                  name="department_id"
-                  options={departments}
-                  value={department_id}
-                  onChange={(e) => setDepartmentId(e.target.value)}
-                  placeholder={
-                    departments.length > 0
-                      ? "Select Department"
-                      : "Loading departments..."
-                  }
-                  disabled={departments.length === 0}
-                />
-              </div>
+            <div style={{ marginBottom: 18 }}>
+              <label style={{ fontWeight: 500 }}>Department</label>
+              <ModernDropdown
+                name="department_id"
+                options={departments}
+                value={department_id}
+                onChange={(e) => setDepartmentId(e.target.value)}
+                placeholder={
+                  departments.length > 0
+                    ? "Select Department"
+                    : "Loading departments..."
+                }
+                disabled={departments.length === 0}
+              />
             </div>
             <div style={{ marginBottom: 24 }}>
               <label style={{ fontWeight: 500 }}>Description</label>

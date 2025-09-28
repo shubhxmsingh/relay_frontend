@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
+import "./ResponsiveModal.css";
 import Select from "react-select";
 import getApiUrl from "../utils/api";
 
@@ -13,9 +14,7 @@ const EditTaskModal = ({
 }) => {
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
-  const [loadingEmployees, setLoadingEmployees] = useState(false);
 
-  // Form state
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -23,42 +22,63 @@ const EditTaskModal = ({
   const [targetDate, setTargetDate] = useState("");
   const [description, setDescription] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("Pending");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [currentUserId, setCurrentUserId] = useState(null);
-  const [employeeList, setEmployeeList] = useState(
-    Array.isArray(employees) ? employees : []
-  );
+
+  const [employeeList, setEmployeeList] = useState([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [projects, setProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState(null);
 
-  // Initialize form with task data when task changes
   useEffect(() => {
     if (task) {
       setTitle(task.title || "");
-      setPriority(task.priority || task.TaskType || "");
-      const incomingProjectId =
-        task?.project_id ??
-        task?.ProjectId ??
-        task?.projectId ??
-        (task?.project && typeof task.project === "object"
-          ? task.project.id
+      setPriority(task.priority || "");
+
+      const rawProjectId =
+        task.project_id ??
+        task.projectId ??
+        (typeof task.project === "object" && task.project
+          ? task.project.id ?? task.project.project_id
           : undefined);
-      setProjectId(incomingProjectId != null ? String(incomingProjectId) : "");
+
+      setProjectId(
+        rawProjectId !== null && rawProjectId !== undefined
+          ? String(rawProjectId)
+          : ""
+      );
+
       const incomingProjectName =
         task?.project_name ||
         (task?.project && typeof task.project === "object"
           ? task.project.name
           : undefined) ||
         (typeof task?.project === "string" ? task.project : "");
+
       setProjectName(incomingProjectName || "");
       setTargetDate(
         task.due_date ? new Date(task.due_date).toISOString().split("T")[0] : ""
       );
       setDescription(task.description || "");
-      setSelectedEmployee(task.assigned_to ? task.assigned_to.toString() : "");
+      setSelectedEmployee(
+        task.assigned_to !== null && task.assigned_to !== undefined
+          ? String(task.assigned_to)
+          : ""
+      );
       setStatus(task.status || "Pending");
+      setError("");
+    } else {
+      setTitle("");
+      setPriority("");
+      setProjectId("");
+      setProjectName("");
+      setTargetDate("");
+      setDescription("");
+      setSelectedEmployee("");
+      setStatus("Pending");
+      setError("");
     }
   }, [task]);
 
@@ -177,6 +197,12 @@ const EditTaskModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!task?.id) {
+      setError("Task reference is missing.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -247,12 +273,16 @@ const EditTaskModal = ({
     }
   };
 
-  const employeeOptions = employeeList.map((emp) => ({
-    value: emp.id,
-    label: `${emp.FirstName} ${emp.LastName} (${emp.email})`,
-  }));
+  const employeeOptions = useMemo(
+    () =>
+      employeeList.map((emp) => ({
+        value: emp.id,
+        label: `${emp.FirstName} ${emp.LastName} (${emp.email})`,
+      })),
+    [employeeList]
+  );
 
-  const projectOptions = React.useMemo(() => {
+  const projectOptions = useMemo(() => {
     const base = Array.isArray(projects)
       ? projects.map((proj) => ({
           value: String(proj.id),
@@ -286,41 +316,24 @@ const EditTaskModal = ({
       className="modal-overlay modal-overlay-responsive"
       style={{ display: "none" }}
     >
-      <div
-        ref={contentRef}
-        className="modal-content modal-content-responsive"
-        style={{
-          maxHeight: "90vh",
-          width: "min(720px, 95vw)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <button className="modal-close" onClick={handleClose}>
+      <div ref={contentRef} className="modal-content modal-content-responsive">
+        <button
+          className="modal-close modal-close-responsive"
+          onClick={handleClose}
+          type="button"
+        >
           &times;
         </button>
-        <div
-          style={{
-            background: "linear-gradient(135deg, #6c757d 0%, #868e96 100%)",
-            padding: "32px 32px 24px 32px",
-            color: "white",
-            textAlign: "center",
-            position: "relative",
-          }}
-        >
-          <h2 className="modal-title">Edit Task</h2>
+        <div className="modal-header-responsive gradient-header">
+          <h2 className="modal-title-responsive">Edit Task</h2>
           <div className="modal-subtitle">Update the task details</div>
         </div>
-        <div
-          style={{
-            padding: "24px 24px 16px 24px",
-            background: "#fafbfc",
-            flex: 1,
-            overflowY: "auto",
-          }}
-        >
-          <form className="add-task-form" onSubmit={handleSubmit}>
+        <div className="modal-body-responsive modal-scrollable-content">
+          <form
+            id="edit-task-form"
+            className="add-task-form modal-form-responsive"
+            onSubmit={handleSubmit}
+          >
             <label>
               <span className="label-row">
                 Task Title<span className="required">*</span>
@@ -333,7 +346,7 @@ const EditTaskModal = ({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            <div className="modal-row">
+            <div className="modal-row modal-form-row-responsive">
               <label>
                 <span className="label-row">
                   Task Type<span className="required">*</span>
@@ -349,7 +362,8 @@ const EditTaskModal = ({
               <label>
                 <span className="label-row">Project</span>
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={projectOptions}
                   value={
                     projectOptions.find((opt) => opt.value === projectId) ||
@@ -365,22 +379,13 @@ const EditTaskModal = ({
                     }
                   }}
                   placeholder="Select Project"
-                  isClearable
-                  isSearchable
                   isLoading={loadingProjects}
+                  isSearchable
+                  isClearable
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />
@@ -395,13 +400,14 @@ const EditTaskModal = ({
                 />
               </label>
             </div>
-            <div className="modal-row">
+            <div className="modal-row modal-form-row-responsive">
               <label>
                 <span className="label-row">
                   Status<span className="required">*</span>
                 </span>
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={statusOptions}
                   value={
                     statusOptions.find((opt) => opt.value === status) || null
@@ -413,16 +419,7 @@ const EditTaskModal = ({
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />
@@ -432,11 +429,12 @@ const EditTaskModal = ({
                   Assign Employee<span className="required">*</span>
                 </span>
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={employeeOptions}
                   value={
                     employeeOptions.find(
-                      (opt) => opt.value.toString() === selectedEmployee
+                      (opt) => String(opt.value) === selectedEmployee
                     ) || null
                   }
                   onChange={(option) =>
@@ -454,16 +452,7 @@ const EditTaskModal = ({
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />
@@ -478,20 +467,18 @@ const EditTaskModal = ({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <div className="modal-submit-row">
-              <button type="submit" className="modal-submit" disabled={loading}>
-                {loading ? "Updating..." : "Update Task"}
-              </button>
-            </div>
-            {error && (
-              <div
-                className="error"
-                style={{ color: "red", marginTop: "10px" }}
-              >
-                {error}
-              </div>
-            )}
+            {error && <div className="modal-error-responsive">{error}</div>}
           </form>
+        </div>
+        <div className="modal-footer-responsive">
+          <button
+            type="submit"
+            form="edit-task-form"
+            className="modal-btn-primary-responsive"
+            disabled={loading}
+          >
+            {loading ? "Updating..." : "Update Task"}
+          </button>
         </div>
       </div>
     </div>

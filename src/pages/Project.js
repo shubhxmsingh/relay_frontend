@@ -197,7 +197,6 @@ const Project = () => {
   const filteredProjects = projects.filter(
     (project) =>
       project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      project.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (project.department?.name &&
         project.department.name
           .toLowerCase()
@@ -246,7 +245,6 @@ const Project = () => {
             <thead>
               <tr>
                 <th>Project Name</th>
-                <th>Project Type</th>
                 <th>Department</th>
                 <th>Description</th>
                 <th>Action</th>
@@ -255,13 +253,13 @@ const Project = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="loading-state">
+                  <td colSpan={4} className="loading-state">
                     Loading projects...
                   </td>
                 </tr>
               ) : filteredProjects.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="empty-state">
+                  <td colSpan={4} className="empty-state">
                     {searchQuery
                       ? "No projects found matching your search."
                       : "No projects created yet. Create your first project!"}
@@ -272,11 +270,6 @@ const Project = () => {
                   return filteredProjects.map((project) => (
                     <tr key={project.id}>
                       <td className="project-name">{project.name}</td>
-                      <td>
-                        <span className="project-type-badge">
-                          {project.type}
-                        </span>
-                      </td>
                       <td>{project.department?.name || "N/A"}</td>
                       <td className="project-description">
                         {project.description || "No description"}
