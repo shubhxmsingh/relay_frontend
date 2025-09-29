@@ -162,7 +162,6 @@ const Task = () => {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
     fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
       .then((res) => res.json())
       .then(async (data) => {
@@ -631,7 +630,12 @@ const Task = () => {
               </p>
             </div>
             <div className="action-modal-buttons">
-              <button className="action-edit-btn" onClick={handleEditTask}>
+              <button
+                className="action-edit-btn"
+                onClick={handleEditTask}
+                disabled={!actionTask?.canEdit}
+                title={!actionTask?.canEdit ? "Edit permission denied" : ""}
+              >
                 ✏️ Edit Task
               </button>
               <button
@@ -640,7 +644,12 @@ const Task = () => {
               >
                 📝 View Remarks
               </button>
-              <button className="action-delete-btn" onClick={handleDeleteTask}>
+              <button
+                className="action-delete-btn"
+                onClick={handleDeleteTask}
+                disabled={!actionTask?.canDelete}
+                title={!actionTask?.canDelete ? "Delete permission denied" : ""}
+              >
                 🗑️ Delete Task
               </button>
             </div>

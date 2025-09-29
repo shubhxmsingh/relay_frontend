@@ -638,7 +638,7 @@
 .signup-button {
   width: 100%;
   padding: 0.75rem 1rem;
-  background: #3b82f6;
+  background: #e30613;
   color: #ffffff;
   border: none;
   border-radius: 8px;
@@ -650,9 +650,9 @@
 }
 
 .signup-button:hover:not(:disabled) {
-  background: #2563eb;
+  background: #b0050f;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+  box-shadow: 0 4px 12px rgba(227, 6, 19, 0.3);
 }
 
 .signup-button:disabled {

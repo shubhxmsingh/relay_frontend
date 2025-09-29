@@ -24,6 +24,7 @@ const sidebarLinks = [
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
   { icon: <FaCheckSquare />, label: "Yes/No" },
+  { icon: <FaUsers />, label: "Roles" },
 ];
 
 const getLinkPath = (label) => {
@@ -42,6 +43,8 @@ const getLinkPath = (label) => {
       return "/project";
     case "Yes/No":
       return "/yesno";
+    case "Roles":
+      return "/roles";
     default:
       return "";
   }
@@ -151,6 +154,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate("/project");
     } else if (label === "Yes/No") {
       navigate("/yesno");
+    } else if (label === "Roles") {
+      navigate("/roles");
     }
     if (isMobile) {
       setSidebarOpen(false);

@@ -570,9 +570,9 @@ const FlipCard = ({ onLogin }) => {
 
       {/* Modals */}
       <ForgotPasswordModal
-        open={showForgotModal}
+        show={showForgotModal}
         onClose={() => setShowForgotModal(false)}
-        onResetEmail={(email) => {
+        onEmailSubmitted={(email) => {
           setResetEmail(email);
           setShowForgotModal(false);
           setShowResetModal(true);
@@ -580,7 +580,7 @@ const FlipCard = ({ onLogin }) => {
       />
 
       <ResetPasswordModal
-        open={showResetModal}
+        show={showResetModal}
         onClose={() => setShowResetModal(false)}
         email={resetEmail}
       />
