@@ -12,7 +12,6 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadDetails, setUploadDetails] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -99,7 +98,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
 
         switch (headerKey) {
           case "title":
-          case "task name":
+          case "task_name":
           case "taskname":
             task.title = value;
             break;
@@ -109,10 +108,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             break;
           case "assigned_email":
           case "assignee_email":
-          case "assignee_email":
-          case "assigned_email":
           case "email":
-          case "assigned_to":
           case "assigned_to":
           case "assignedto":
           case "employee":
@@ -120,14 +116,15 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             task.assigned_to = value;
             break;
           case "due_date":
-          case "due_date":
+          case "target_date":
           case "targetdate":
-          case "due_date":
           case "duedate":
-            task.due_date = typeof value === 'number' ? excelSerialToDDMMYYYY(value) : toDDMMYYYY(value);
+            task.due_date =
+              typeof value === "number"
+                ? excelSerialToDDMMYYYY(value)
+                : toDDMMYYYY(value);
             break;
           case "task_type":
-          case "task type":
           case "tasktype":
           case "type":
             task.priority = value;
@@ -137,7 +134,6 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             break;
           case "department":
           case "department_id":
-          case "department_id":
             task.department = value;
             break;
           case "status":
@@ -145,6 +141,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             break;
           case "kpi":
             task.kpi = value;
+            break;
+          default:
             break;
         }
       });

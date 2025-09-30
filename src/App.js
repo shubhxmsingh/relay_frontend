@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import "./App.css";
 import {
   BrowserRouter as Router,
@@ -53,10 +53,7 @@ function PrivateRoute({ children }) {
 }
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(false);
-  useEffect(() => {
-    isAuthenticated().then(setLoggedIn);
-  }, []);
+  const [, setLoggedIn] = useState(false);
 
   return (
     <Router>

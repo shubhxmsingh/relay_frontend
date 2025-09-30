@@ -168,8 +168,8 @@
 .add-task-form input[type="text"]:focus,
 .add-task-form input[type="date"]:focus,
 .add-task-form textarea:focus {
-  border: 1.5px solid #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border: 1.5px solid #94a3b8;
+  box-shadow: none;
   background: #ffffff;
 }
 
@@ -190,8 +190,8 @@
   box-sizing: border-box;
 }
 .add-task-form input[type="file"]:focus {
-  border: 1.5px solid #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border: 1.5px solid #94a3b8;
+  box-shadow: none;
   background: #ffffff;
 }
 
@@ -502,8 +502,8 @@
 }
 
 .react-select__control--is-focused {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+  border-color: #94a3b8 !important;
+  box-shadow: none !important;
   background: #ffffff !important;
 }
 

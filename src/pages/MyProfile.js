@@ -16,7 +16,6 @@ import {
   FaEdit,
   FaSave,
   FaTimes,
-  FaCrown,
   FaBriefcase,
   FaIdCard,
 } from "react-icons/fa";
@@ -25,69 +24,6 @@ const getInitials = (first, last) => {
   if (!first && !last) return "?";
   return `${(first || "").charAt(0)}${(last || "").charAt(0)}`.toUpperCase();
 };
-
-const fieldList = [
-  {
-    key: "dob",
-    label: "Date of Birth",
-    icon: <FaCalendarAlt className="profile-icon" />,
-    section: "Personal",
-  },
-  {
-    key: "gender",
-    label: "Gender",
-    icon: <FaVenusMars className="profile-icon" />,
-    section: "Personal",
-  },
-  {
-    key: "address",
-    label: "Address",
-    icon: <FaMapMarkerAlt className="profile-icon" />,
-    section: "Personal",
-  },
-  {
-    key: "altContact",
-    label: "Alternate Contact",
-    icon: <FaPhone className="profile-icon" />,
-    section: "Personal",
-  },
-  {
-    key: "linkedin",
-    label: "LinkedIn",
-    icon: <FaLinkedin className="profile-icon" />,
-    section: "Personal",
-  },
-  {
-    key: "manager",
-    label: "Manager",
-    icon: <FaUserTie className="profile-icon" />,
-    section: "Work",
-  },
-  {
-    key: "joiningDate",
-    label: "Joining Date",
-    icon: <FaCalendarAlt className="profile-icon" />,
-    section: "Work",
-  },
-  {
-    key: "status",
-    label: "Status",
-    icon: <FaUserCheck className="profile-icon" />,
-    section: "Work",
-  },
-  {
-    key: "skills",
-    label: "Skills",
-    icon: <FaStar className="profile-icon" />,
-    section: "Work",
-  },
-  {
-    key: "workEmail",
-    label: "Work Email",
-    icon: <FaEnvelope className="profile-icon" />,
-    section: "Personal",
-  },
-];
 
 const MyProfile = () => {
   const [user, setUser] = useState(null);
@@ -111,7 +47,6 @@ const MyProfile = () => {
   const [message, setMessage] = useState("");
   const [fieldsToEdit, setFieldsToEdit] = useState([]);
   const [departmentName, setDepartmentName] = useState("-");
-  const [googleAccessToken, setGoogleAccessToken] = useState(null);
 
   // Fetch user info and extra details from backend
   useEffect(() => {
@@ -157,20 +92,6 @@ const MyProfile = () => {
         } else {
           setDepartmentName("-");
         }
-        // Fetch Google connection status
-        try {
-          const userId =
-            userData.user.userId || userData.user.id || userData.user.sub;
-          if (userId) {
-            const statusRes = await fetch(
-              `${process.env.REACT_APP_BASE_URL}api/auth/google/status/${userId}`
-            );
-            if (statusRes.ok) {
-              const statusData = await statusRes.json();
-              setGoogleAccessToken(statusData.connected ? "connected" : null);
-            }
-          }
-        } catch {}
       }
       setLoading(false);
     };

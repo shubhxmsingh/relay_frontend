@@ -3,7 +3,6 @@ import { gsap } from "gsap";
 
 const EditProjectModal = ({ open, onClose, onUpdateProject, project }) => {
   const [projectName, setProjectName] = useState("");
-  const [projectType, setProjectType] = useState(""); // REMOVED: no longer used
   const [department_id, setDepartmentId] = useState("");
   const [description, setDescription] = useState("");
   const [departments, setDepartments] = useState([]);

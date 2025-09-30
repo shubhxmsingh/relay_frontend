@@ -5,7 +5,6 @@ import { FaSearch, FaEdit, FaTrash, FaUsers, FaPlus } from "react-icons/fa";
 import getApiUrl from "../utils/api";
 
 const Groups = () => {
-  const [showAddModal, setShowAddModal] = useState(false);
   const [groups, setGroups] = useState([]);
   const [editingIndex, setEditingIndex] = useState(-1);
   const [showEditor, setShowEditor] = useState(false);
@@ -81,13 +80,6 @@ const Groups = () => {
     };
     load();
   }, []);
-
-  const memberNameMap = useMemo(() => {
-    // Build once from latest added groups (fallback if no employee API here)
-    // Since AddGroupModal shows labels with names and emails, we cannot rely on that here.
-    // We will render names by matching selected ids with names captured at creation/edit time on the group object.
-    return {};
-  }, [groups]);
 
   // Filter groups based on search query
   const filteredGroups = useMemo(() => {

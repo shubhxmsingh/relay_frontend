@@ -194,14 +194,19 @@ const Project = () => {
   };
 
   // Filter projects based on search query
-  const filteredProjects = projects.filter(
-    (project) =>
-      project.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (project.department?.name &&
-        project.department.name
-          .toLowerCase()
-          .includes(searchQuery.toLowerCase()))
-  );
+  const filteredProjects = projects.filter((project) => {
+    const query = searchQuery.toLowerCase();
+    const nameMatch = project.name.toLowerCase().includes(query);
+    const departmentMatch = project.department?.name
+      ?.toLowerCase()
+      ?.includes(query);
+    const descriptionMatch = project.description
+      ?.toLowerCase()
+      ?.includes(query);
+    const ownerMatch = project.ownerName?.toLowerCase()?.includes(query);
+
+    return nameMatch || departmentMatch || descriptionMatch || ownerMatch;
+  });
 
   return (
     <DashboardLayout>
@@ -247,19 +252,20 @@ const Project = () => {
                 <th>Project Name</th>
                 <th>Department</th>
                 <th>Description</th>
+                <th>Access</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="loading-state">
+                  <td colSpan={5} className="loading-state">
                     Loading projects...
                   </td>
                 </tr>
               ) : filteredProjects.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="empty-state">
+                  <td colSpan={5} className="empty-state">
                     {searchQuery
                       ? "No projects found matching your search."
                       : "No projects created yet. Create your first project!"}
@@ -274,27 +280,79 @@ const Project = () => {
                       <td className="project-description">
                         {project.description || "No description"}
                       </td>
+                      <td className="project-access">
+                        {(() => {
+                          const isOwner = Boolean(project.isOwner);
+                          const membershipRole = (
+                            project.membershipRole || "Member"
+                          ).toString();
+                          const chipLabel = isOwner
+                            ? "Owner"
+                            :
+                                membershipRole.charAt(0).toUpperCase() +
+                                membershipRole.slice(1);
+                          const ownerName = project.ownerName?.trim()
+                            ? project.ownerName
+                            : "—";
+
+                          let joinedLabel = null;
+                          if (!isOwner && project.membershipJoinedAt) {
+                            try {
+                              const joinedDate = new Date(
+                                project.membershipJoinedAt
+                              );
+                              if (!isNaN(joinedDate.getTime())) {
+                                joinedLabel = `Joined ${joinedDate.toLocaleDateString()}`;
+                              }
+                            } catch (e) {
+                              joinedLabel = null;
+                            }
+                          }
+
+                          return (
+                            <div className="access-cell">
+                              <span
+                                className={`access-chip ${
+                                  isOwner ? "owner" : "member"
+                                }`}
+                              >
+                                {chipLabel}
+                              </span>
+                              <div className="access-meta">
+                                <span className="access-owner">
+                                  Owner: {ownerName}
+                                </span>
+                                {joinedLabel && (
+                                  <span className="access-joined">
+                                    {joinedLabel}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
+                      </td>
                       <td>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "8px",
-                            alignItems: "center",
-                          }}
-                        >
-                          <button
-                            onClick={() => handleEditProject(project)}
-                            className="edit-btn"
-                          >
-                            ✏️ Edit
-                          </button>
-                          <button
-                            onClick={() => handleDeleteProject(project.id)}
-                            className="delete-btn"
-                          >
-                            🗑️ Delete
-                          </button>
-                        </div>
+                        {project.isOwner ? (
+                          <div className="project-actions-cell">
+                            <button
+                              onClick={() => handleEditProject(project)}
+                              className="edit-btn"
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button
+                              onClick={() => handleDeleteProject(project.id)}
+                              className="delete-btn"
+                            >
+                              🗑️ Delete
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="action-disabled">
+                            Owner managed
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ));

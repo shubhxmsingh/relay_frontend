@@ -591,20 +591,32 @@ const FlipCard = ({ onLogin }) => {
           <div className="footer-left">
             <span>© 2024 Vmart. All rights reserved.</span>
             <div className="footer-divider"></div>
-            <a href="#" className="footer-link">
-              Privacy Policy
+            <a
+              className="footer-link"
+              href="https://help.karma.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Need Help?
             </a>
-            <a href="#" className="footer-link">
-              Terms of Service
+            <a
+              className="footer-link"
+              href="https://docs.karma.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Documentation
             </a>
-          </div>
-          <div className="footer-right">
-            <a href="#" className="footer-link">
-              Support
+            <a className="footer-link" href="mailto:support@karma.com">
+              Contact Support
             </a>
-            <div className="footer-divider"></div>
-            <a href="#" className="footer-link">
-              Help Center
+            <a
+              className="footer-link"
+              href="https://status.karma.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              System Status
             </a>
           </div>
         </div>

@@ -1,5 +1,5 @@
 // src/pages/Dashboard.js
-import React, { useMemo, useState, useEffect, useRef } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import {
   BarChart,
   Bar,
@@ -19,7 +19,6 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import getApiUrl from "../utils/api";
 
 const mainChartMargin = { top: 20, right: 30, left: 0, bottom: 0 };
-const deptChartMargin = { left: 20 };
 
 const MainTaskStatusChart = React.memo(({ data }) => (
   <ResponsiveContainer width="100%" height={320}>
@@ -192,8 +191,6 @@ const Dashboard = () => {
   // State for data and filters
   const [tasks, setTasks] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [showLoader, setShowLoader] = useState(true);
   const [showCharts, setShowCharts] = useState(false);
   const [userId, setUserId] = useState(null);
@@ -238,7 +235,6 @@ const Dashboard = () => {
     fetch(getApiUrl("api/auth/employees"))
       .then((res) => res.json())
       .then((data) => {
-        setEmployees(data);
         setFilters((prev) => ({ ...prev, employees: data }));
       })
       .catch((err) => {
@@ -250,7 +246,6 @@ const Dashboard = () => {
   useEffect(() => {
     if (!userId) return;
 
-    setLoading(true);
     fetch(getApiUrl(`api/task/myTask/${userId}`), {
       credentials: "include",
     })
@@ -263,11 +258,9 @@ const Dashboard = () => {
           tasksArr = data.tasks;
         }
         setTasks(tasksArr);
-        setLoading(false);
       })
       .catch((err) => {
         console.error("Error fetching tasks:", err);
-        setLoading(false);
       });
   }, [userId]);
 

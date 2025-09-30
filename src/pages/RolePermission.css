@@ -327,6 +327,13 @@
   border: 1px dashed rgba(31, 31, 31, 0.15);
 }
 
+.permissions-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.75rem 0 0;
+}
+
 .permissions-group label {
   display: inline-flex;
   align-items: center;
@@ -334,9 +341,22 @@
   font-weight: 500;
   color: var(--role-text-primary);
   font-size: 0.85rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(31, 31, 31, 0.12);
+  background: var(--role-surface);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  max-width: 100%;
+}
+
+.permissions-group label:hover {
+  border-color: rgba(214, 40, 40, 0.35);
+  box-shadow: 0 4px 14px rgba(214, 40, 40, 0.08);
 }
 
 .permissions-group input {
+  flex: 0 0 auto;
   width: 0.95rem;
   height: 0.95rem;
   accent-color: var(--role-accent);
@@ -346,6 +366,17 @@
   margin: 0;
   font-size: 0.8rem;
   color: var(--role-text-secondary);
+}
+
+@media (max-width: 768px) {
+  .permissions-group {
+    gap: 0.5rem;
+  }
+
+  .permissions-group label {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.82rem;
+  }
 }
 
 .role-perm-submit-btn {

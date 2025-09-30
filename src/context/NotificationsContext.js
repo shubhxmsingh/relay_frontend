@@ -111,7 +111,6 @@ export default function NotificationsProvider({ children }) {
   }, [currentUserId]);
 
   // Lightweight polling to refresh notifications from server
-  const [pollTick, setPollTick] = useState(0);
 
   useEffect(() => {
     try {
@@ -236,7 +235,7 @@ export default function NotificationsProvider({ children }) {
       cancelled = true;
       clearInterval(id);
     };
-  }, [currentUserId, pollTick]);
+  }, [currentUserId]);
 
   const removeNotification = useCallback(async (id) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));

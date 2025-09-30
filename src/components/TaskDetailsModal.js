@@ -1,4 +1,5 @@
 import React from "react";
+import getApiUrl from "../utils/api";
 
 function formatDate(dateStr) {
   if (!dateStr) return "";
@@ -8,17 +9,14 @@ function formatDate(dateStr) {
 
 const labelStyle = {
   fontWeight: 600,
-  padding: "16px 0 12px 0",
-  color: "#374151",
-  fontSize: "0.95rem",
+  padding: "16px 0 12px 16px",
+  color: "#6b7280",
+  fontSize: "0.8rem",
   textAlign: "left",
   verticalAlign: "top",
   width: "35%",
   letterSpacing: "0.02em",
   textTransform: "uppercase",
-  fontSize: "0.8rem",
-  color: "#6b7280",
-  paddingLeft: "16px",
 };
 
 const valueStyle = {
@@ -34,6 +32,15 @@ const valueStyle = {
 
 const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   if (!open || !task) return null;
+
+  const fileAttachment =
+    task.file_attachment ||
+    task.fileAttachment ||
+    task.attachment ||
+    null;
+  const fileAttachmentUrl = fileAttachment
+    ? getApiUrl(`uploads/${encodeURIComponent(fileAttachment)}`)
+    : null;
 
   const assignedTo = task.FirstName ? (
     <div
@@ -257,7 +264,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
                 </td>
               </tr>
               <tr>
-                <td style={labelStyle}>Task Type</td>
+                <td style={labelStyle}>Priority</td>
                 <td style={valueStyle}>{task.priority}</td>
               </tr>
               <tr>
@@ -339,16 +346,17 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
                   <td style={valueStyle}>{assignedTo}</td>
                 </tr>
               )}
-              {task.file_attachment && (
+              {fileAttachment && fileAttachmentUrl && (
                 <tr>
                   <td style={labelStyle}>File Attachment</td>
                   <td style={valueStyle}>
                     <a
-                      href={`${process.env.REACT_APP_BASE_URL}uploads/${task.file_attachment}`}
+                      href={fileAttachmentUrl}
+                      download
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {task.file_attachment}
+                      {fileAttachment}
                     </a>
                   </td>
                 </tr>

@@ -33,7 +33,7 @@ function calculateAgeingDisplay(createdAt) {
     ms = nowMs - createdAt.getTime();
   } else {
     const raw = String(createdAt);
-    const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
+  const hasTz = /([zZ])|([+-]\d\d:?\d\d)/.test(raw);
     const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
     // Assume UTC when no timezone info is present
     let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
@@ -86,7 +86,7 @@ function formatDate(dateStr) {
 const TaskBoard = () => {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [tasks, setTasks] = useState([]);
-  const [nowTick, setNowTick] = useState(0);
+  const [, setNowTick] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [showActionModal, setShowActionModal] = useState(false);
@@ -1378,6 +1378,51 @@ const TaskBoard = () => {
                     {updateError}
                   </div>
                 )}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    marginTop: 12,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={handleEditTask}
+                    style={{
+                      flex: 1,
+                      border: "1px solid #d3d3e7",
+                      borderRadius: 8,
+                      background: "#f8f8fa",
+                      color: "#343a40",
+                      fontWeight: 600,
+                      padding: "10px 0",
+                      cursor: actionTask ? "pointer" : "not-allowed",
+                      opacity: actionTask ? 1 : 0.6,
+                    }}
+                    disabled={!actionTask}
+                  >
+                    Edit Task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteTask}
+                    style={{
+                      flex: 1,
+                      border: "1px solid #f3d1d1",
+                      borderRadius: 8,
+                      background: "#ffe5e5",
+                      color: "#c92a2a",
+                      fontWeight: 600,
+                      padding: "10px 0",
+                      cursor: actionTask ? "pointer" : "not-allowed",
+                      opacity: actionTask ? 1 : 0.6,
+                    }}
+                    disabled={!actionTask}
+                  >
+                    Delete Task
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1557,7 +1602,7 @@ const TaskBoard = () => {
               background: card.color,
               cursor: "pointer",
               ...(selectedStatus === card.label
-                ? { ["--status-glow"]: card.color }
+                ? { "--status-glow": card.color }
                 : {}),
             }}
             onClick={() => setSelectedStatus(card.label)}

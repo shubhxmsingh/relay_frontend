@@ -8,7 +8,6 @@ import { NotificationsContext } from "../context/NotificationsContext";
 import getApiUrl from "../utils/api";
 
 const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
-  const modalRef = useRef(null);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
   const navigate = useNavigate();
@@ -57,6 +56,13 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       label: "+ Create New Project",
       className: "create-project-option",
     },
+  ];
+
+  const priorityOptions = [
+    { value: "important", label: "Important" },
+    { value: "high", label: "High" },
+    { value: "medium", label: "Medium" },
+    { value: "low", label: "Low" },
   ];
 
   useEffect(() => {
@@ -219,6 +225,12 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+
+    if (!priority) {
+      setError("Please select a priority level.");
+      setLoading(false);
+      return;
+    }
 
     if (!targetDate) {
       setError("Target End Date is required.");
@@ -450,14 +462,28 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             <div className="modal-row">
               <label>
                 <span className="label-row">
-                  Task Type<span className="required">*</span>
+                  Priority<span className="required">*</span>
                 </span>
-                <input
-                  type="text"
-                  placeholder="Select Task"
-                  required
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
+                <Select
+                  options={priorityOptions}
+                  value={
+                    priorityOptions.find(
+                      (option) => option.value === priority
+                    ) || null
+                  }
+                  onChange={(option) =>
+                    setPriority(option ? option.value : "")
+                  }
+                  placeholder="Select Priority"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
+                  isSearchable={false}
+                  styles={{
+                    container: (base) => ({
+                      ...base,
+                      marginTop: "2px",
+                    }),
+                  }}
                 />
               </label>
               <label>

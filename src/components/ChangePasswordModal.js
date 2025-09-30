@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
 
 const ChangePasswordModal = ({ open, onClose, onSave }) => {
   const [oldPassword, setOldPassword] = useState('');

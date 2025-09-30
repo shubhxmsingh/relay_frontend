@@ -31,7 +31,7 @@ function calculateAgeingDisplay(createdAt) {
     ms = nowMs - createdAt.getTime();
   } else {
     const raw = String(createdAt);
-    const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
+  const hasTz = /([zZ])|([+-]\d\d:?\d\d)/.test(raw);
     const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
     let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
     if (isNaN(parsed)) return "";
