@@ -34,10 +34,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   if (!open || !task) return null;
 
   const fileAttachment =
-    task.file_attachment ||
-    task.fileAttachment ||
-    task.attachment ||
-    null;
+    task.file_attachment || task.fileAttachment || task.attachment || null;
   const fileAttachmentUrl = fileAttachment
     ? getApiUrl(`uploads/${encodeURIComponent(fileAttachment)}`)
     : null;
@@ -269,7 +266,9 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
               </tr>
               <tr>
                 <td style={labelStyle}>Project</td>
-                <td style={valueStyle}>{task.project?.name || task.project_name || 'N/A'}</td>
+                <td style={valueStyle}>
+                  {task.project?.name || task.project_name || "N/A"}
+                </td>
               </tr>
               <tr>
                 <td style={labelStyle}>KPI</td>

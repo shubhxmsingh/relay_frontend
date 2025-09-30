@@ -82,12 +82,7 @@ const Summarize = () => {
   }, [search, tasks]);
 
   const statusOptions = useMemo(() => {
-    const base = new Set([
-      "Pending",
-      "In Progress",
-      "Completed",
-      "On Hold",
-    ]);
+    const base = new Set(["Pending", "In Progress", "Completed", "On Hold"]);
     tasks.forEach((task) => {
       if (task.status) {
         base.add(task.status);
@@ -434,7 +429,9 @@ const Summarize = () => {
                 <>
                   <header className="summarize-modal-header">
                     <span className="summarize-modal-eyebrow">Task detail</span>
-                    <h2>{taskDetail?.title || modalState.task?.title || "Task"}</h2>
+                    <h2>
+                      {taskDetail?.title || modalState.task?.title || "Task"}
+                    </h2>
                     {taskDetail?.status && (
                       <span
                         className={`summarize-status summarize-status--${taskDetail.status
@@ -456,7 +453,9 @@ const Summarize = () => {
                       <>
                         <div className="summarize-modal-grid">
                           <div>
-                            <span className="summarize-modal-label">Assigned to</span>
+                            <span className="summarize-modal-label">
+                              Assigned to
+                            </span>
                             <p className="summarize-modal-primary">
                               {taskDetail.assignee_name ||
                                 `${taskDetail.FirstName || ""} ${
@@ -475,7 +474,9 @@ const Summarize = () => {
                             )}
                           </div>
                           <div>
-                            <span className="summarize-modal-label">Assigned by</span>
+                            <span className="summarize-modal-label">
+                              Assigned by
+                            </span>
                             <p className="summarize-modal-primary">
                               {taskDetail.given_by_name ||
                                 `${taskDetail.GivenByFirstName || ""} ${
@@ -494,31 +495,41 @@ const Summarize = () => {
                             )}
                           </div>
                           <div>
-                            <span className="summarize-modal-label">Priority</span>
+                            <span className="summarize-modal-label">
+                              Priority
+                            </span>
                             <p>{taskDetail.priority || "—"}</p>
                           </div>
                           <div>
-                            <span className="summarize-modal-label">Due date</span>
+                            <span className="summarize-modal-label">
+                              Due date
+                            </span>
                             <p>{formatDisplayDate(taskDetail.due_date)}</p>
                           </div>
                           <div>
-                            <span className="summarize-modal-label">Created on</span>
+                            <span className="summarize-modal-label">
+                              Created on
+                            </span>
                             <p>{formatDisplayDate(taskDetail.created_at)}</p>
                           </div>
                           <div>
-                            <span className="summarize-modal-label">Last updated</span>
+                            <span className="summarize-modal-label">
+                              Last updated
+                            </span>
                             <p>{formatDisplayDate(taskDetail.updated_at)}</p>
                           </div>
                         </div>
                         <div className="summarize-modal-section">
                           <h3>Description</h3>
                           <p className="summarize-modal-text">
-                            {taskDetail.description || "No description provided."}
+                            {taskDetail.description ||
+                              "No description provided."}
                           </p>
                         </div>
                         <div className="summarize-modal-section">
                           <h3>Latest activity</h3>
-                          {taskDetail.actions && taskDetail.actions.length > 0 ? (
+                          {taskDetail.actions &&
+                          taskDetail.actions.length > 0 ? (
                             <ol className="summarize-modal-timeline">
                               {taskDetail.actions
                                 .slice()
@@ -538,14 +549,18 @@ const Summarize = () => {
                                       </div>
                                       <div className="summarize-modal-meta">
                                         <span>{action.createdBy || "—"}</span>
-                                        <span>{formatDisplayDate(action.createdAt)}</span>
+                                        <span>
+                                          {formatDisplayDate(action.createdAt)}
+                                        </span>
                                       </div>
                                     </div>
                                   </li>
                                 ))}
                             </ol>
                           ) : (
-                            <p className="summarize-modal-empty">No activity recorded yet.</p>
+                            <p className="summarize-modal-empty">
+                              No activity recorded yet.
+                            </p>
                           )}
                         </div>
                       </>
@@ -586,12 +601,20 @@ const Summarize = () => {
               )}
 
               {modalState.type === "edit" && (
-                <form className="summarize-modal-body" onSubmit={handleEditSubmit}>
+                <form
+                  className="summarize-modal-body"
+                  onSubmit={handleEditSubmit}
+                >
                   <header className="summarize-modal-header">
                     <span className="summarize-modal-eyebrow">Edit task</span>
-                    <h2>{taskDetail?.title || modalState.task?.title || "Update task"}</h2>
+                    <h2>
+                      {taskDetail?.title ||
+                        modalState.task?.title ||
+                        "Update task"}
+                    </h2>
                     <p className="summarize-modal-text">
-                      Update fields, tweak status, or add a status remark for the assignee.
+                      Update fields, tweak status, or add a status remark for
+                      the assignee.
                     </p>
                   </header>
 
@@ -602,7 +625,9 @@ const Summarize = () => {
                   ) : (
                     <>
                       {detailError && (
-                        <div className="summarize-modal-error">{detailError}</div>
+                        <div className="summarize-modal-error">
+                          {detailError}
+                        </div>
                       )}
                       <div className="summarize-form-grid">
                         <label className="summarize-form-field">
@@ -610,7 +635,9 @@ const Summarize = () => {
                           <input
                             type="text"
                             value={editForm.title}
-                            onChange={(e) => handleEditFieldChange("title", e.target.value)}
+                            onChange={(e) =>
+                              handleEditFieldChange("title", e.target.value)
+                            }
                             maxLength={200}
                             required
                           />
@@ -619,7 +646,9 @@ const Summarize = () => {
                           <span>Status</span>
                           <select
                             value={editForm.status}
-                            onChange={(e) => handleEditFieldChange("status", e.target.value)}
+                            onChange={(e) =>
+                              handleEditFieldChange("status", e.target.value)
+                            }
                             required
                           >
                             <option value="" disabled>
@@ -636,7 +665,9 @@ const Summarize = () => {
                           <span>Priority</span>
                           <select
                             value={editForm.priority}
-                            onChange={(e) => handleEditFieldChange("priority", e.target.value)}
+                            onChange={(e) =>
+                              handleEditFieldChange("priority", e.target.value)
+                            }
                             required
                           >
                             <option value="" disabled>
@@ -654,7 +685,9 @@ const Summarize = () => {
                           <input
                             type="date"
                             value={editForm.due_date}
-                            onChange={(e) => handleEditFieldChange("due_date", e.target.value)}
+                            onChange={(e) =>
+                              handleEditFieldChange("due_date", e.target.value)
+                            }
                           />
                         </label>
                       </div>
@@ -662,7 +695,9 @@ const Summarize = () => {
                         <span>Description</span>
                         <textarea
                           value={editForm.description}
-                          onChange={(e) => handleEditFieldChange("description", e.target.value)}
+                          onChange={(e) =>
+                            handleEditFieldChange("description", e.target.value)
+                          }
                           rows={4}
                           maxLength={4000}
                           placeholder="Describe the task, goals, or blockers"
@@ -672,7 +707,12 @@ const Summarize = () => {
                         <span>Status remark</span>
                         <textarea
                           value={editForm.statusRemark}
-                          onChange={(e) => handleEditFieldChange("statusRemark", e.target.value)}
+                          onChange={(e) =>
+                            handleEditFieldChange(
+                              "statusRemark",
+                              e.target.value
+                            )
+                          }
                           rows={3}
                           maxLength={2000}
                           placeholder="Leave a note to share context with the assignee"
@@ -709,9 +749,10 @@ const Summarize = () => {
                     </span>
                     <h2>Delete this task?</h2>
                     <p className="summarize-modal-text">
-                      This will permanently remove
-                      {" "}
-                      <strong>{modalState.task?.title || "the selected task"}</strong>
+                      This will permanently remove{" "}
+                      <strong>
+                        {modalState.task?.title || "the selected task"}
+                      </strong>
                       . Team members will lose access to its history.
                     </p>
                   </header>

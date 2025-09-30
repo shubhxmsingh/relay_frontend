@@ -65,7 +65,10 @@ const MyProfile = () => {
           getInitials(userData.user.FirstName, userData.user.LastName)
         );
         // Fetch extra details
-        const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/profile/details/${userData.user.EmpCode}`, { credentials: 'include' });
+        const res = await fetch(
+          `${process.env.REACT_APP_BASE_URL}api/profile/details/${userData.user.EmpCode}`,
+          { credentials: "include" }
+        );
         const data = await res.json();
         setExtra({
           dob: data.dob || "",
@@ -115,17 +118,23 @@ const MyProfile = () => {
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/profile/save-details`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ EmpCode: user.EmpCode, ...extra }),
-        credentials: 'include'
-      });
+      const response = await fetch(
+        `${process.env.REACT_APP_BASE_URL}api/profile/save-details`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ EmpCode: user.EmpCode, ...extra }),
+          credentials: "include",
+        }
+      );
       const data = await response.json();
       if (data.success) {
         setEditMode(false);
-        setMessage('Profile details saved successfully!');
-        const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/profile/details/${user.EmpCode}`, { credentials: 'include' });
+        setMessage("Profile details saved successfully!");
+        const res = await fetch(
+          `${process.env.REACT_APP_BASE_URL}api/profile/details/${user.EmpCode}`,
+          { credentials: "include" }
+        );
         const newData = await res.json();
         setExtra({
           dob: newData.dob || "",

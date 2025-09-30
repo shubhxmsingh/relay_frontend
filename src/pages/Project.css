@@ -287,41 +287,41 @@
   .project-container {
     padding: 16px;
   }
-  
+
   .project-header {
     flex-direction: column;
     align-items: flex-start;
   }
-  
+
   .project-actions {
     width: 100%;
     justify-content: flex-start;
   }
-  
+
   .search-container {
     justify-content: flex-start;
   }
-  
+
   .search-label {
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
   }
-  
+
   .search-input {
     min-width: 100%;
     width: 100%;
   }
-  
+
   .projects-table-container {
     max-height: 60vh;
     overflow-x: auto;
   }
-  
+
   .projects-table {
     min-width: 600px;
   }
-  
+
   .project-description {
     max-width: 200px;
   }
@@ -337,36 +337,37 @@
   .project-container {
     padding: 12px;
   }
-  
+
   .project-title {
     font-size: 24px;
   }
-  
+
   .project-actions {
     flex-direction: column;
     width: 100%;
   }
-  
+
   .taskboard-btn {
     width: 100%;
     justify-content: center;
   }
-  
+
   .projects-table {
     min-width: 500px;
   }
-  
+
   .projects-table th,
   .projects-table td {
     padding: 8px 4px;
     font-size: 13px;
   }
-  
+
   .project-description {
     max-width: 150px;
   }
-  
-  .edit-btn, .delete-btn {
+
+  .edit-btn,
+  .delete-btn {
     padding: 4px 8px;
     font-size: 11px;
   }
