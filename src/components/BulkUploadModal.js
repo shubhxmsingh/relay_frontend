@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import "./BulkUploadModal.css";
 import "./ResponsiveModal.css";
 import { NotificationsContext } from "../context/NotificationsContext";
+import getApiUrl from "../utils/api";
 
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const { addNotification } = useContext(NotificationsContext);
@@ -58,8 +59,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const toDDMMYYYY = (date) => {
     const d = new Date(date);
     if (isNaN(d.getTime())) return date;
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
     return `${dd}-${mm}-${yyyy}`;
   };
@@ -180,16 +181,21 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       formData.append("file", file);
       formData.append("tasks", JSON.stringify(validTasks));
 
-      const response = await fetch(
-        `${process.env.REACT_APP_BASE_URL}api/task/bulkUpload`,
-        {
-          method: "POST",
-          body: formData,
-          credentials: "include",
-        }
-      );
+      const response = await fetch(getApiUrl("api/task/bulkUpload"), {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
 
-      const result = await response.json();
+      let result;
+      const responseContentType = response.headers.get("content-type") || "";
+
+      if (responseContentType.includes("application/json")) {
+        result = await response.json();
+      } else {
+        const text = await response.text();
+        result = text ? { message: text } : {};
+      }
 
       if (response.ok) {
         if (result.success && result.createdCount > 0) {
@@ -205,10 +211,12 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           // Fire a single summary notification
           try {
             addNotification({
-              type: 'task_created',
-              title: 'Bulk upload complete',
-              message: `${result.createdCount} task(s) created${result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ''}.`,
-              meta: { created: result.createdCount, errors: result.errorCount }
+              type: "task_created",
+              title: "Bulk upload complete",
+              message: `${result.createdCount} task(s) created${
+                result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ""
+              }.`,
+              meta: { created: result.createdCount, errors: result.errorCount },
             });
           } catch {}
 
@@ -221,10 +229,14 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           setError(`❌ ${result.message || "Upload failed"}`);
         }
       } else {
-        setError(result.message || "Upload failed");
+        setError(result.message || result.error || "Upload failed");
       }
     } catch (err) {
-      setError("Network error. Please try again.");
+      const fallbackMessage =
+        err?.message && !/NetworkError/i.test(err.message)
+          ? err.message
+          : "Network error. Please try again.";
+      setError(fallbackMessage);
     } finally {
       setLoading(false);
     }
@@ -293,7 +305,10 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       <div className="bulk-upload-modal modal-content-responsive">
         <div className="bulk-upload-header modal-header-responsive">
           <h3 className="modal-title-responsive">Bulk Upload Tasks</h3>
-          <button className="bulk-upload-close modal-close-responsive" onClick={handleClose}>
+          <button
+            className="bulk-upload-close modal-close-responsive"
+            onClick={handleClose}
+          >
             ×
           </button>
         </div>

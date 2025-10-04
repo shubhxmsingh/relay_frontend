@@ -30,8 +30,12 @@
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Header Section */
@@ -226,6 +230,12 @@
   border: 1px solid rgba(220, 53, 69, 0.2);
 }
 
+.profile-message.info {
+  background: rgba(13, 110, 253, 0.1);
+  color: #084298;
+  border: 1px solid rgba(13, 110, 253, 0.2);
+}
+
 @keyframes slideInDown {
   from {
     opacity: 0;
@@ -272,8 +282,6 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-
-
 
 .profile-section-header {
   display: flex;
@@ -351,6 +359,24 @@
   box-shadow: 0 0 0 2px rgba(227, 6, 19, 0.1);
 }
 
+.profile-textarea {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  background: #fff;
+  transition: border-color 0.2s ease;
+  font-weight: 500;
+  resize: vertical;
+  min-height: 120px;
+}
+
+.profile-textarea:focus {
+  outline: none;
+  border-color: #e30613;
+  box-shadow: 0 0 0 2px rgba(227, 6, 19, 0.1);
+}
+
 .profile-link {
   color: #e30613;
   text-decoration: none;
@@ -392,11 +418,11 @@
     max-width: 1600px;
     padding: 1.5rem 3rem 1.5rem 7rem;
   }
-  
+
   .profile-grid {
     gap: 1.5rem;
   }
-  
+
   .profile-section {
     padding: 1.5rem;
   }
@@ -408,11 +434,11 @@
     grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
   }
-  
+
   .profile-header {
     padding: 1rem 1.5rem 1rem 7rem;
   }
-  
+
   .profile-content {
     padding: 1rem 1.5rem 1rem 7rem;
   }
@@ -422,47 +448,47 @@
   .profile-container {
     margin-left: 0;
   }
-  
+
   .profile-header {
     padding: 1rem;
   }
-  
+
   .profile-content {
     padding: 1rem;
   }
-  
+
   .profile-message {
     margin: 1rem;
   }
-  
+
   .profile-header-content {
     flex-direction: column;
     gap: 1rem;
     align-items: flex-start;
   }
-  
+
   .profile-avatar-section {
     gap: 1rem;
   }
-  
+
   .profile-avatar {
     width: 70px;
     height: 70px;
   }
-  
+
   .profile-avatar-text {
     font-size: 1.8rem;
   }
-  
+
   .profile-name {
     font-size: 1.5rem;
   }
-  
+
   .profile-grid {
     grid-template-columns: 1fr;
     gap: 1rem;
   }
-  
+
   .profile-section {
     padding: 1rem;
   }
@@ -472,63 +498,64 @@
   .profile-header {
     padding: 1rem;
   }
-  
+
   .profile-content {
     padding: 1rem;
   }
-  
+
   .profile-avatar-section {
     flex-direction: column;
     gap: 1rem;
     text-align: center;
   }
-  
+
   .profile-avatar {
     width: 80px;
     height: 80px;
   }
-  
+
   .profile-avatar-text {
     font-size: 2rem;
   }
-  
+
   .profile-name {
     font-size: 1.5rem;
   }
-  
+
   .profile-actions {
     width: 100%;
     justify-content: center;
   }
-  
+
   .profile-action-buttons {
     width: 100%;
     justify-content: center;
   }
-  
+
   .profile-edit-btn,
   .profile-save-btn,
   .profile-cancel-btn {
     flex: 1;
     justify-content: center;
   }
-  
+
   .profile-section {
     padding: 1rem;
   }
-  
+
   .profile-section-header h2 {
     font-size: 1.25rem;
   }
 
-  .profile-value, .profile-field {
+  .profile-value,
+  .profile-field {
     font-size: 0.95rem;
     min-width: 0;
     max-width: 100%;
     word-break: break-word;
     overflow-wrap: anywhere;
   }
-} 
+}
 
 /* Google Integration Styles */
 .google-connected {
@@ -603,13 +630,20 @@
 }
 
 .google-integration-section::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #4285f4 0%, #34a853 25%, #fbbc05 50%, #ea4335 75%, #4285f4 100%);
+  background: linear-gradient(
+    90deg,
+    #4285f4 0%,
+    #34a853 25%,
+    #fbbc05 50%,
+    #ea4335 75%,
+    #4285f4 100%
+  );
   border-radius: 8px 8px 0 0;
 }
 
@@ -670,12 +704,12 @@
     padding: 4px 8px;
     font-size: 0.8rem;
   }
-  
+
   .connect-google-btn {
     padding: 6px 12px;
     font-size: 0.8rem;
   }
-} 
+}
 
 /* Prevent horizontal overflow in profile sections */
 .profile-section,
@@ -712,31 +746,31 @@
     gap: 1rem;
     overflow-x: visible;
   }
-} 
+}
 
 /* Additional responsive fixes for better mobile experience */
 @media (max-width: 768px) {
   .profile-content {
     padding: 1rem 0.5rem;
   }
-  
+
   .profile-grid {
     gap: 1rem;
     margin-top: 0.5rem;
   }
-  
+
   .profile-section {
     padding: 1rem 0.75rem;
     min-height: auto;
   }
-  
+
   .connect-google-btn {
     width: 100%;
     justify-content: center;
     padding: 10px 16px;
     font-size: 0.85rem;
   }
-  
+
   .google-connected,
   .google-not-connected {
     width: 100%;

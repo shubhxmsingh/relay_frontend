@@ -9,7 +9,9 @@
   flex-direction: column;
   background: #fff;
   border-right: 1px solid #f0f0f0;
-  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), padding 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   width: 250px;
   padding: 1.5rem 0 1rem 0;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
@@ -98,12 +100,14 @@
 }
 
 .sidebar-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  object-fit: cover;
-  box-shadow: 0 2px 8px rgba(227,6,19,0.10);
-  border: 2px solid #e30613;
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 14px;
+  object-fit: contain;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  background: #fff;
+  border: none;
 }
 
 .sidebar-title {
@@ -163,7 +167,7 @@
   background: #f3cfd3;
   color: #e30613;
   border-radius: 6px;
-  box-shadow: 0 2px 8px 0 rgba(227,6,19,0.08);
+  box-shadow: 0 2px 8px 0 rgba(227, 6, 19, 0.08);
   transition: background 0.18s, color 0.18s, box-shadow 0.18s;
   padding: 0.4rem 0.7rem;
   min-width: unset;
@@ -227,11 +231,14 @@
 }
 
 .sidebar-user-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  object-fit: cover;
-  border: 2px solid #e30613;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+  border: none;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
 }
 
 .sidebar-user-name {
@@ -257,8 +264,14 @@
 }
 
 @keyframes dropup-fade-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .sidebar-logout-btn {
@@ -285,34 +298,34 @@
     width: 280px;
     max-width: 85vw;
   }
-  
+
   .sidebar.sidebar-open {
     transform: translateX(0);
   }
-  
+
   .sidebar.collapsed {
     width: 280px;
     max-width: 85vw;
     padding: 1.5rem 0 1rem 0;
   }
-  
+
   .sidebar.collapsed .sidebar-link span:not(.sidebar-icon),
   .sidebar.collapsed .sidebar-title,
   .sidebar.collapsed .sidebar-header,
   .sidebar.collapsed .sidebar-user-name {
     display: block !important;
   }
-  
+
   .sidebar.collapsed .sidebar-top-row {
     justify-content: flex-start;
     padding: 0 1.5rem 1.2rem 1.5rem;
   }
-  
+
   .sidebar.collapsed .sidebar-link {
     justify-content: flex-start;
     padding: 0.4rem 0.7rem;
   }
-  
+
   .sidebar.collapsed .sidebar-user {
     justify-content: flex-start;
   }
@@ -323,7 +336,7 @@
     width: 100%;
     max-width: 100%;
   }
-  
+
   .sidebar.collapsed {
     width: 100%;
     max-width: 100%;
@@ -338,4 +351,4 @@
 .sidebar.collapsed .sidebar-label {
   opacity: 0;
   pointer-events: none;
-} 
+}

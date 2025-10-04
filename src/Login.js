@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./Login.css";
-import vmartLogo from "./assets/vmart-logo.png";
+import relayLogo from "./assets/relay.png";
 import illustration from "./assets/illustration.png";
 import { useNavigate, Link } from "react-router-dom";
 import ForgotPasswordModal from "./components/ForgotPasswordModal";
@@ -49,7 +49,7 @@ const Login = ({ onLogin }) => {
     {
       title: "Streamline Your Workflow",
       description:
-        "Manage tasks, collaborate with teams, and boost productivity with our intuitive Karma platform.",
+        "Manage tasks, collaborate with teams, and boost productivity with the intuitive RELAY platform.",
       icon: "⚡",
     },
     {
@@ -225,7 +225,7 @@ const Login = ({ onLogin }) => {
       <div className="login-left-panel">
         <div className="login-content">
           <div className="logo-section">
-            <img src={vmartLogo} alt="V Mart Logo" className="modern-logo" />
+            <img src={relayLogo} alt="RELAY logo" className="modern-logo" />
             <h1 className="modern-title">Welcome Back</h1>
             <p className="modern-subtitle">Sign in to your account</p>
           </div>
@@ -505,7 +505,7 @@ const Login = ({ onLogin }) => {
       <div className="login-footer">
         <div className="footer-content">
           <span className="footer-copyright">
-            © {new Date().getFullYear()} Vmart Taskboard
+            © {new Date().getFullYear()} RELAY Taskboard
           </span>
           <div className="footer-links">
             <a href="/privacy" className="footer-link">

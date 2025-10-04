@@ -25,19 +25,20 @@ const statusSummary = [
 
 function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  const nowMs = Date.now();
-  let ms;
-  if (createdAt instanceof Date) {
-    ms = nowMs - createdAt.getTime();
-  } else {
-    const raw = String(createdAt);
-  const hasTz = /([zZ])|([+-]\d\d:?\d\d)/.test(raw);
-    const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
-    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
-    if (isNaN(parsed)) return "";
-    ms = nowMs - parsed;
-  }
-  ms += 19800 * 1000;
+
+  const toDate = (value) => {
+    if (value instanceof Date) return value;
+    const raw = String(value || "").trim();
+    if (!raw) return null;
+    const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+    const date = new Date(isoReady);
+    return isNaN(date.getTime()) ? null : date;
+  };
+
+  const createdDate = toDate(createdAt);
+  if (!createdDate) return "";
+
+  let ms = Date.now() - createdDate.getTime();
   if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
@@ -292,7 +293,12 @@ const Task = () => {
 
   // Handle action button click
   const handleActionClick = (task) => {
-    setActionTask(task);
+    const normalizedTask = {
+      ...task,
+      canEdit: typeof task?.canEdit === "boolean" ? task.canEdit : true,
+      canDelete: typeof task?.canDelete === "boolean" ? task.canDelete : true,
+    };
+    setActionTask(normalizedTask);
     setShowActionModal(true);
   };
 
@@ -471,7 +477,7 @@ const Task = () => {
       "S. No.",
       "Task Name",
       "Target End Date",
-      "Task Type",
+      "Priority",
       "Ageing",
       "Status",
       "Given To Name",
@@ -633,8 +639,10 @@ const Task = () => {
               <button
                 className="action-edit-btn"
                 onClick={handleEditTask}
-                disabled={!actionTask?.canEdit}
-                title={!actionTask?.canEdit ? "Edit permission denied" : ""}
+                disabled={actionTask?.canEdit === false}
+                title={
+                  actionTask?.canEdit === false ? "Edit permission denied" : ""
+                }
               >
                 ✏️ Edit Task
               </button>
@@ -647,8 +655,12 @@ const Task = () => {
               <button
                 className="action-delete-btn"
                 onClick={handleDeleteTask}
-                disabled={!actionTask?.canDelete}
-                title={!actionTask?.canDelete ? "Delete permission denied" : ""}
+                disabled={actionTask?.canDelete === false}
+                title={
+                  actionTask?.canDelete === false
+                    ? "Delete permission denied"
+                    : ""
+                }
               >
                 🗑️ Delete Task
               </button>
@@ -1133,7 +1145,7 @@ const Task = () => {
                 <th>S. No.</th>
                 <th>Task Name</th>
                 <th>Target End Date</th>
-                <th>Task Type</th>
+                <th>Priority</th>
                 <th>Ageing</th>
                 <th>Status</th>
                 <th>Given To</th>
@@ -1169,7 +1181,7 @@ const Task = () => {
                       <b>{(task.title || "").toUpperCase()}</b>
                     </td>
                     <td>{formatDate(task.due_date)}</td>
-                    <td>{task.priority}</td>
+                    <td>{task.priority || ""}</td>
                     <td>
                       {calculateAgeingDisplay(task.created_at, task.status)}
                     </td>

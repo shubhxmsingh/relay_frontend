@@ -8,7 +8,6 @@ import {
 } from "react-icons/fa";
 import "./TaskBoard.css";
 import TaskDetailsModal from "./TaskDetailsModal";
-import EditTaskModal from "./EditTaskModal";
 import SuccessPopup from "./SuccessPopup";
 import Select from "react-select";
 import getApiUrl from "../utils/api";
@@ -27,21 +26,20 @@ const statusCards = [
 
 function calculateAgeingDisplay(createdAt) {
   if (!createdAt) return "";
-  const nowMs = Date.now();
-  let ms;
-  if (createdAt instanceof Date) {
-    ms = nowMs - createdAt.getTime();
-  } else {
-    const raw = String(createdAt);
-  const hasTz = /([zZ])|([+-]\d\d:?\d\d)/.test(raw);
-    const baseStr = /[T]/.test(raw) ? raw : raw.replace(" ", "T");
-    // Assume UTC when no timezone info is present
-    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + "Z");
-    if (isNaN(parsed)) return "";
-    ms = nowMs - parsed;
-  }
-  // Apply global offset of +19800 seconds (~5h30m) to account for UTC vs IST skew
-  ms += 19800 * 1000;
+
+  const toDate = (value) => {
+    if (value instanceof Date) return value;
+    const raw = String(value || "").trim();
+    if (!raw) return null;
+    const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+    const date = new Date(isoReady);
+    return isNaN(date.getTime()) ? null : date;
+  };
+
+  const createdDate = toDate(createdAt);
+  if (!createdDate) return "";
+
+  let ms = Date.now() - createdDate.getTime();
   if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
@@ -91,9 +89,6 @@ const TaskBoard = () => {
   const [selectedTask, setSelectedTask] = useState(null);
   const [showActionModal, setShowActionModal] = useState(false);
   const [actionTask, setActionTask] = useState(null);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editTask, setEditTask] = useState(null);
-  const [employees, setEmployees] = useState([]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const lastPopupAtRef = React.useRef(0);
@@ -143,17 +138,6 @@ const TaskBoard = () => {
         setTasks(tasksArr);
       })
       .catch(() => setTasks([]));
-
-    // Fetch employees for edit modal
-    fetch(getApiUrl("api/auth/employees"))
-      .then((res) => res.json())
-      .then((data) => {
-        setEmployees(data);
-      })
-      .catch((err) => {
-        console.error("Error fetching employees:", err);
-        setEmployees([]);
-      });
   }, [userId]);
 
   // Re-render every second to keep ageing live (seconds -> minutes etc.)
@@ -215,68 +199,6 @@ const TaskBoard = () => {
   };
 
   // Handle edit task
-  const handleEditTask = () => {
-    setEditTask(actionTask);
-    setShowEditModal(true);
-    setShowActionModal(false);
-    setActionTask(null);
-  };
-
-  // Handle delete task
-  const handleDeleteTask = () => {
-    if (!actionTask) return;
-    // Optimistic UI update
-    const prevTasks = [...tasks];
-    setTasks(tasks.filter((task) => task.id !== actionTask.id));
-    setShowActionModal(false);
-    setActionTask(null);
-    showSuccessOnce("Task deleted successfully!");
-    fetch(getApiUrl(`api/task/${actionTask.id}`), {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        currentUserId: userId,
-      }),
-      credentials: "include",
-    })
-      .then((res) => {
-        if (!res.ok) {
-          setTasks(prevTasks);
-          alert("Failed to delete task.");
-          setShowSuccess(false);
-        }
-      })
-      .catch((err) => {
-        setTasks(prevTasks);
-        alert("Failed to delete task.");
-        setShowSuccess(false);
-      });
-  };
-
-  // Handle task updated
-  const handleTaskUpdated = () => {
-    showSuccessOnce("Task updated successfully!");
-    // Refresh tasks list
-    fetch(getApiUrl(`api/task/myTask/${userId}`), { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => {
-        let tasksArr = [];
-        if (Array.isArray(data)) {
-          tasksArr = data;
-        } else if (data && Array.isArray(data.tasks)) {
-          tasksArr = data.tasks;
-        }
-        // Sort by due_date descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
-        setTasks(tasksArr);
-      })
-      .catch((err) => {
-        console.error("Error refreshing tasks:", err);
-      });
-  };
-
   // Export functions
   const exportToCSV = (data, filename) => {
     if (!data || data.length === 0) {
@@ -629,13 +551,6 @@ const TaskBoard = () => {
         onClose={() => setShowDetails(false)}
         task={selectedTask}
         showGivenBy={true}
-      />
-      <EditTaskModal
-        open={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        onTaskUpdated={handleTaskUpdated}
-        task={editTask}
-        employees={employees}
       />
       {showSuccess && (
         <SuccessPopup
@@ -1380,48 +1295,18 @@ const TaskBoard = () => {
                 )}
                 <div
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 12,
                     marginTop: 12,
+                    padding: "10px 12px",
+                    background: "#f8f8fa",
+                    border: "1px solid #e0e0ef",
+                    borderRadius: 8,
+                    fontSize: "0.85rem",
+                    color: "#555",
+                    lineHeight: 1.4,
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={handleEditTask}
-                    style={{
-                      flex: 1,
-                      border: "1px solid #d3d3e7",
-                      borderRadius: 8,
-                      background: "#f8f8fa",
-                      color: "#343a40",
-                      fontWeight: 600,
-                      padding: "10px 0",
-                      cursor: actionTask ? "pointer" : "not-allowed",
-                      opacity: actionTask ? 1 : 0.6,
-                    }}
-                    disabled={!actionTask}
-                  >
-                    Edit Task
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDeleteTask}
-                    style={{
-                      flex: 1,
-                      border: "1px solid #f3d1d1",
-                      borderRadius: 8,
-                      background: "#ffe5e5",
-                      color: "#c92a2a",
-                      fontWeight: 600,
-                      padding: "10px 0",
-                      cursor: actionTask ? "pointer" : "not-allowed",
-                      opacity: actionTask ? 1 : 0.6,
-                    }}
-                    disabled={!actionTask}
-                  >
-                    Delete Task
-                  </button>
+                  Editing and deletion of tasks is managed by the task owner.
+                  You can still update the status or add remarks here.
                 </div>
               </div>
             </div>

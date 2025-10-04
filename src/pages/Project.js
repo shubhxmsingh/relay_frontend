@@ -288,9 +288,8 @@ const Project = () => {
                           ).toString();
                           const chipLabel = isOwner
                             ? "Owner"
-                            :
-                                membershipRole.charAt(0).toUpperCase() +
-                                membershipRole.slice(1);
+                            : membershipRole.charAt(0).toUpperCase() +
+                              membershipRole.slice(1);
                           const ownerName = project.ownerName?.trim()
                             ? project.ownerName
                             : "—";
@@ -349,9 +348,7 @@ const Project = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="action-disabled">
-                            Owner managed
-                          </span>
+                          <span className="action-disabled">Owner managed</span>
                         )}
                       </td>
                     </tr>

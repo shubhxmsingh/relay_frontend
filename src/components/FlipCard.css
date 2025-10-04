@@ -117,13 +117,15 @@
 }
 
 .login-logo {
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(227, 6, 19, 0.15);
-  margin-bottom: 0.5rem;
-  border: 2px solid #e30613;
+  width: 52px;
+  height: 52px;
+  padding: 6px;
+  object-fit: contain;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  margin-bottom: 0.65rem;
+  background: #fff;
+  border: none;
 }
 
 .login-title {
@@ -473,13 +475,15 @@
 }
 
 .signup-logo {
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(227, 6, 19, 0.12);
-  margin-bottom: 0.5rem;
-  border: 2px solid #e30613;
+  width: 52px;
+  height: 52px;
+  padding: 6px;
+  object-fit: contain;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  margin-bottom: 0.65rem;
+  background: #fff;
+  border: none;
 }
 
 .signup-title {

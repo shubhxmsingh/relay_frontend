@@ -1,6 +1,4 @@
-# Karma Application
-
-
+# RELAY Application
 
 ## Features
 
@@ -36,7 +34,7 @@ taskboard/
 │   ├── assets/
 │   │   ├── illustration.png
 │   │   ├── logo.svg
-│   │   └── vmart-logo.png
+│   │   └── relay.png
 │   ├── components/
 │   │   ├── AddGroupModal.js
 │   │   ├── AddTaskModal.js
@@ -73,22 +71,26 @@ taskboard/
 ## Key Improvements
 
 ### 1. Fixed Sidebar
+
 - Sidebar is now `position: fixed` and doesn't scroll with content
 - Full viewport height (`100vh` and `100dvh` for mobile)
 - Smooth collapse/expand animations
 
 ### 2. Responsive Design
+
 - **Desktop**: Full sidebar with text labels
 - **Tablet**: Collapsible sidebar
 - **Mobile**: Slide-out navigation with overlay
 
 ### 3. Mobile Optimization
+
 - Touch-friendly interface
 - Mobile menu toggle button
 - Overlay background when sidebar is open
 - Auto-close sidebar when clicking links
 
 ### 4. Better Structure
+
 - Separated concerns into components, layouts, and pages
 - Modular CSS files for each component
 - Clean, maintainable code structure
@@ -109,11 +111,13 @@ taskboard/
 ## Getting Started
 
 1. Install dependencies:
+
    ```bash
    npm install
    ```
 
 2. Start the development server:
+
    ```bash
    npm start
    ```
@@ -126,4 +130,4 @@ taskboard/
 - Firefox (latest)
 - Safari (latest)
 - Edge (latest)
-- Mobile browsers (iOS Safari, Chrome Mobile) 
+- Mobile browsers (iOS Safari, Chrome Mobile)

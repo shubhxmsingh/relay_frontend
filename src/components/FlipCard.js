@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./FlipCard.css";
-import vmartLogo from "../assets/vmart-logo.png";
+import relayLogo from "../assets/relay.png";
 import illustration from "../assets/illustration.png";
 import { useNavigate } from "react-router-dom";
 import ForgotPasswordModal from "./ForgotPasswordModal";
@@ -84,7 +84,7 @@ const FlipCard = ({ onLogin }) => {
     {
       title: "Streamline Your Workflow",
       description:
-        "Manage tasks, collaborate with teams, and boost productivity with our intuitive Karma platform.",
+        "Manage tasks, collaborate with teams, and boost productivity with the intuitive RELAY platform.",
       icon: "⚡",
     },
     {
@@ -274,8 +274,8 @@ const FlipCard = ({ onLogin }) => {
               <div className="login-left-panel">
                 <div className="login-header">
                   <img
-                    src={vmartLogo}
-                    alt="Vmart Logo"
+                    src={relayLogo}
+                    alt="RELAY logo"
                     className="login-logo"
                   />
                   <h1 className="login-title">Welcome Back</h1>
@@ -464,7 +464,7 @@ const FlipCard = ({ onLogin }) => {
           <div className="flip-card-back">
             <div className="signup-container">
               <div className="signup-header">
-                <img src={vmartLogo} alt="Vmart Logo" className="signup-logo" />
+                <img src={relayLogo} alt="RELAY logo" className="signup-logo" />
                 <h1 className="signup-title">Create an account</h1>
                 <p className="signup-subtitle">Sign up to continue</p>
               </div>
@@ -589,11 +589,11 @@ const FlipCard = ({ onLogin }) => {
       <footer className="page-footer">
         <div className="footer-content">
           <div className="footer-left">
-            <span>© 2024 Vmart. All rights reserved.</span>
+            <span>© 2024 RELAY. All rights reserved.</span>
             <div className="footer-divider"></div>
             <a
               className="footer-link"
-              href="https://help.karma.com"
+              href="https://help.relay.com"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -601,18 +601,18 @@ const FlipCard = ({ onLogin }) => {
             </a>
             <a
               className="footer-link"
-              href="https://docs.karma.com"
+              href="https://docs.relay.com"
               target="_blank"
               rel="noopener noreferrer"
             >
               Documentation
             </a>
-            <a className="footer-link" href="mailto:support@karma.com">
+            <a className="footer-link" href="mailto:support@relay.com">
               Contact Support
             </a>
             <a
               className="footer-link"
-              href="https://status.karma.com"
+              href="https://status.relay.com"
               target="_blank"
               rel="noopener noreferrer"
             >

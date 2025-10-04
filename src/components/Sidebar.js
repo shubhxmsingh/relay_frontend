@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import "./Sidebar.css";
-import vmartLogo from "../assets/vmart-logo.png";
+import relayLogo from "../assets/relay.png";
 import {
   FaThLarge,
   FaRegFileAlt,
@@ -23,7 +23,6 @@ const sidebarLinks = [
   { icon: <FaFolderOpen />, label: "Deputed Task" },
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
-  { icon: <FaCheckSquare />, label: "Yes/No" },
   { icon: <FaUsers />, label: "Roles" },
 ];
 
@@ -41,8 +40,6 @@ const getLinkPath = (label) => {
       return "/groups";
     case "Project":
       return "/project";
-    case "Yes/No":
-      return "/yesno";
     case "Roles":
       return "/roles";
     default:
@@ -152,8 +149,6 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate("/groups");
     } else if (label === "Project") {
       navigate("/project");
-    } else if (label === "Yes/No") {
-      navigate("/yesno");
     } else if (label === "Roles") {
       navigate("/roles");
     }
@@ -220,12 +215,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
           <div className="sidebar-top-row">
             {sidebarOpen && (
               <div className="sidebar-header">
-                <img
-                  src={vmartLogo}
-                  alt="V Mart Logo"
-                  className="sidebar-logo"
-                />
-                <span className="sidebar-title">Karma</span>
+                <img src={relayLogo} alt="RELAY" className="sidebar-logo" />
+                <span className="sidebar-title">RELAY</span>
               </div>
             )}
             {!isMobile && (
@@ -261,7 +252,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
             onClick={() => setUserMenuOpen((open) => !open)}
             style={{ cursor: "pointer", position: "relative" }}
           >
-            <img src={vmartLogo} alt="User" className="sidebar-user-logo" />
+            <img src={relayLogo} alt="RELAY" className="sidebar-user-logo" />
             {sidebarOpen && (
               <div>
                 <div className="sidebar-user-name">

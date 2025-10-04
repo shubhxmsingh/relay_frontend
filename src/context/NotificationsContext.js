@@ -19,7 +19,7 @@ export const NotificationsContext = createContext({
   clearAll: () => {},
 });
 
-const STORAGE_KEY_BASE = "vmart.notifications.v1";
+const STORAGE_KEY_BASE = "relay.notifications.v1";
 const keyForUser = (userId) => `${STORAGE_KEY_BASE}.${userId || "anon"}`;
 
 export default function NotificationsProvider({ children }) {

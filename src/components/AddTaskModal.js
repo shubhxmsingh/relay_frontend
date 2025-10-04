@@ -471,9 +471,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       (option) => option.value === priority
                     ) || null
                   }
-                  onChange={(option) =>
-                    setPriority(option ? option.value : "")
-                  }
+                  onChange={(option) => setPriority(option ? option.value : "")}
                   placeholder="Select Priority"
                   className="react-select-container"
                   classNamePrefix="react-select"
