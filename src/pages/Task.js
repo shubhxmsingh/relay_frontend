@@ -115,46 +115,78 @@ const Task = () => {
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
   const { addNotification } = useContext(NotificationsContext);
-  const [nowTick, setNowTick] = useState(0);
+  const setNowTick = useState(0)[1];
   const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [taskRemarks, setTaskRemarks] = useState([]);
 
   useEffect(() => {
-    fetch(getApiUrl("api/auth/me"), {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user)
-          setUserId(data.user.userId || data.user.id || data.user.sub);
-      });
+    let cancelled = false;
 
-    // Fetch employees for edit modal
-    fetch(getApiUrl("api/auth/employees"))
-      .then((res) => res.json())
-      .then((data) => {
-        setEmployees(data);
-        setAllEmployees(data);
-        setFilteredEmployees(data);
-      })
-      .catch((err) => {
+    const fetchUser = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/me"), {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const resolvedId =
+          data.user?.userId ||
+          data.user?.id ||
+          data.userId ||
+          data.id ||
+          data.user?.sub;
+        if (resolvedId && !cancelled) {
+          setUserId(resolvedId);
+        }
+      } catch (err) {
+        console.error("Error fetching user:", err);
+      }
+    };
+
+    const fetchEmployees = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/employees"));
+        if (!res.ok) throw new Error("Failed to load employees");
+        const data = await res.json();
+        if (!cancelled) {
+          setEmployees(data);
+          setAllEmployees(data);
+          setFilteredEmployees(data);
+        }
+      } catch (err) {
         console.error("Error fetching employees:", err);
-        setEmployees([]);
-        setAllEmployees([]);
-        setFilteredEmployees([]);
-      });
+        if (!cancelled) {
+          setEmployees([]);
+          setAllEmployees([]);
+          setFilteredEmployees([]);
+        }
+      }
+    };
 
-    // Fetch departments
-    fetch(getApiUrl("api/auth/departments"))
-      .then((res) => res.json())
-      .then((data) => {
-        setDepartments(data);
-      })
-      .catch((err) => {
+    const fetchDepartments = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/departments"));
+        if (!res.ok) throw new Error("Failed to load departments");
+        const data = await res.json();
+        if (!cancelled) {
+          setDepartments(data);
+        }
+      } catch (err) {
         console.error("Error fetching departments:", err);
-        setDepartments([]);
-      });
-  }, [userId, showSuccess]);
+        if (!cancelled) {
+          setDepartments([]);
+        }
+      }
+    };
+
+    fetchUser();
+    fetchEmployees();
+    fetchDepartments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Live ageing ticker: re-render every second so seconds/minutes update
   useEffect(() => {
@@ -163,22 +195,51 @@ const Task = () => {
   }, []);
 
   useEffect(() => {
-    fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
-      .then((res) => res.json())
-      .then(async (data) => {
+    if (!userId) {
+      setTasks([]);
+      setFilteredTasks([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadTasks = async () => {
+      try {
+        const res = await fetch(getApiUrl(`api/task/user/${userId}`), {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          throw new Error("Failed to fetch tasks");
+        }
+        const data = await res.json();
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // No fallback to assigned tasks here; Deputed page should show only tasks you assigned
-        tasksArr = tasksArr || [];
-        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
-        setTasks(tasksArr);
-        setFilteredTasks(tasksArr);
-      })
-      .catch(() => setTasks([]));
+        tasksArr = (tasksArr || []).slice().sort((a, b) => {
+          return new Date(b.due_date) - new Date(a.due_date);
+        });
+
+        if (!cancelled) {
+          setTasks(tasksArr);
+          setFilteredTasks(tasksArr);
+        }
+      } catch (err) {
+        console.error("Error fetching tasks:", err);
+        if (!cancelled) {
+          setTasks([]);
+          setFilteredTasks([]);
+        }
+      }
+    };
+
+    loadTasks();
+
+    return () => {
+      cancelled = true;
+    };
   }, [userId, showSuccess]);
 
   // Filter employees based on selected department
@@ -246,7 +307,7 @@ const Task = () => {
         nextSelected.length === filteredTasks.length &&
         filteredTasks.length > 0
     );
-  }, [filteredTasks]);
+  }, [filteredTasks, selectedTasks]);
 
   // Selection handlers
   const handleSelectAll = () => {

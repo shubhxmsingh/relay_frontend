@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import AddProjectModal from "../components/AddProjectModel";
 import EditProjectModal from "../components/EditProjectModal";
@@ -43,15 +43,8 @@ const Project = () => {
     fetchUser();
   }, []);
 
-  // Fetch projects when userId is available
-  useEffect(() => {
-    if (userId) {
-      fetchProjects();
-    }
-  }, [userId]);
-
   // Fetch projects from backend
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(getApiUrl("api/project"), {
@@ -77,7 +70,14 @@ const Project = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addNotification]);
+
+  // Fetch projects when userId is available
+  useEffect(() => {
+    if (userId) {
+      fetchProjects();
+    }
+  }, [userId, fetchProjects]);
 
   // Handle project creation
   const handleAddProject = async (projectData) => {

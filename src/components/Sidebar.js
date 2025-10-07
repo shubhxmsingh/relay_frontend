@@ -8,7 +8,6 @@ import {
   FaFolderOpen,
   FaProjectDiagram,
   FaUsers,
-  FaCheckSquare,
   FaBars,
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
