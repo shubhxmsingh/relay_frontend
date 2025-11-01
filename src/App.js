@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "./App.css";
+import "./styles/responsive.css";
 import {
   BrowserRouter as Router,
   Routes,
