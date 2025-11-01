@@ -23,7 +23,7 @@ const AddProjectModal = ({ open, onClose, onAddProject }) => {
           credentials: "include",
         });
         const data = await res.json();
-        setDepartments(data);
+        setDepartments(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Error fetching departments:", err);
         setDepartments([]);

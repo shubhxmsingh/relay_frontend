@@ -11,7 +11,8 @@
   transition: margin-left 0.3s ease;
   min-height: 100vh;
   background: #f7f7f7;
-  overflow-x: hidden;
+  overflow: auto;
+  position: relative;
 }
 
 .main-content.sidebar-collapsed {

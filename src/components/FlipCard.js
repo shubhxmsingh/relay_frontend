@@ -71,7 +71,7 @@ const FlipCard = ({ onLogin }) => {
       try {
         const res = await fetch(getApiUrl("api/auth/departments"));
         const data = await res.json();
-        setDepartments(data);
+        setDepartments(Array.isArray(data) ? data : []);
       } catch (err) {
         setDepartments([]);
       }

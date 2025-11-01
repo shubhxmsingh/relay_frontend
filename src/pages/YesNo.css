@@ -1,485 +1,811 @@
-/* Top Bar Styles */
-.yesno-topbar {
-    display: flex;
-    align-items: center;
-    padding: 10px 6px 10px 6px;
-    background: #fff;
-    border-radius: 8px;
-    box-shadow: 0 1px 8px rgba(39,60,117,0.06);
-    margin: 8px 0 6px 0;
-    gap: 6px;
-    position: relative;
-    flex-wrap: nowrap;
-    overflow-x: visible;
-    min-width: 0;
-    max-width: 100vw;
-    white-space: normal;
+﻿/* Yes/No Planning Page Styles */
+:root {
+  --primary: #667eea;
+  --text-primary: #1f2937;
+  --text-secondary: #6b7280;
+  --border-color: #e5e7eb;
+  --bg-light: #f9fafb;
+}
+
+.yesno-planning-container {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  position: relative;
+  z-index: 1;
+}
+
+.yesno-planning-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.yesno-planning-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.yesno-planning-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.yesno-btn-bulk {
+  background: #22c55e;
+  color: #fff;
+}
+
+.yesno-btn-bulk:hover {
+  background: #16a34a;
+  transform: translateY(-1px);
+}
+
+.yesno-btn-create {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.yesno-btn-create:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+.yesno-btn-export {
+  background: #9ca3af;
+  color: #fff;
+}
+
+.yesno-btn-export:hover {
+  background: #6b7280;
+  transform: translateY(-1px);
+}
+
+.yesno-planning-filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.yn-freq-pill {
+  border: none;
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yn-freq-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.yn-pill-count {
+  background: rgba(255, 255, 255, 0.3);
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.yesno-planning-search {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.yn-search-input {
+  width: 250px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.yn-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.yesno-planning-table-wrapper {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.yesno-planning-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.yesno-planning-table thead {
+  background: var(--bg-light);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.yesno-planning-table th {
+  padding: 10px 8px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  border-right: 1px solid var(--border-color);
+}
+
+.yesno-planning-table th:last-child {
+  border-right: none;
+}
+
+.yesno-planning-table td {
+  padding: 10px 8px;
+  border-right: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yesno-planning-table td:last-child {
+  border-right: none;
+}
+
+.yesno-planning-table tbody tr {
+  border-bottom: 1px solid var(--border-color);
+  transition: background 0.2s ease;
+}
+
+.yesno-planning-table tbody tr:hover {
+  background: var(--bg-light);
+}
+
+.yn-dep, .yn-subdep, .yn-subject {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.yn-kra {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.yn-time-input input {
+  width: 120px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.yn-time-input input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+  background: #f8f9ff;
+}
+
+.yn-location, .yn-type {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.yn-frequency {
+  text-align: center;
+}
+
+.yn-freq-badge {
+  display: inline-block;
+  background: #e0e7ff;
+  color: #4f46e5;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+.yn-day input {
+  width: 45px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.yn-day input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.yn-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.yn-action-edit, .yn-action-delete, .yn-action-save, .yn-action-cancel {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+}
+
+.yn-action-edit:hover {
+  background: #dcfce7;
+  transform: scale(1.15);
+}
+
+.yn-action-delete:hover {
+  background: #fee2e2;
+  transform: scale(1.15);
+}
+
+.yn-action-save:hover {
+  background: #d1fae5;
+  transform: scale(1.15);
+  color: #065f46;
+}
+
+.yn-action-cancel:hover {
+  background: #fecaca;
+  transform: scale(1.15);
+  color: #7f1d1d;
+}
+
+.yn-no-data {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 20px !important;
+  font-style: italic;
+}
+
+.yesno-planning-pagination {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+@media (max-width: 1024px) {
+  .yesno-planning-container {
+    padding: 16px;
   }
-  
-  .yesno-title {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #222;
-    margin-right: 10px;
-    white-space: nowrap;
-  }
-  
-  .yesno-toggles {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    flex-wrap: nowrap;
-  }
-  
-  .yesno-toggle-label {
-    display: flex;
-    align-items: center;
-    font-size: 0.75rem;
-    color: #222;
-    margin: 0 1px 0 4px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  
-  .yesno-toggle {
-    appearance: none;
-    width: 26px;
-    height: 14px;
-    background: #e0e0e0;
-    border-radius: 10px;
-    position: relative;
-    outline: none;
-    margin-left: 5px;
-    transition: background 0.2s;
-    cursor: pointer;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.10);
-    vertical-align: middle;
-  }
-  .yesno-toggle:checked {
-    background: #4f8cff;
-  }
-  .yesno-toggle::before {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 2px;
-    width: 9px;
-    height: 9px;
-    background: #fff;
-    border-radius: 50%;
-    transition: left 0.2s, background 0.2s, box-shadow 0.2s;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
-  }
-  .yesno-toggle:checked::before {
-    left: 13px;
-    background: #fff;
-  }
-  
-  .yesno-divider {
-    color: #888;
-    margin: 0 4px;
-    font-size: 0.95rem;
-    font-weight: 400;
-  }
-  
-  .yesno-import-btn {
-    margin-left: auto;
-    background: #b2bec3;
-    color: #222;
-    border: none;
-    border-radius: 7px;
-    padding: 2px 8px 2px 7px;
-    font-size: 0.80rem;
-    font-weight: 600;
-    position: relative;
-    cursor: pointer;
-    box-shadow: 0 1px 4px rgba(39,60,117,0.08);
-    transition: background 0.18s, color 0.18s;
-    display: flex;
-    align-items: center;
-    min-width: 70px;
-    min-height: 24px;
-    white-space: nowrap;
-  }
-  .yesno-import-btn:hover {
-    background: #636e72;
-    color: #fff;
-  }
-  
-  .yesno-notification {
-    background: #e30613;
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: 700;
-    border-radius: 50%;
-    padding: 0 4px;
-    margin-left: 4px;
-    position: absolute;
-    top: -6px;
-    right: -9px;
-    min-width: 12px;
-    min-height: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 1px 4px rgba(227,6,19,0.13);
-  }
-  
-  .yesno-print-btn {
-    background: #e0e0e0;
-    border: none;
-    border-radius: 5px;
-    margin-left: 6px;
-    padding: 2px 5px;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: background 0.18s;
-    min-width: 22px;
-    min-height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .yesno-print-btn:hover {
-    background: #b2bec3;
-  }
-  
-  .yesno-table-section {
-    width: 100%;
-    margin: 0 !important;
-    padding: 0 !important;
-    max-width: 100vw;
-    background: #fff;
-    box-sizing: border-box;
-    display: flex;
+
+  .yesno-planning-header {
     flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-    height: calc(100vh - 110px); /* Adjust 110px to match topbar + summary bar height */
+    align-items: flex-start;
+    gap: 12px;
   }
-  
-  .yesno-table-header-row {
-    background: #dbeafe;
-    padding: 4px 12px 4px 12px;
-    display: flex;
-    align-items: center;
-    font-size: 0.75rem;
-    font-weight: 500;
-    border-radius: 2px 2px 0 0;
-    border-bottom: 1px solid #bcd0ee;
-    margin-bottom: 0;
-    gap: 6px;
-  }
-  .yesno-header-blue {
-    color: #222;
-    font-weight: 500;
-    margin-right: 2px;
-  }
-  .yesno-header-count {
-    color: #222;
-    font-weight: 500;
-    margin-right: 12px;
-  }
-  .yesno-header-orange {
-    color: #ff8800;
-    font-weight: 500;
-    margin-left: 8px;
-  }
-  
-  .yesno-table-wrapper {
+
+  .yesno-planning-actions {
     width: 100%;
-    margin: 0 !important;
-    max-width: 100vw;
-    flex: 1 1 auto;
-    border-radius: 0;
-    box-shadow: none;
-    box-sizing: border-box;
-    height: 100%;
-    max-height: 100%;
-    overflow-y: auto;
-    overflow-x: auto;
-    min-height: 0;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
-  
-  .yesno-table {
+
+  .yesno-planning-table th,
+  .yesno-planning-table td {
+    padding: 8px 6px;
+  }
+
+  .yn-time-input input {
+    width: 100px;
+  }
+}
+
+@media (max-width: 768px) {
+  .yn-search-input {
     width: 100%;
-    border-collapse: collapse;
-    border-spacing: 0;
-    font-size: 0.85rem;
-    background: #fff;
-    border: 1px solid #000;
-    box-sizing: border-box;
-    table-layout: auto;
+    max-width: 300px;
   }
-  
-  .yesno-table th, .yesno-table td {
-    border: 1px solid #000;
-    background: #fff;
-    color: #000;
-    font-weight: 600;
-    padding: 0.22rem 0.15rem;
-    text-align: center;
-    vertical-align: middle;
-    font-size: 0.85rem;
-    word-break: break-word;
+
+  .yesno-planning-table {
+    font-size: 0.7rem;
   }
-  
-  .yesno-table th {
-    font-weight: 700;
-    color: #000;
-    font-size: 1.01rem;
-    border-bottom: 1px solid #000;
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: #fff;
-    white-space: nowrap;
-    text-align: center;
+
+  .yesno-planning-table th,
+  .yesno-planning-table td {
+    padding: 6px 4px;
   }
-  
-  .yesno-table thead th {
-    border-right: 2px solid #000 !important;
-    border-bottom: 2px solid #000 !important;
+
+  .yn-time-input input {
+    width: 90px;
+    padding: 2px 4px;
   }
-  .yesno-table thead th:last-child {
-    border-right: 1px solid #000 !important;
+
+  .yn-day input {
+    width: 40px;
   }
-  
-  .yesno-table tbody tr {
-    background: #fff;
-  }
-  
-  .yesno-table tbody tr:hover {
-    background: #fff !important;
-  }
-  
-  .qty-header-cell {
-    text-align: center !important;
-    font-weight: 700 !important;
-    font-size: 1.08rem !important;
-    border-bottom: 2px solid #000 !important;
-    background: #fff !important;
-    padding-bottom: 0 !important;
-    vertical-align: bottom !important;
-  }
-  .qty-subheader-cell {
-    text-align: center !important;
-    font-weight: 700 !important;
-    font-size: 1.01rem !important;
-    background: #fff !important;
-    border-bottom: 1px solid #000 !important;
-    border-top: none !important;
-    padding-top: 0 !important;
-    padding-bottom: 0.2rem !important;
-  }
-  
-  .yesno-action-btn, .yesno-yes-btn, .yesno-no-btn {
-    border: 1px solid #bbb !important;
-    border-radius: 4px !important;
-    background: #f7f7f7 !important;
-    color: #222 !important;
-    font-weight: 600;
-    font-size: 0.85rem;
-    padding: 3px 12px;
-    margin-right: 6px;
-    margin-bottom: 2px;
-    box-shadow: none;
-    transition: box-shadow 0.15s, background 0.15s, color 0.15s;
-    cursor: pointer;
-    outline: none;
-    display: inline-block;
-  }
-  .yesno-action-btn:last-child, .yesno-yes-btn:last-child, .yesno-no-btn:last-child {
-    margin-right: 0;
-  }
-  .yesno-action-btn {
-    background: #eaf1fb !important;
-    color: #2356c7 !important;
-    border: 1px solid #bcd0ee !important;
-  }
-  .yesno-action-btn:hover {
-    box-shadow: 0 2px 8px rgba(35,86,199,0.08);
-    background: #dbeafe !important;
-  }
-  .yesno-yes-btn {
-    background: #e6f9ed !important;
-    color: #217a3c !important;
-    border: 1px solid #b7e4c7 !important;
-  }
-  .yesno-yes-btn:hover {
-    box-shadow: 0 2px 8px rgba(33,122,60,0.08);
-    background: #c7f5d9 !important;
-  }
-  .yesno-no-btn {
-    background: #fbeaea !important;
-    color: #b21f2d !important;
-    border: 1px solid #f5b7b7 !important;
-  }
-  .yesno-no-btn:hover {
-    box-shadow: 0 2px 8px rgba(178,31,45,0.08);
-    background: #f8d7da !important;
-  }
-  
-  select, .yesno-table select, .yesno-table input, .yesno-table button {
-    background: #fff;
-    color: #000;
-    border: 1px solid #000;
-    border-radius: 2px;
-    font-size: 0.95rem;
-    font-weight: 500;
-    padding: 2px 6px;
-    margin: 0;
-    box-shadow: none;
-    outline: none;
-  }
-  
-  /* Remove row striping and hover background */
-  .yesno-table tbody tr:nth-child(even) {
-    background: #fff;
-  }
-  
-  .yesno-table thead tr:last-child th {
-    border-bottom: 2px solid #000 !important;
-  }
-  
-  .time-header, .qty-header-cell {
-    font-weight: 700;
-    text-align: center;
-    border-bottom: 2px solid #000 !important;
-    background: #fff !important;
-    font-size: 0.95rem;
-    text-transform: uppercase;
-    padding-bottom: 0.1rem !important;
-  }
-  
-  .time-subheader, .qty-subheader-cell {
-    font-weight: 700;
-    text-align: center;
-    border-bottom: 1px solid #000 !important;
-    background: #fff !important;
-    font-size: 0.85rem;
-    padding-top: 0 !important;
-    padding-bottom: 0.1rem !important;
-  }
-  
-  /* Remove previous T-partition rules if present */
-  .yesno-table thead tr th:nth-child(5),
-  .yesno-table thead tr th:nth-child(6),
-  .yesno-table thead tr th:nth-child(7) {
-    border-right: none !important;
-    border-top: none !important;
-  }
-  
-  @media (max-width: 900px) {
-    .yesno-table-section {
-      border-radius: 0;
-      padding: 0 0 8px 0;
-      max-width: 100vw;
-    }
-    .yesno-table th, .yesno-table td {
-      font-size: 0.75rem;
-      padding: 0.13rem 0.08rem;
-    }
-    .yesno-table {
-      table-layout: auto;
-    }
-    .yesno-table-wrapper {
-      max-width: 100vw;
-    }
-  }
-  
-  @media (max-width: 600px) {
-    .yesno-table-section {
-      padding: 0 0 2px 0;
-      max-width: 100vw;
-    }
-    .yesno-table th, .yesno-table td {
-      padding: 0.1rem 0.05rem;
-      font-size: 0.75rem;
-    }
-    .yesno-table {
-      table-layout: auto;
-    }
-    .yesno-table-wrapper {
-      max-width: 100vw;
-    }
-  }
-  
-  @media (max-width: 900px) {
-    .yesno-topbar {
-      flex-wrap: wrap;
-      gap: 2px;
-      padding: 2px 1px;
-    }
-    .yesno-title {
-      font-size: 0.78rem;
-      margin-right: 2px;
-    }
-    .yesno-import-btn {
-      font-size: 0.75rem;
-      padding: 1px 4px 1px 3px;
-      min-width: 50px;
-    }
-    .yesno-print-btn {
-      font-size: 0.8rem;
-      min-width: 18px;
-      min-height: 18px;
-    }
-    .yesno-toggle-label {
-      font-size: 0.7rem;
-    }
-  }
-  
-  .yesno-top-summary-bar {
-    background: #f3f4f6;
-    color: #222;
-    padding: 12px 8px 4px 8px;
+
+  .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
+    padding: 6px 12px;
     font-size: 0.75rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .yesno-planning-container {
+    padding: 12px;
+  }
+
+  .yesno-planning-title {
+    font-size: 0.95rem;
+  }
+
+  .yn-freq-pill {
+    padding: 4px 10px;
+    font-size: 0.7rem;
+  }
+
+  .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
+    padding: 5px 10px;
+    font-size: 0.7rem;
+  }
+}
+
+/* ============ EXECUTION VIEW STYLES ============ */
+
+.yesno-execution-container {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.yesno-execution-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.yesno-execution-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.yesno-exec-controls {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.yn-exec-toggles {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+
+.yn-toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.yn-toggle-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.yn-toggle-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+
+.yn-exec-import-btn {
+  background: #9ca3af;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.yn-exec-import-btn:hover {
+  background: #6b7280;
+  transform: translateY(-1px);
+}
+
+.yn-exec-share-btn {
+  background: #9ca3af;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.yn-exec-share-btn:hover {
+  background: #6b7280;
+  transform: translateY(-1px);
+}
+
+/* Date Summary Section */
+.yn-date-summary {
+  background: #e0e7ff;
+  border-left: 4px solid var(--primary);
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+}
+
+.yn-date-info {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.yn-date {
+  font-weight: 600;
+}
+
+.yn-count {
+  background: var(--primary);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.yn-planned-hrs, .yn-actual-hrs {
+  margin: 0 4px;
+}
+
+/* Execution Table */
+.yn-exec-table-wrapper {
+  overflow-x: auto;
+  margin-bottom: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.yn-exec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  background: #fff;
+}
+
+.yn-exec-table thead {
+  background: #f5f5f5;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.yn-exec-table th {
+  padding: 10px 8px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-right: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.yn-exec-table th:last-child {
+  border-right: none;
+}
+
+.yn-exec-table thead tr:first-child th {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.yn-exec-table tbody tr {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.yn-exec-table tbody tr:hover {
+  background: var(--bg-light);
+}
+
+.yn-exec-table td {
+  padding: 10px 8px;
+  border-right: 1px solid var(--border-color);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.yn-exec-table td:last-child {
+  border-right: none;
+}
+
+.yn-exec-planned-subject {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-primary);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yn-exec-actual-subject {
+  text-align: center;
+  padding: 6px;
+}
+
+.yn-exec-frequency {
+  text-align: center;
+}
+
+.yn-freq-badge-exec {
+  display: inline-block;
+  background: #3b82f6;
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.yn-exec-time-input input {
+  width: 60px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.yn-exec-time-input input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.yn-select-dropdown {
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.yn-select-dropdown:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+}
+
+.yn-exec-actual-input select {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.yn-exec-qty {
+  text-align: center;
+}
+
+.yn-exec-marks {
+  text-align: center;
+}
+
+.yn-exec-action {
+  text-align: center;
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.yn-exec-arrow {
+  text-align: center;
+}
+
+.yn-exec-arrow button {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+}
+
+.yn-exec-arrow button:hover {
+  background: #e0e7ff;
+  transform: scale(1.2);
+}
+
+/* Add Actual Subject Button */
+.yn-exec-actions {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+.yn-add-actual-subject {
+  background: #3b82f6;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.yn-add-actual-subject:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+/* Last 4 Days Tasks */
+.yn-last-days-tasks {
+  background: var(--bg-light);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-top: 20px;
+}
+
+.yn-last-days-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.yn-last-days-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.yn-last-days-note {
+  color: #f97316;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.yn-expand-icon {
+  margin-left: auto;
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .yesno-execution-container {
+    padding: 16px;
+  }
+
+  .yesno-execution-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .yesno-exec-controls {
+    width: 100%;
+  }
+
+  .yn-exec-table {
+    font-size: 0.75rem;
+  }
+
+  .yn-exec-table th,
+  .yn-exec-table td {
+    padding: 8px 6px;
+  }
+
+  .yn-exec-time-input input {
+    width: 50px;
+  }
+}
+
+@media (max-width: 768px) {
+  .yn-exec-toggles {
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .yn-toggle-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .yn-exec-table {
+    font-size: 0.7rem;
+  }
+
+  .yn-exec-table th,
+  .yn-exec-table td {
+    padding: 6px 4px;
+  }
+
+  .yn-exec-time-input input {
+    width: 45px;
+  }
+
+  .yn-exec-planned-subject {
+    max-width: 120px;
+  }
+}
+
+@media (max-width: 480px) {
+  .yesno-execution-container {
+    padding: 12px;
+  }
+
+  .yesno-execution-title {
+    font-size: 0.95rem;
+  }
+
+  .yn-date-info {
+    flex-direction: column;
     gap: 4px;
-    border-radius: 4px 4px 0 0;
-    margin-bottom: 0px;
-    white-space: nowrap;
   }
-  .yesno-top-summary-date {
-    color: #222;
-    font-weight: 500;
-    margin-right: 2px;
+
+  .yn-exec-table {
+    font-size: 0.65rem;
   }
-  .yesno-top-summary-count {
-    color: #222;
-    font-weight: 700;
-    margin-right: 8px;
+
+  .yn-exec-table th,
+  .yn-exec-table td {
+    padding: 4px 2px;
   }
-  .yesno-top-summary-hours {
-    color: #222;
-    font-weight: 400;
-    margin-right: 12px;
+
+  .yn-exec-time-input input {
+    width: 40px;
   }
-  .yesno-top-summary-mtd {
-    color: #222;
-    font-weight: 700;
-    margin-left: 12px;
-  }
-  
-  @media (max-width: 900px) {
-    .yesno-top-summary-bar {
-      font-size: 0.92rem;
-      padding: 3px 5px 3px 4px;
-      gap: 5px;
-    }
-  }
-  
-  .main-content {
-    width: 100%;
-    max-width: 100vw;
-    overflow-x: auto;
-    box-sizing: border-box;
-  }
-  
+}

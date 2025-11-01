@@ -27,7 +27,7 @@ const Signup = () => {
           `${process.env.REACT_APP_BASE_URL}api/auth/departments`
         );
         const data = await res.json();
-        setDepartments(data);
+        setDepartments(Array.isArray(data) ? data : []);
       } catch (err) {
         setDepartments([]);
       }

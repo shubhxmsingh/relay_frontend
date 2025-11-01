@@ -15,13 +15,16 @@ const ModernDropdown = ({
   const dropdownRef = useRef(null);
   const inputRef = useRef(null);
 
+  // Ensure options is an array
+  const optionsArray = Array.isArray(options) ? options : [];
+
   // Filter options based on search term
-  const filteredOptions = options.filter(option =>
+  const filteredOptions = optionsArray.filter(option =>
     option.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   // Get selected option
-  const selectedOption = options.find(option => option.id === value);
+  const selectedOption = optionsArray.find(option => option.id === value);
 
   // Handle option selection
   const handleOptionClick = (option) => {

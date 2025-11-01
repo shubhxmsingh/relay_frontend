@@ -9,7 +9,7 @@ import SuccessPopup from "../components/SuccessPopup";
 import BulkUploadModal from "../components/BulkUploadModal";
 import { FaEye } from "react-icons/fa";
 import TaskDetailsModal from "../components/TaskDetailsModal";
-import { NotificationsContext } from "../context/NotificationsContext";
+import { NotificatiosnsContext } from "../context/NotificationsContext";
 import getApiUrl from "../utils/api";
 
 const statusSummary = [

@@ -23,6 +23,7 @@ const sidebarLinks = [
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
   { icon: <FaUsers />, label: "Roles" },
+  { icon: <FaRegFileAlt />, label: "Yes/No" },
 ];
 
 const getLinkPath = (label) => {
@@ -41,6 +42,8 @@ const getLinkPath = (label) => {
       return "/project";
     case "Roles":
       return "/roles";
+    case "Yes/No":
+      return "/yesno";
     default:
       return "";
   }
@@ -48,8 +51,10 @@ const getLinkPath = (label) => {
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [yesNoSubmenuOpen, setYesNoSubmenuOpen] = useState(false);
   const userMenuRef = useRef(null);
   const dropdownRef = useRef(null);
+  const yesNoDropdownRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState({});
@@ -150,6 +155,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate("/project");
     } else if (label === "Roles") {
       navigate("/roles");
+    } else if (label === "Yes/No") {
+      // Toggle the Yes/No submenu dropdown
+      setYesNoSubmenuOpen((prev) => !prev);
+      return; // Don't close sidebar yet
     }
     if (isMobile) {
       setSidebarOpen(false);
@@ -230,16 +239,111 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
 
           <nav className="sidebar-nav">
             {sidebarLinks.map((link, idx) => (
-              <div
-                className={`sidebar-link${
-                  location.pathname === getLinkPath(link.label) ? " active" : ""
-                }`}
-                key={link.label}
-                onClick={() => handleLinkClick(link.label)}
-              >
-                <span className="sidebar-icon">{link.icon}</span>
-                {sidebarOpen && (
-                  <span className="sidebar-label">{link.label}</span>
+              <div key={link.label} style={{ position: "relative" }}>
+                <div
+                  className={`sidebar-link${
+                    location.pathname === getLinkPath(link.label) ? " active" : ""
+                  }`}
+                  onClick={() => handleLinkClick(link.label)}
+                >
+                  <span className="sidebar-icon">{link.icon}</span>
+                  {sidebarOpen && (
+                    <span className="sidebar-label">{link.label}</span>
+                  )}
+                  {link.label === "Yes/No" && (
+                    <span
+                      style={{
+                        marginLeft: "auto",
+                        fontSize: "12px",
+                        transition: "transform 0.2s",
+                        transform: yesNoSubmenuOpen ? "rotate(180deg)" : "rotate(0)",
+                      }}
+                    >
+                      ▼
+                    </span>
+                  )}
+                </div>
+
+                {/* Yes/No Submenu Dropdown */}
+                {link.label === "Yes/No" && yesNoSubmenuOpen && sidebarOpen && (
+                  <div
+                    ref={yesNoDropdownRef}
+                    style={{
+                      position: "relative",
+                      left: "0",
+                      top: "0",
+                      marginLeft: "0",
+                      marginTop: "8px",
+                      background: "#f9fafb",
+                      borderRadius: "8px",
+                      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.05)",
+                      minWidth: "100%",
+                      zIndex: "50",
+                      overflow: "hidden",
+                      border: "1px solid #e0e0e0",
+                      animation: "slideDown 0.3s ease-out"
+                    }}
+                  >
+                    <button
+                      onClick={() => {
+                        navigate("/yesno?tab=planning");
+                        setYesNoSubmenuOpen(false);
+                        if (isMobile) setSidebarOpen(false);
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "12px 16px",
+                        border: "none",
+                        background: "none",
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        color: "#333",
+                        transition: "background 0.2s",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px"
+                      }}
+                      onMouseOver={(e) =>
+                        (e.currentTarget.style.background = "#e3f2fd")
+                      }
+                      onMouseOut={(e) =>
+                        (e.currentTarget.style.background = "none")
+                      }
+                    >
+                      📋 Planning
+                    </button>
+                    <button
+                      onClick={() => {
+                        navigate("/yesno?tab=execution");
+                        setYesNoSubmenuOpen(false);
+                        if (isMobile) setSidebarOpen(false);
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "12px 16px",
+                        border: "none",
+                        background: "none",
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        color: "#333",
+                        transition: "background 0.2s",
+                        borderTop: "1px solid #e0e0e0",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px"
+                      }}
+                      onMouseOver={(e) =>
+                        (e.currentTarget.style.background = "#e3f2fd")
+                      }
+                      onMouseOut={(e) =>
+                        (e.currentTarget.style.background = "none")
+                      }
+                    >
+                      ✅ Execution
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
