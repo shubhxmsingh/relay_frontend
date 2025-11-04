@@ -2,6 +2,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import CreateYesNoModal from '../components/CreateYesNoModal';
 import BulkUploadYesNoModal from '../components/BulkUploadYesNoModal';
+import getApiUrl from '../utils/api';
 import './YesNo.css';
 import DashboardLayout from '../layouts/DashboardLayout';
 
@@ -87,7 +88,7 @@ const YesNo = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('http://localhost:5000/api/yesno/list', {
+      const response = await fetch(getApiUrl('api/yesno/list'), {
         method: 'GET',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -118,7 +119,7 @@ const YesNo = () => {
   useEffect(() => {
     const fetchDepartments = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/departments', {
+        const response = await fetch(getApiUrl('api/departments'), {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -320,7 +321,7 @@ const YesNo = () => {
 
     try {
       // Convert time format from 24-hour to 12-hour AM/PM format
-      const response = await fetch(`http://localhost:5000/api/yesno/${id}/save-planning`, {
+      const response = await fetch(getApiUrl(`api/yesno/${id}/save-planning`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -357,7 +358,7 @@ const YesNo = () => {
         actualToTime: convertTo12HourFormat(editingExecutionData.actualToTime),
       };
 
-      const response = await fetch(`http://localhost:5000/api/yesno/${id}/save-execution`, {
+      const response = await fetch(getApiUrl(`api/yesno/${id}/save-execution`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -400,7 +401,7 @@ const YesNo = () => {
   // Handle export data to Excel
   const handleExportData = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/yesno/export/data', {
+      const response = await fetch(getApiUrl('api/yesno/export/data'), {
         method: 'GET',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

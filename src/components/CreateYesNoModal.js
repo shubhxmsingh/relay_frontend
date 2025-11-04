@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import './CreateYesNoModal.css';
+import getApiUrl from '../utils/api';
 
 const initialForm = {
   name: '',
@@ -63,7 +64,7 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
         frequency: form.frequency,
       };
 
-      const response = await fetch('http://localhost:5000/api/yesno/create', {
+      const response = await fetch(getApiUrl('api/yesno/create'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
