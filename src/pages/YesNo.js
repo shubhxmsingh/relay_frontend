@@ -18,9 +18,9 @@ const YesNo = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [user, setUser] = useState({
-    name: 'BARUN GHOSH',
-    designation: 'ASST TO CAT HEAD',
-    department: 'DEPT'
+    name: '',
+    designation: '',
+    department: '',
   });
   const [showDepartment, setShowDepartment] = useState(true);
   const [showLocation, setShowLocation] = useState(true);
@@ -105,21 +105,113 @@ const YesNo = () => {
     });
   };
 
-  // Fetch current user data from localStorage
-  useEffect(() => {
-    try {
-      const userData = localStorage.getItem('user');
-      if (userData) {
-        const parsedUser = JSON.parse(userData);
-        setUser({
-          name: `${parsedUser.FirstName} ${parsedUser.LastName}`.trim(),
-          designation: parsedUser.DesignationName || 'N/A',
-          department: parsedUser.DepartmentName || 'DEPT',
-        });
-      }
-    } catch (err) {
-      console.error('Error fetching user data:', err);
+  const applyUserData = (rawUser) => {
+    if (!rawUser || typeof rawUser !== 'object') {
+      return false;
     }
+
+    const firstName = (
+      rawUser.FirstName ||
+      rawUser.first_name ||
+      rawUser.firstName ||
+      ''
+    ).toString();
+    const lastName = (
+      rawUser.LastName ||
+      rawUser.last_name ||
+      rawUser.lastName ||
+      ''
+    ).toString();
+    const fullName = `${firstName} ${lastName}`
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const department = (
+      rawUser.DepartmentName ||
+      rawUser.department_name ||
+      rawUser.departmentName ||
+      rawUser.department ||
+      rawUser.Department?.name ||
+      rawUser.departmentTitle ||
+      ''
+    )
+      .toString()
+      .trim();
+
+    const designation = (
+      rawUser.DesignationName ||
+      rawUser.designation ||
+      rawUser.designationName ||
+      rawUser.Designation?.name ||
+      rawUser.role ||
+      ''
+    )
+      .toString()
+      .trim();
+
+    setUser({
+      name: fullName || rawUser.name || rawUser.fullName || '',
+      designation: designation || '',
+      department: department || '',
+    });
+    return true;
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadUser = async () => {
+      try {
+        const localData = localStorage.getItem('user');
+        if (localData) {
+          const parsed = JSON.parse(localData);
+          if (applyUserData(parsed)) {
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Error parsing stored user data:', err);
+      }
+
+      try {
+        const response = await fetch(getApiUrl('api/auth/me'), {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch user profile: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const resolvedUser = data?.user || data;
+        if (isMounted && resolvedUser) {
+          try {
+            const existing = localStorage.getItem('user');
+            if (!existing) {
+              localStorage.setItem('user', JSON.stringify(resolvedUser));
+            }
+          } catch {}
+          applyUserData(resolvedUser);
+        }
+      } catch (err) {
+        console.error('Error loading user profile:', err);
+        if (isMounted) {
+          setUser((prev) => ({
+            name: prev.name || '',
+            designation: prev.designation || '',
+            department: prev.department || '',
+          }));
+        }
+      }
+    };
+
+    loadUser();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Fetch Yes/No list from backend
@@ -587,8 +679,18 @@ const YesNo = () => {
           {/* Header */}
           <div className="yesno-planning-header">
             <div className="yesno-planning-header-left">
-              <h1 className="yesno-planning-title">(My Yes/No) {user.department}-{user.name}</h1>
-              <p className="yesno-planning-designation">{user.designation}</p>
+              <h1 className="yesno-planning-title">
+                (My Yes/No)
+                {(() => {
+                  const parts = [user.department, user.name]
+                    .map((part) => (part || '').trim())
+                    .filter(Boolean);
+                  return parts.length ? ` ${parts.join(' - ')}` : '';
+                })()}
+              </h1>
+              {user.designation ? (
+                <p className="yesno-planning-designation">{user.designation}</p>
+              ) : null}
             </div>
             <div className="yesno-planning-actions">
               <button className="yesno-btn-bulk" onClick={() => setShowBulkUploadModal(true)}>Bulk Upload</button>
@@ -776,9 +878,17 @@ const YesNo = () => {
           <div className="yesno-execution-header">
             <div className="yesno-execution-header-left">
               <h1 className="yesno-execution-title">
-                (Execution) {user.department}-{user.name}
+                (Execution)
+                {(() => {
+                  const parts = [user.department, user.name]
+                    .map((part) => (part || '').trim())
+                    .filter(Boolean);
+                  return parts.length ? ` ${parts.join(' - ')}` : '';
+                })()}
               </h1>
-              <p className="yesno-execution-designation">{user.designation}</p>
+              {user.designation ? (
+                <p className="yesno-execution-designation">{user.designation}</p>
+              ) : null}
             </div>
             <div className="yesno-exec-controls">
               <div className="yn-exec-toggles">
@@ -857,7 +967,7 @@ const YesNo = () => {
                     <th colSpan="2">Planned Time</th>
                     <th colSpan="2">Actual Time</th>
                     <th colSpan="3">Qty</th>
-                    <th>Marks</th>
+                    <th>Remarks</th>
                     <th>Action</th>
                   </tr>
                   <tr>
@@ -990,7 +1100,7 @@ const YesNo = () => {
                         {editingExecutionId === item.id ? (
                           <input
                             type="text"
-                            placeholder="Marks"
+                            placeholder="Remarks"
                             value={editingExecutionData.marks}
                             onChange={(e) =>
                               setEditingExecutionData({

@@ -25,6 +25,20 @@ const splitAssigneeInput = (value) => {
     .filter(Boolean);
 };
 
+const normalizeHeaderKey = (header) => {
+  if (header === null || header === undefined) {
+    return "";
+  }
+
+  return header
+    .toString()
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .replace(/[^a-z0-9@]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/_+/g, "_");
+};
+
 const formatDateObject = (date) => {
   if (!(date instanceof Date) || isNaN(date.getTime())) {
     return "";
@@ -154,15 +168,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       const task = {};
       headers.forEach((header, colIndex) => {
         const value = row[colIndex] || "";
-        const cleanHeader = header
-          ? header.toString().trim().toLowerCase()
-          : "";
-        // Normalize headers: remove parenthetical hints and unify separators
-        const headerKey = cleanHeader
-          .replace(/\(.*?\)/g, "") // remove anything in parentheses
-          .replace(/\s+/g, " ")
-          .replace(/[\s]+/g, "_") // convert spaces to underscores
-          .trim();
+        const headerKey = normalizeHeaderKey(header);
 
         switch (headerKey) {
           case "title":
@@ -179,6 +185,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "email":
           case "assigned_to":
           case "assigned_to_emails":
+          case "assigned_to_email":
+          case "assigned_to_emails_comma_separated":
           case "assignedto":
           case "employee":
           case "employee_name":
@@ -188,6 +196,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "due_date":
           case "target_date":
           case "targetdate":
+          case "target_completion_date":
+          case "target_date_dd_mm_yyyy":
           case "duedate":
             task.due_date =
               typeof value === "number"
