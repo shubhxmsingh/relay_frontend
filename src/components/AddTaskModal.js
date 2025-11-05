@@ -15,8 +15,10 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [groups, setGroups] = useState([]);
   const [projects, setProjects] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [selectedEmployees, setSelectedEmployees] = useState([]); // Multi-select array
   const [selectedGroup, setSelectedGroup] = useState("");
-  const [assignType, setAssignType] = useState("members"); // "members" or "group"
+  const [assignType, setAssignType] = useState("members"); // "members" or "group" or "multi-members"
+  const [selectionMode, setSelectionMode] = useState("single"); // "single" or "multi"
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [loadingProjects, setLoadingProjects] = useState(false);
@@ -156,8 +158,10 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         },
       });
       setSelectedEmployee(""); // Reset selection when modal closes
+      setSelectedEmployees([]); // Reset multi-select
       setSelectedGroup(""); // Reset group selection
       setAssignType("members"); // Reset to default
+      setSelectionMode("single"); // Reset to single
       setTitle("");
       setPriority("");
       setProject("");
@@ -238,11 +242,18 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       return;
     }
 
-    // Validate selection based on assignType
-    if (assignType === "members" && !selectedEmployee) {
-      setError("Please select an employee.");
-      setLoading(false);
-      return;
+    // Validate selection based on assignType and selectionMode
+    if (assignType === "members") {
+      if (selectionMode === "single" && !selectedEmployee) {
+        setError("Please select an employee.");
+        setLoading(false);
+        return;
+      }
+      if (selectionMode === "multi" && selectedEmployees.length === 0) {
+        setError("Please select at least one employee.");
+        setLoading(false);
+        return;
+      }
     }
 
     if (assignType === "group" && !selectedGroup) {
@@ -269,12 +280,25 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     formData.append("due_date", targetDate);
     formData.append("description", description);
 
-    // Set assigned_to based on assignType
+    // Set assigned_to based on assignType and selectionMode
     if (assignType === "members") {
-      formData.append("assigned_to", selectedEmployee);
+      if (selectionMode === "single") {
+        // Single user assignment
+        formData.append("assigned_to", selectedEmployee);
+      } else if (selectionMode === "multi") {
+        // Multi-user assignment - create group automatically
+        if (selectedEmployees.length === 1) {
+          // If only one user selected, treat as single assignment
+          formData.append("assigned_to", selectedEmployees[0]);
+        } else {
+          // Multiple users - backend will auto-create group with name: {taskname}_group
+          formData.append("assignees", JSON.stringify(selectedEmployees));
+          // Also set first as assigned_to for compatibility
+          formData.append("assigned_to", selectedEmployees[0]);
+        }
+      }
     } else if (assignType === "group") {
-      // For group assignment, we'll need to handle this differently
-      // For now, we'll assign to the first member of the group
+      // For group assignment
       const selectedGroupData = groups.find((g) => g.id === selectedGroup);
       if (
         selectedGroupData &&
@@ -282,7 +306,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         selectedGroupData.members.length > 0
       ) {
         formData.append("assigned_to", selectedGroupData.members[0].id);
-        // Store group info for potential future use
+        // Store group info
         formData.append("group_id", selectedGroup);
       } else {
         setError("Selected group has no members.");
@@ -332,9 +356,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               ? `${me.user.FirstName || ""} ${me.user.LastName || ""}`.trim()
               : undefined;
           } catch {}
-          // Notify the assignee with assigner name (only when assigning to someone else)
-          if (assignType === "members" && selectedEmployee) {
-            // Resolve creator id if missing
+          
+          // Notify assignees
+          if (assignType === "members") {
             let creatorIdSafe = creatorId;
             if (!creatorIdSafe) {
               try {
@@ -346,24 +370,52 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   me2?.user?.userId || me2?.user?.id || me2?.user?.sub || null;
               } catch {}
             }
-            if (
-              !creatorIdSafe ||
-              String(selectedEmployee) !== String(creatorIdSafe)
-            ) {
-              addNotification({
-                type: "task_assigned",
-                title: "New task assigned",
-                message: title
-                  ? `"${title}" has been assigned to you.`
-                  : "A new task has been assigned to you.",
-                meta: {
-                  taskId: data?.task?.id || data?.id,
-                  assignedToId: selectedEmployee,
-                  taskTitle: title,
-                  assignerName,
-                },
-                targetUserId: selectedEmployee,
+
+            if (selectionMode === "multi" && selectedEmployees.length > 0) {
+              // Notify all multi-selected users
+              selectedEmployees.forEach((employeeId) => {
+                if (
+                  !creatorIdSafe ||
+                  String(employeeId) !== String(creatorIdSafe)
+                ) {
+                  addNotification({
+                    type: "task_assigned",
+                    title: "New task assigned",
+                    message: title
+                      ? `"${title}" has been assigned to your group.`
+                      : "A new task has been assigned to your group.",
+                    meta: {
+                      taskId: data?.task?.id || data?.id,
+                      assignedToId: employeeId,
+                      taskTitle: title,
+                      assignerName,
+                      isGroupAssignment: true,
+                    },
+                    targetUserId: employeeId,
+                  });
+                }
               });
+            } else if (selectionMode === "single" && selectedEmployee) {
+              // Single user notification
+              if (
+                !creatorIdSafe ||
+                String(selectedEmployee) !== String(creatorIdSafe)
+              ) {
+                addNotification({
+                  type: "task_assigned",
+                  title: "New task assigned",
+                  message: title
+                    ? `"${title}" has been assigned to you.`
+                    : "A new task has been assigned to you.",
+                  meta: {
+                    taskId: data?.task?.id || data?.id,
+                    assignedToId: selectedEmployee,
+                    taskTitle: title,
+                    assignerName,
+                  },
+                  targetUserId: selectedEmployee,
+                });
+              }
             }
           }
         } catch {}
@@ -419,7 +471,26 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     setAssignType(type);
     // Clear previous selections when switching
     setSelectedEmployee("");
+    setSelectedEmployees([]);
     setSelectedGroup("");
+    setSelectionMode("single"); // Reset to single mode
+  };
+
+  const handleEmployeeCheckboxChange = (employeeId) => {
+    setSelectedEmployees((prev) => {
+      if (prev.includes(employeeId)) {
+        return prev.filter((id) => id !== employeeId);
+      } else {
+        return [...prev, employeeId];
+      }
+    });
+  };
+
+  const toggleSelectionMode = () => {
+    setSelectionMode(selectionMode === "single" ? "multi" : "single");
+    // Clear selections when switching modes
+    setSelectedEmployee("");
+    setSelectedEmployees([]);
   };
 
   return (
@@ -538,11 +609,54 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                 Members
               </label>
             </div>
-            <label>
-              <span className="label-row">
-                {assignType === "group" ? "Choose Group" : "Choose Employee"}
-                <span className="required">*</span>
-              </span>
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: "8px",
+                }}
+              >
+                <span className="label-row" id="task-employee-label">
+                  {assignType === "group"
+                    ? "Choose Group"
+                    : selectionMode === "multi"
+                    ? "Choose Employees (Multiple)"
+                    : "Choose Employee"}
+                  <span className="required">*</span>
+                </span>
+                {assignType === "members" && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toggleSelectionMode();
+                    }}
+                    style={{
+                      background: "none",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "4px",
+                      padding: "4px 8px",
+                      fontSize: "12px",
+                      color: "#3b82f6",
+                      cursor: "pointer",
+                      transition: "all 0.2s",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = "#eff6ff";
+                      e.currentTarget.style.borderColor = "#3b82f6";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = "transparent";
+                      e.currentTarget.style.borderColor = "#d1d5db";
+                    }}
+                  >
+                    {selectionMode === "single" ? "Select Multiple" : "Select Single"}
+                  </button>
+                )}
+              </div>
               {assignType === "group" ? (
                 <>
                   <Select
@@ -602,8 +716,154 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                     </div>
                   )}
                 </>
+              ) : selectionMode === "multi" ? (
+                // Multi-select checkbox mode
+                <>
+                  <div
+                    style={{
+                      marginTop: "8px",
+                      marginBottom: "12px",
+                      padding: "8px",
+                      backgroundColor: "#f3f4f6",
+                      borderRadius: "4px",
+                      fontSize: "12px",
+                      color: "#6b7280",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <span>
+                      {selectedEmployees.length > 0 &&
+                        `${selectedEmployees.length} employee${
+                          selectedEmployees.length !== 1 ? "s" : ""
+                        } selected`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selectedEmployees.length === employees.length) {
+                          setSelectedEmployees([]);
+                        } else {
+                          setSelectedEmployees(employees.map((e) => e.id));
+                        }
+                      }}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#3b82f6",
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                        fontSize: "12px",
+                        padding: "0",
+                      }}
+                    >
+                      {selectedEmployees.length === employees.length
+                        ? "Clear All"
+                        : "Select All"}
+                    </button>
+                  </div>
+                  <div
+                    style={{
+                      maxHeight: "280px",
+                      overflowY: "auto",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "12px",
+                      background: "linear-gradient(180deg, #ffffff 0%, #f9fafb 100%)",
+                      boxShadow: "0 12px 30px rgba(15, 23, 42, 0.08)",
+                    }}
+                  >
+                    {loadingEmployees ? (
+                      <div style={{ padding: "16px", textAlign: "center", color: "#6b7280" }}>
+                        Loading employees...
+                      </div>
+                    ) : employees.length === 0 ? (
+                      <div style={{ padding: "16px", textAlign: "center", color: "#6b7280" }}>
+                        No employees available
+                      </div>
+                    ) : (
+                      employees.map((emp, index) => (
+                        <label
+                          key={emp.id}
+                          style={{
+                            display: "flex",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "16px",
+                            padding: "14px 18px",
+                            borderBottom: index !== employees.length - 1 ? "1px solid #eef2f7" : "none",
+                            cursor: "pointer",
+                            transition: "background-color 0.2s ease, transform 0.2s ease",
+                            backgroundColor: selectedEmployees.includes(emp.id) ? "#edf4ff" : "transparent",
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!selectedEmployees.includes(emp.id)) {
+                              e.currentTarget.style.backgroundColor = "#f4f6fb";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = selectedEmployees.includes(emp.id) ? "#edf4ff" : "transparent";
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "12px",
+                              flex: 1,
+                              flexWrap: "nowrap",
+                              minWidth: 0,
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontSize: "14px",
+                                fontWeight: 600,
+                                color: "#1f2937",
+                                whiteSpace: "nowrap",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {emp.FirstName} {emp.LastName}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "13px",
+                                color: "#6b7280",
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                flex: 1,
+                              }}
+                            >
+                              {emp.email}
+                            </span>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={selectedEmployees.includes(emp.id)}
+                            onChange={() =>
+                              handleEmployeeCheckboxChange(emp.id)
+                            }
+                            style={{
+                              cursor: "pointer",
+                              width: "16px",
+                              height: "16px",
+                              accentColor: "#2563eb",
+                              flexShrink: 0,
+                            }}
+                          />
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </>
               ) : (
+                // Single-select dropdown mode
                 <Select
+                  inputId="task-employee-select"
+                  aria-labelledby="task-employee-label"
                   className="react-select-container"
                   classNamePrefix="react-select"
                   options={employeeOptions}
@@ -630,7 +890,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   }}
                 />
               )}
-            </label>
+            </div>
             <label>
               <span className="label-row">Description</span>
               <textarea

@@ -47,11 +47,50 @@ const YesNo = () => {
     noStatus: false,
   });
   const [viewRemarksData, setViewRemarksData] = useState(null);
+  const [isTodayExpanded, setIsTodayExpanded] = useState(true);
+  const [isPastExpanded, setIsPastExpanded] = useState(false);
+
+  const toLocalDateKey = (dateInput) => {
+    if (!dateInput) return null;
+    const date = new Date(dateInput);
+    if (Number.isNaN(date.getTime())) return null;
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const dateKeyToDate = (dateKey) => {
+    if (!dateKey || typeof dateKey !== 'string') return null;
+    const parts = dateKey.split('-');
+    if (parts.length !== 3) return null;
+    const [year, month, day] = parts.map((value) => parseInt(value, 10));
+    if ([year, month, day].some(Number.isNaN)) return null;
+    return new Date(year, month - 1, day);
+  };
 
   // Get today's date formatted (YYYY-MM-DD)
   const getTodayDateString = () => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
+    return toLocalDateKey(new Date());
+  };
+
+  const formatDateForDisplay = (isoDate) => {
+    if (!isoDate) return '';
+    const localKey = typeof isoDate === 'string' && isoDate.includes('T')
+      ? toLocalDateKey(isoDate)
+      : isoDate;
+    if (!localKey) return '';
+    const parts = localKey.split('-');
+    if (parts.length !== 3) return isoDate;
+    const [year, month, day] = parts;
+    return `${day}-${month}-${year}`;
+  };
+
+  const handleToggleKeyPress = (event, toggleFn) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      toggleFn((prev) => !prev);
+    }
   };
 
   // Filter Yes/No items for today (or specific date for recurring items)
@@ -59,9 +98,9 @@ const YesNo = () => {
     const todayStr = getTodayDateString();
     return items.filter((item) => {
       if (!item.occurrenceDate) {
-        return !item.isRecurring; // Show non-recurring items
+        return !item.isRecurring; // Show non-recurring items even without occurrence date
       }
-      const itemDateStr = new Date(item.occurrenceDate).toISOString().split('T')[0];
+      const itemDateStr = toLocalDateKey(item.occurrenceDate);
       return itemDateStr === todayStr;
     });
   };
@@ -173,18 +212,26 @@ const YesNo = () => {
 
   // Get current date string
   const todayStr = getTodayDateString();
+  const todayDisplayLabel = formatDateForDisplay(todayStr);
 
   // Separate today's items and past items
   const currentDateItems = todayItems.filter((item) => {
     if (!item.occurrenceDate) return !item.isRecurring;
-    const itemDateStr = new Date(item.occurrenceDate).toISOString().split('T')[0];
+    const itemDateStr = toLocalDateKey(item.occurrenceDate);
     return itemDateStr === todayStr;
   });
 
-  const pastItems = todayItems.filter((item) => {
-    if (!item.occurrenceDate) return item.isRecurring;
-    const itemDateStr = new Date(item.occurrenceDate).toISOString().split('T')[0];
-    return itemDateStr !== todayStr;
+  const pastItems = yesNoList.filter((item) => {
+    if (!item.occurrenceDate) return false;
+    const itemDateStr = toLocalDateKey(item.occurrenceDate);
+    if (!itemDateStr) return false;
+    const todayDate = dateKeyToDate(todayStr);
+    const itemDate = dateKeyToDate(itemDateStr);
+    if (!todayDate || !itemDate) return false;
+    if (itemDate >= todayDate) return false;
+    const diffMs = todayDate - itemDate;
+    const diffDays = diffMs / (1000 * 60 * 60 * 24);
+    return diffDays > 0 && diffDays <= 4;
   });
 
   const filteredList = currentDateItems.filter((item) => {
@@ -261,12 +308,10 @@ const YesNo = () => {
       if (isNaN(fromHours) || isNaN(fromMinutes) || isNaN(toHours) || isNaN(toMinutes)) {
         return 0;
       }
-      
-      const fromTotalMinutes = fromHours * 60 + fromMinutes;
-      const toTotalMinutes = toHours * 60 + toMinutes;
-      
-      // Handle case where end time is on next day
-      let difference = toTotalMinutes - fromTotalMinutes;
+  // Handle case where end time is on next day
+  const fromTotalMinutes = fromHours * 60 + fromMinutes;
+  const toTotalMinutes = toHours * 60 + toMinutes;
+  let difference = toTotalMinutes - fromTotalMinutes;
       if (difference < 0) {
         difference += 24 * 60; // Add 24 hours
       }
@@ -669,23 +714,35 @@ const YesNo = () => {
             </div>
           </div>
 
-          {/* Date Summary */}
-          <div className="yn-date-summary">
+          {/* Current Date Summary */}
+          <div
+            className={`yn-collapsible-header ${isTodayExpanded ? 'expanded' : ''}`}
+            role="button"
+            tabIndex={0}
+            onClick={() => setIsTodayExpanded((prev) => !prev)}
+            onKeyDown={(event) => handleToggleKeyPress(event, setIsTodayExpanded)}
+            aria-expanded={isTodayExpanded}
+            aria-controls="yn-today-section"
+          >
             <div className="yn-date-info">
-              <span className="yn-date">31-10-2025</span>
+              <span className="yn-date">{todayDisplayLabel}</span>
               <span className="yn-count">({filteredList.length})</span>
               <span className="yn-planned-hrs">
                 | Total Planned Hrs: {formatDuration(calculateTotalPlannedHours())} (approx) |
               </span>
-              <span className="yn-actual-hrs">Total Actual Hrs: {formatDuration(calculateTotalActualHours())} (approx)</span>
+              <span className="yn-actual-hrs">
+                Total Actual Hrs: {formatDuration(calculateTotalActualHours())} (approx)
+              </span>
             </div>
+            <span className="yn-collapse-icon" aria-hidden="true">&gt;</span>
           </div>
 
           {/* Current Date Execution Table */}
-          <div className="yn-exec-section">
-            <h3 className="yn-exec-section-title">Current Date</h3>
-            <div className="yn-exec-table-wrapper">
-              <table className="yn-exec-table">
+          {isTodayExpanded && (
+            <div className="yn-exec-section" id="yn-today-section">
+              <h3 className="yn-exec-section-title">Current Date</h3>
+              <div className="yn-exec-table-wrapper">
+                <table className="yn-exec-table">
                 <thead>
                   <tr>
                     {showDepartment && <th>Department</th>}
@@ -955,142 +1012,155 @@ const YesNo = () => {
                 )}
               </tbody>
             </table>
-            </div>
           </div>
+        </div>
+        )}
 
           {/* Past Yes/No Section */}
           {filteredPastList.length > 0 && (
-            <div className="yn-exec-section">
-              <h3 className="yn-exec-section-title">Past Yes/No</h3>
-              <div className="yn-exec-table-wrapper">
-                <table className="yn-exec-table">
-                  <thead>
-                    <tr>
-                      {showDepartment && <th>Department</th>}
-                      {showLocation && <th>Location</th>}
-                      <th>Planned Subject</th>
-                      <th>Actual Subject</th>
-                      <th>F</th>
-                      <th colSpan="2">Planned Time</th>
-                      <th colSpan="2">Actual Time</th>
-                      <th colSpan="3">Qty</th>
-                      <th>Marks</th>
-                      <th>Action</th>
-                    </tr>
-                    <tr>
-                      {showDepartment && <th></th>}
-                      {showLocation && <th></th>}
-                      <th colSpan="3"></th>
-                      <th>From time</th>
-                      <th>To time</th>
-                      <th>From time</th>
-                      <th>To time</th>
-                      <th>P</th>
-                      <th>A</th>
-                      <th>Diff</th>
-                      <th colSpan="2"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredPastList.map((item, idx) => (
-                      <tr key={idx}>
-                        {showDepartment && <td className="yn-exec-department">{item.department || 'N/A'}</td>}
-                        {showLocation && <td className="yn-exec-location">{item.location || 'HEAD OFFICE'}</td>}
-                        <td className="yn-exec-planned-subject">{item.name}</td>
-                        <td className="yn-exec-actual-subject">
-                          {editingExecutionId === item.id ? (
-                            <input
-                              type="text"
-                              placeholder="Subject"
-                              value={editingExecutionData.actualSubject}
-                              onChange={(e) =>
-                                setEditingExecutionData({
-                                  ...editingExecutionData,
-                                  actualSubject: e.target.value,
-                                })
-                              }
-                            />
-                          ) : (
-                            item.actualSubject || '-'
-                          )}
-                        </td>
-                        <td className="yn-exec-frequency">
-                          <span className="yn-freq-badge">{item.frequency ? item.frequency.charAt(0) : 'D'}</span>
-                        </td>
-                        <td className="yn-exec-time-input">
-                          <input
-                            type="text"
-                            placeholder="08:20"
-                            defaultValue={item.plannedFromTime ? item.plannedFromTime.split(' ')[0] : '08:20'}
-                            disabled
-                          />
-                        </td>
-                        <td className="yn-exec-time-input">
-                          <input
-                            type="text"
-                            placeholder="10:20"
-                            defaultValue={item.plannedToTime ? item.plannedToTime.split(' ')[0] : '10:20'}
-                            disabled
-                          />
-                        </td>
-                        <td className="yn-exec-actual-input">
-                          <span>{item.actualFromTime || '--:--'}</span>
-                        </td>
-                        <td className="yn-exec-actual-input">
-                          <span>{item.actualToTime || '--:--'}</span>
-                        </td>
-                        <td className="yn-exec-qty">{item.plannedQty || '-'}</td>
-                        <td className="yn-exec-qty">{item.actualQty || '-'}</td>
-                        <td className="yn-exec-qty">{item.qtyDifference || '-'}</td>
-                        <td className="yn-exec-marks">{item.marks || '-'}</td>
-                        <td className="yn-exec-action">
-                          <span>{item.yesStatus ? '✓ Yes' : item.noStatus ? '✗ No' : '-'}</span>
-                          {(item.yesStatus || item.noStatus) && (
-                            <button 
-                              className="yn-view-remarks-btn"
-                              onClick={() => setViewRemarksData(item)}
-                              title="View Remarks"
-                            >
-                              👁️
-                            </button>
-                          )}
-                        </td>
-                        <td className="yn-exec-arrow">
-                          <button
-                            onClick={() => {
-                              setEditingExecutionId(item.id);
-                              setEditingExecutionData({
-                                actualSubject: item.actualSubject || '',
-                                actualFromTime: item.actualFromTime || '',
-                                actualToTime: item.actualToTime || '',
-                                plannedQty: item.plannedQty || '',
-                                actualQty: item.actualQty || '',
-                                marks: item.marks || '',
-                                yesStatus: item.yesStatus || false,
-                                noStatus: item.noStatus || false,
-                              });
-                            }}
-                            title="Edit"
-                          >
-                            ➜
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <>
+              <div
+                className={`yn-collapsible-header yn-collapsible-header--past ${isPastExpanded ? 'expanded' : ''}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => setIsPastExpanded((prev) => !prev)}
+                onKeyDown={(event) => handleToggleKeyPress(event, setIsPastExpanded)}
+                aria-expanded={isPastExpanded}
+                aria-controls="yn-past-section"
+              >
+                <div className="yn-date-info">
+                  <span className="yn-date">Past Tasks</span>
+                  <span className="yn-count">({filteredPastList.length})</span>
+                  <span className="yn-last-days-note">*showing tasks from last 4 days</span>
+                </div>
+                <span className="yn-collapse-icon" aria-hidden="true">&gt;</span>
               </div>
-            </div>
+              {isPastExpanded && (
+                <div className="yn-exec-section" id="yn-past-section">
+                  <h3 className="yn-exec-section-title">Past Yes/No</h3>
+                  <div className="yn-exec-table-wrapper">
+                    <table className="yn-exec-table">
+                      <thead>
+                        <tr>
+                          {showDepartment && <th>Department</th>}
+                          {showLocation && <th>Location</th>}
+                          <th>Planned Subject</th>
+                          <th>Actual Subject</th>
+                          <th>F</th>
+                          <th colSpan="2">Planned Time</th>
+                          <th colSpan="2">Actual Time</th>
+                          <th colSpan="3">Qty</th>
+                          <th>Marks</th>
+                          <th>Action</th>
+                        </tr>
+                        <tr>
+                          {showDepartment && <th></th>}
+                          {showLocation && <th></th>}
+                          <th colSpan="3"></th>
+                          <th>From time</th>
+                          <th>To time</th>
+                          <th>From time</th>
+                          <th>To time</th>
+                          <th>P</th>
+                          <th>A</th>
+                          <th>Diff</th>
+                          <th colSpan="2"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredPastList.map((item, idx) => (
+                          <tr key={idx}>
+                            {showDepartment && <td className="yn-exec-department">{item.department || 'N/A'}</td>}
+                            {showLocation && <td className="yn-exec-location">{item.location || 'HEAD OFFICE'}</td>}
+                            <td className="yn-exec-planned-subject">{item.name}</td>
+                            <td className="yn-exec-actual-subject">
+                              {editingExecutionId === item.id ? (
+                                <input
+                                  type="text"
+                                  placeholder="Subject"
+                                  value={editingExecutionData.actualSubject}
+                                  onChange={(e) =>
+                                    setEditingExecutionData({
+                                      ...editingExecutionData,
+                                      actualSubject: e.target.value,
+                                    })
+                                  }
+                                />
+                              ) : (
+                                item.actualSubject || '-'
+                              )}
+                            </td>
+                            <td className="yn-exec-frequency">
+                              <span className="yn-freq-badge">{item.frequency ? item.frequency.charAt(0) : 'D'}</span>
+                            </td>
+                            <td className="yn-exec-time-input">
+                              <input
+                                type="text"
+                                placeholder="08:20"
+                                defaultValue={item.plannedFromTime ? item.plannedFromTime.split(' ')[0] : '08:20'}
+                                disabled
+                              />
+                            </td>
+                            <td className="yn-exec-time-input">
+                              <input
+                                type="text"
+                                placeholder="10:20"
+                                defaultValue={item.plannedToTime ? item.plannedToTime.split(' ')[0] : '10:20'}
+                                disabled
+                              />
+                            </td>
+                            <td className="yn-exec-actual-input">
+                              <span>{item.actualFromTime || '--:--'}</span>
+                            </td>
+                            <td className="yn-exec-actual-input">
+                              <span>{item.actualToTime || '--:--'}</span>
+                            </td>
+                            <td className="yn-exec-qty">{item.plannedQty || '-'}</td>
+                            <td className="yn-exec-qty">{item.actualQty || '-'}</td>
+                            <td className="yn-exec-qty">{item.qtyDifference || '-'}</td>
+                            <td className="yn-exec-marks">{item.marks || '-'}</td>
+                            <td className="yn-exec-action">
+                              <span>{item.yesStatus ? '✓ Yes' : item.noStatus ? '✗ No' : '-'}</span>
+                              {(item.yesStatus || item.noStatus) && (
+                                <button
+                                  className="yn-view-remarks-btn"
+                                  onClick={() => setViewRemarksData(item)}
+                                  title="View Remarks"
+                                >
+                                  👁️
+                                </button>
+                              )}
+                            </td>
+                            <td className="yn-exec-arrow">
+                              <button
+                                onClick={() => {
+                                  setEditingExecutionId(item.id);
+                                  setEditingExecutionData({
+                                    actualSubject: item.actualSubject || '',
+                                    actualFromTime: item.actualFromTime || '',
+                                    actualToTime: item.actualToTime || '',
+                                    plannedQty: item.plannedQty || '',
+                                    actualQty: item.actualQty || '',
+                                    marks: item.marks || '',
+                                    yesStatus: item.yesStatus || false,
+                                    noStatus: item.noStatus || false,
+                                  });
+                                }}
+                                title="Edit"
+                              >
+                                ➜
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
-          {/* Last 4 Days Tasks */}
-          <div className="yn-last-days-tasks">
-            <div className="yn-last-days-header">
-              <span className="yn-last-days-title">Last 4 Days' Tasks (45)</span>
-              <span className="yn-last-days-note">*showing task of last 4 days only</span>
-              <span className="yn-expand-icon">⋮</span>
-            </div>
-          </div>
         </div>
       )}
 
@@ -1112,55 +1182,55 @@ const YesNo = () => {
 
       {/* Remarks Modal */}
       {showRemarksModal && (
-            <div className="yn-remarks-overlay" onClick={() => setShowRemarksModal(false)}>
-              <div className="yn-remarks-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="yn-remarks-header">
-                  <h3>[{remarksData.yesStatus ? 'YES' : 'NO'}] - Add Remarks</h3>
-                  <button className="yn-remarks-close" onClick={() => setShowRemarksModal(false)}>✕</button>
-                </div>
-                <div className="yn-remarks-body">
-                  <div className="yn-remarks-field">
-                    <label>Remarks <span className="yn-required">(min. 50 characters required)</span></label>
-                    <textarea
-                      className="yn-remarks-textarea"
-                      placeholder="Add Remarks"
-                      value={remarksData.remarks}
-                      onChange={(e) => setRemarksData({...remarksData, remarks: e.target.value})}
-                      rows="6"
-                    />
-                    <div className="yn-remarks-counter">Characters entered: {remarksData.remarks.length}</div>
-                  </div>
-                </div>
-                <div className="yn-remarks-footer">
-                  <button 
-                    className="yn-remarks-cancel"
-                    onClick={() => setShowRemarksModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    className="yn-remarks-submit"
-                    onClick={() => {
-                      if (remarksData.remarks.length < 50) {
-                        alert('Please enter at least 50 characters');
-                        return;
-                      }
-                      // Update the execution data with remarks
-                      setEditingExecutionData({
-                        ...editingExecutionData,
-                        yesStatus: remarksData.yesStatus,
-                        noStatus: remarksData.noStatus,
-                        marks: remarksData.remarks,
-                      });
-                      setShowRemarksModal(false);
-                    }}
-                  >
-                    Submit
-                  </button>
-                </div>
+        <div className="yn-remarks-overlay" onClick={() => setShowRemarksModal(false)}>
+          <div className="yn-remarks-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="yn-remarks-header">
+              <h3>[{remarksData.yesStatus ? 'YES' : 'NO'}] - Add Remarks</h3>
+              <button className="yn-remarks-close" onClick={() => setShowRemarksModal(false)}>✕</button>
+            </div>
+            <div className="yn-remarks-body">
+              <div className="yn-remarks-field">
+                <label>Remarks <span className="yn-required">(min. 50 characters required)</span></label>
+                <textarea
+                  className="yn-remarks-textarea"
+                  placeholder="Add Remarks"
+                  value={remarksData.remarks}
+                  onChange={(e) => setRemarksData({ ...remarksData, remarks: e.target.value })}
+                  rows="6"
+                />
+                <div className="yn-remarks-counter">Characters entered: {remarksData.remarks.length}</div>
               </div>
             </div>
-          )}
+            <div className="yn-remarks-footer">
+              <button
+                className="yn-remarks-cancel"
+                onClick={() => setShowRemarksModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="yn-remarks-submit"
+                onClick={() => {
+                  if (remarksData.remarks.length < 50) {
+                    alert('Please enter at least 50 characters');
+                    return;
+                  }
+                  // Update the execution data with remarks
+                  setEditingExecutionData({
+                    ...editingExecutionData,
+                    yesStatus: remarksData.yesStatus,
+                    noStatus: remarksData.noStatus,
+                    marks: remarksData.remarks,
+                  });
+                  setShowRemarksModal(false);
+                }}
+              >
+                Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* View Remarks Modal */}
       {viewRemarksData && (

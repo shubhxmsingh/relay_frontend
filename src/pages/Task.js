@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useMemo } from "react";
 import "../components/TaskBoard.css";
 import "./Task.css";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -80,6 +80,138 @@ function formatDate(dateStr) {
   });
 }
 
+// Combine tasks that share a group_id so multi-assignee entries collapse into one row.
+function aggregateTasksByGroup(tasks) {
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    return [];
+  }
+
+  const groupMap = new Map();
+  const order = [];
+
+  tasks.forEach((task) => {
+    const fallbackId = task?.id ?? `temp-${Math.random().toString(36).slice(2)}`;
+    const hasGroup = task?.group_id !== null && task?.group_id !== undefined;
+    const key = hasGroup ? `group-${task.group_id}` : `task-${fallbackId}`;
+
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        ...task,
+        primaryTaskId: task?.id ?? null,
+        assignees: [],
+        allTaskIds: [],
+      });
+      order.push(key);
+    }
+
+    const entry = groupMap.get(key);
+    const fullName = `${task?.FirstName || ""} ${task?.LastName || ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+
+    entry.assignees.push({
+      taskId: task?.id ?? null,
+      userId: task?.assigned_to ?? null,
+      name: fullName || "Unassigned",
+      email: task?.email || "",
+      status: task?.status || "",
+      priority: task?.priority || "",
+      due_date: task?.due_date || null,
+      created_at: task?.created_at || null,
+    });
+
+    entry.allTaskIds.push(task?.id ?? null);
+
+    if (
+      !entry.created_at ||
+      (task?.created_at &&
+        new Date(task.created_at) < new Date(entry.created_at))
+    ) {
+      entry.created_at = task?.created_at || entry.created_at;
+    }
+
+    if (
+      task?.due_date &&
+      (!entry.due_date || new Date(task.due_date) > new Date(entry.due_date))
+    ) {
+      entry.due_date = task.due_date;
+    }
+
+    if (!entry.priority) {
+      entry.priority = task?.priority || entry.priority;
+    }
+  });
+
+  const aggregated = order.map((key) => {
+    const entry = groupMap.get(key);
+    const assignees = entry.assignees || [];
+    const total = assignees.length;
+    const uniqueNames = Array.from(
+      new Set(assignees.map((a) => a.name).filter(Boolean))
+    );
+    const uniqueEmails = Array.from(
+      new Set(assignees.map((a) => a.email).filter(Boolean))
+    );
+    const statusBreakdown = assignees.reduce((acc, assignee) => {
+      const label = assignee.status || "Pending";
+      acc[label] = (acc[label] || 0) + 1;
+      return acc;
+    }, {});
+    const statusSet = new Set(
+      assignees
+        .map((a) => (a.status || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const aggregatedStatus =
+      statusSet.size <= 1
+        ? assignees[0]?.status || entry.status || "Pending"
+        : "Mixed";
+
+    const summaryName =
+      total > 1
+        ? `${uniqueNames[0] || "Multiple assignees"} +${total - 1} more`
+        : uniqueNames[0] || "Unassigned";
+
+    const emailPreview = (() => {
+      if (total <= 1) {
+        return uniqueEmails[0] || "";
+      }
+      const previewList = uniqueEmails.filter(Boolean).slice(0, 2);
+      const remaining = uniqueEmails.length - previewList.length;
+      if (remaining > 0) {
+        previewList.push(`+${remaining} more`);
+      }
+      return previewList.join(", ");
+    })();
+
+    const firstName =
+      total === 1
+        ? uniqueNames[0]?.split(/\s+/)[0] || uniqueNames[0] || "Unassigned"
+        : summaryName;
+    const lastName =
+      total === 1
+        ? uniqueNames[0]?.split(/\s+/).slice(1).join(" ")
+        : "";
+
+    return {
+      ...entry,
+      id: entry.primaryTaskId ?? entry.id,
+      representativeTaskId: entry.primaryTaskId ?? entry.id,
+      hasMultipleAssignees: total > 1,
+      status: aggregatedStatus,
+      statusBreakdown,
+      FirstName: firstName,
+      LastName: lastName,
+      email: emailPreview,
+      displayGivenToName:
+        total === 1 ? uniqueNames[0] || "Unassigned" : summaryName,
+      displayGivenToEmail: emailPreview,
+    };
+  });
+
+  return aggregated;
+}
+
 const Task = () => {
   const [showAddTask, setShowAddTask] = useState(false);
   const [showTransferTask, setShowTransferTask] = useState(false);
@@ -118,6 +250,29 @@ const Task = () => {
   const setNowTick = useState(0)[1];
   const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [taskRemarks, setTaskRemarks] = useState([]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { All: 0 };
+    if (!Array.isArray(tasks)) {
+      return counts;
+    }
+
+    tasks.forEach((task) => {
+      if (task?.statusBreakdown && typeof task.statusBreakdown === "object") {
+        Object.entries(task.statusBreakdown).forEach(([status, value]) => {
+          const safeValue = Number(value) || 0;
+          counts[status] = (counts[status] || 0) + safeValue;
+          counts.All = (counts.All || 0) + safeValue;
+        });
+      } else {
+        const status = task?.status || "Pending";
+        counts[status] = (counts[status] || 0) + 1;
+        counts.All = (counts.All || 0) + 1;
+      }
+    });
+
+    return counts;
+  }, [tasks]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,13 +373,15 @@ const Task = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        tasksArr = (tasksArr || []).slice().sort((a, b) => {
+        const sortedTasks = (tasksArr || []).slice().sort((a, b) => {
           return new Date(b.due_date) - new Date(a.due_date);
         });
 
+        const aggregatedTasks = aggregateTasksByGroup(sortedTasks);
+
         if (!cancelled) {
-          setTasks(tasksArr);
-          setFilteredTasks(tasksArr);
+          setTasks(aggregatedTasks);
+          setFilteredTasks(aggregatedTasks);
         }
       } catch (err) {
         console.error("Error fetching tasks:", err);
@@ -262,28 +419,54 @@ const Task = () => {
   useEffect(() => {
     let filtered = [...tasks];
 
+    const norm = (s) => (s || "").toString().trim().toLowerCase();
+
     if (selectedStatus && selectedStatus !== "All") {
-      const norm = (s) => (s || "").toString().trim().toLowerCase();
       const target = norm(selectedStatus);
-      filtered = filtered.filter((t) => norm(t.status) === target);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => norm(assignee.status) === target
+          );
+        }
+        return norm(task.status) === target;
+      });
     }
 
     if (selectedDepartment) {
+      const departmentId = parseInt(selectedDepartment, 10);
       filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some((assignee) => {
+            const emp = allEmployees.find((e) => e.id === assignee.userId);
+            return (
+              emp &&
+              emp.department_id !== null &&
+              Number(emp.department_id) === departmentId
+            );
+          });
+        }
         const taskEmployee = allEmployees.find(
           (emp) => emp.id === task.assigned_to
         );
         return (
           taskEmployee &&
-          taskEmployee.department_id === parseInt(selectedDepartment)
+          taskEmployee.department_id !== null &&
+          Number(taskEmployee.department_id) === departmentId
         );
       });
     }
 
     if (selectedEmployee) {
-      filtered = filtered.filter(
-        (task) => task.assigned_to === parseInt(selectedEmployee)
-      );
+      const employeeId = parseInt(selectedEmployee, 10);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => Number(assignee.userId) === employeeId
+          );
+        }
+        return Number(task.assigned_to) === employeeId;
+      });
     }
 
     setFilteredTasks(filtered);
@@ -440,9 +623,18 @@ const Task = () => {
     if (!actionTask) return;
     // Optimistic UI update
     const prevTasks = [...tasks];
+    const prevFilteredTasks = Array.isArray(filteredTasks)
+      ? [...filteredTasks]
+      : [];
     const deletedTaskTitle = actionTask?.title;
     const deletedTaskId = actionTask?.id;
-    setTasks(tasks.filter((task) => task.id !== actionTask.id));
+    const nextTasks = tasks.filter((task) => task.id !== actionTask.id);
+    setTasks(nextTasks);
+    setFilteredTasks((prev) =>
+      Array.isArray(prev)
+        ? prev.filter((task) => task.id !== actionTask.id)
+        : prev
+    );
     setShowActionModal(false);
     setActionTask(null);
     setSuccessMessage("Task deleted successfully!");
@@ -461,12 +653,14 @@ const Task = () => {
       .then((res) => {
         if (!res.ok) {
           setTasks(prevTasks);
+          setFilteredTasks(prevFilteredTasks);
           alert("Failed to delete task.");
           setShowSuccess(false);
         }
       })
       .catch((err) => {
         setTasks(prevTasks);
+        setFilteredTasks(prevFilteredTasks);
         alert("Failed to delete task.");
         setShowSuccess(false);
         try {
@@ -498,7 +692,9 @@ const Task = () => {
         }
         // Sort by due_date descending (newest first)
         tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
-        setTasks(tasksArr);
+        const aggregatedTasks = aggregateTasksByGroup(tasksArr);
+        setTasks(aggregatedTasks);
+        setFilteredTasks(aggregatedTasks);
       })
       .catch((err) => {
         console.error("Error refreshing tasks:", err);
@@ -521,8 +717,9 @@ const Task = () => {
           }
           // Sort by due_date descending (newest first)
           tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
-          setTasks(tasksArr);
-          setFilteredTasks(tasksArr);
+          const aggregatedTasks = aggregateTasksByGroup(tasksArr);
+          setTasks(aggregatedTasks);
+          setFilteredTasks(aggregatedTasks);
         })
         .catch(() => setTasks([]));
     }
@@ -552,8 +749,9 @@ const Task = () => {
       task.priority || "",
       calculateAgeingDisplay(task.created_at, task.status),
       task.status || "",
-      `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
-      task.email || "",
+      (task.displayGivenToName ||
+        `${task.FirstName || ""} ${task.LastName || ""}`.trim()),
+      task.displayGivenToEmail || task.email || "",
     ]);
 
     const csv = [
@@ -589,10 +787,10 @@ const Task = () => {
         Priority: task.priority || "",
         Ageing: calculateAgeingDisplay(task.created_at, task.status),
         Status: task.status || "",
-        "Given To Name": `${task.FirstName || ""} ${
-          task.LastName || ""
-        }`.trim(),
-        "Given To Email": task.email || "",
+        "Given To Name":
+          task.displayGivenToName ||
+          `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
+        "Given To Email": task.displayGivenToEmail || task.email || "",
       }));
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(sheetData);
@@ -1095,13 +1293,7 @@ const Task = () => {
             >
               <div className="status-label">{card.label}</div>
               <div className="status-count">
-                {card.label === "All"
-                  ? Array.isArray(tasks)
-                    ? tasks.length
-                    : 0
-                  : Array.isArray(tasks)
-                  ? tasks.filter((t) => t.status === card.label).length
-                  : 0}
+                {statusCounts[card.label] || 0}
               </div>
             </div>
           ))}
@@ -1253,9 +1445,33 @@ const Task = () => {
                     </td>
                     <td>
                       <div>
-                        {task.FirstName} {task.LastName}
+                        {(task.displayGivenToName &&
+                          task.displayGivenToName.trim()) ||
+                          `${task.FirstName || ""} ${task.LastName || ""}`
+                            .replace(/\s+/g, " ")
+                            .trim() ||
+                          "-"}
                       </div>
-                      <div className="taskboard-email">{task.email}</div>
+                      <div className="taskboard-email">
+                        {task.displayGivenToEmail || task.email || ""}
+                      </div>
+                      {task.hasMultipleAssignees &&
+                        task.assigneeSummary?.names?.length > 1 && (
+                          <div
+                            style={{
+                              color: "#6b7280",
+                              fontSize: "0.75rem",
+                              marginTop: 4,
+                            }}
+                          >
+                            {task.assigneeSummary.names.slice(0, 3).join(", ")}
+                            {task.assigneeSummary.total > 3
+                              ? `, +${
+                                  task.assigneeSummary.total - 3
+                                } more`
+                              : ""}
+                          </div>
+                        )}
                     </td>
                     <td>
                       <button
