@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useContext } from "react";
+import React, { useEffect, useRef, useState, useContext, useMemo } from "react";
 import { gsap } from "gsap";
 import { useNavigate } from "react-router-dom";
 import "./AddTaskModal.css";
@@ -22,6 +22,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [loadingProjects, setLoadingProjects] = useState(false);
+  const [employeeSearchTerm, setEmployeeSearchTerm] = useState("");
 
   // New state for form fields
   const [title, setTitle] = useState("");
@@ -162,6 +163,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setSelectedGroup(""); // Reset group selection
       setAssignType("members"); // Reset to default
       setSelectionMode("single"); // Reset to single
+  setEmployeeSearchTerm("");
       setTitle("");
       setPriority("");
       setProject("");
@@ -171,6 +173,31 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setError("");
     }
   }, [open]);
+
+  const filteredEmployees = useMemo(() => {
+    const term = employeeSearchTerm.trim().toLowerCase();
+    if (!term) {
+      return employees;
+    }
+
+    return employees.filter((emp) => {
+      const name = `${emp?.FirstName || ""} ${emp?.LastName || ""}`.toLowerCase();
+      const email = (emp?.email || "").toLowerCase();
+      return name.includes(term) || email.includes(term);
+    });
+  }, [employees, employeeSearchTerm]);
+
+  const visibleEmployeeIds = useMemo(
+    () => filteredEmployees.map((emp) => emp.id),
+    [filteredEmployees]
+  );
+
+  const allVisibleSelected = useMemo(() => {
+    if (visibleEmployeeIds.length === 0) {
+      return false;
+    }
+    return visibleEmployeeIds.every((id) => selectedEmployees.includes(id));
+  }, [visibleEmployeeIds, selectedEmployees]);
 
   // Fetch groups when assignType changes to "group"
   useEffect(() => {
@@ -742,10 +769,16 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (selectedEmployees.length === employees.length) {
-                          setSelectedEmployees([]);
+                        if (allVisibleSelected) {
+                          setSelectedEmployees((prev) =>
+                            prev.filter((id) => !visibleEmployeeIds.includes(id))
+                          );
                         } else {
-                          setSelectedEmployees(employees.map((e) => e.id));
+                          setSelectedEmployees((prev) => {
+                            const next = new Set(prev);
+                            visibleEmployeeIds.forEach((id) => next.add(id));
+                            return Array.from(next);
+                          });
                         }
                       }}
                       style={{
@@ -758,10 +791,37 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                         padding: "0",
                       }}
                     >
-                      {selectedEmployees.length === employees.length
-                        ? "Clear All"
-                        : "Select All"}
+                      {allVisibleSelected ? "Clear Visible" : "Select Visible"}
                     </button>
+                  </div>
+                  <div
+                    style={{
+                      marginBottom: "12px",
+                    }}
+                  >
+                    <input
+                      type="text"
+                      value={employeeSearchTerm}
+                      onChange={(e) => setEmployeeSearchTerm(e.target.value)}
+                      placeholder="Search by name or email"
+                      style={{
+                        width: "100%",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: "1px solid #d1d5db",
+                        fontSize: "14px",
+                        outline: "none",
+                        transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+                      }}
+                      onFocus={(e) => {
+                        e.target.style.borderColor = "#2563eb";
+                        e.target.style.boxShadow = "0 0 0 3px rgba(37, 99, 235, 0.15)";
+                      }}
+                      onBlur={(e) => {
+                        e.target.style.borderColor = "#d1d5db";
+                        e.target.style.boxShadow = "none";
+                      }}
+                    />
                   </div>
                   <div
                     style={{
@@ -781,8 +841,12 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       <div style={{ padding: "16px", textAlign: "center", color: "#6b7280" }}>
                         No employees available
                       </div>
+                    ) : filteredEmployees.length === 0 ? (
+                      <div style={{ padding: "16px", textAlign: "center", color: "#6b7280" }}>
+                        No matches for "{employeeSearchTerm.trim()}"
+                      </div>
                     ) : (
-                      employees.map((emp, index) => (
+                      filteredEmployees.map((emp, index) => (
                         <label
                           key={emp.id}
                           style={{
@@ -792,7 +856,10 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                             justifyContent: "space-between",
                             gap: "16px",
                             padding: "14px 18px",
-                            borderBottom: index !== employees.length - 1 ? "1px solid #eef2f7" : "none",
+                            borderBottom:
+                              index !== filteredEmployees.length - 1
+                                ? "1px solid #eef2f7"
+                                : "none",
                             cursor: "pointer",
                             transition: "background-color 0.2s ease, transform 0.2s ease",
                             backgroundColor: selectedEmployees.includes(emp.id) ? "#edf4ff" : "transparent",

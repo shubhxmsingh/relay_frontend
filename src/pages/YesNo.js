@@ -255,32 +255,79 @@ const YesNo = () => {
     setShowCreateModal(false);
   };
 
-  // Convert 12-hour format (HH:MM AM/PM) to 24-hour format (HH:MM)
-  const convertTo24HourFormat = (time12) => {
-    if (!time12) return null;
-    
-    try {
-      const parts = time12.trim().split(' ');
-      if (parts.length < 2) return null;
-      
-      const timeParts = parts[0].split(':');
-      let hours = parseInt(timeParts[0]);
-      const minutes = parseInt(timeParts[1]);
-      const period = parts[1].toUpperCase();
-      
-      if (isNaN(hours) || isNaN(minutes)) return null;
-      
-      // Convert to 24-hour format
-      if (period === 'PM' && hours !== 12) {
-        hours += 12;
-      } else if (period === 'AM' && hours === 12) {
-        hours = 0;
-      }
-      
-      return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-    } catch (err) {
-      return null;
+  const convertTo12HourFormat = (timeInput) => {
+    if (!timeInput) return '';
+    const trimmed = timeInput.toString().trim();
+    if (!trimmed) return '';
+
+    const ampmMatch = trimmed.match(/^([0-1]?\d):([0-5]\d)\s*(AM|PM)$/i);
+    if (ampmMatch) {
+      const hours = parseInt(ampmMatch[1], 10) % 12 || 12;
+      const minutes = ampmMatch[2];
+      const period = ampmMatch[3].toUpperCase();
+      return `${String(hours).padStart(2, '0')}:${minutes} ${period}`;
     }
+
+    const hhmmMatch = trimmed.match(/^([0-2]?\d):([0-5]\d)$/);
+    if (!hhmmMatch) {
+      return trimmed;
+    }
+
+    const hours24 = parseInt(hhmmMatch[1], 10);
+    const minutes = hhmmMatch[2];
+    if (Number.isNaN(hours24)) {
+      return trimmed;
+    }
+
+    const period = hours24 >= 12 ? 'PM' : 'AM';
+    const displayHour = hours24 % 12 || 12;
+    return `${String(displayHour).padStart(2, '0')}:${minutes} ${period}`;
+  };
+
+  const convertTo24HourFormat = (timeInput) => {
+    if (!timeInput) return null;
+    const trimmed = timeInput.toString().trim();
+    if (!trimmed) return null;
+
+    const ampmMatch = trimmed.match(/^([0-1]?\d):([0-5]\d)\s*(AM|PM)$/i);
+    if (ampmMatch) {
+      let hours = parseInt(ampmMatch[1], 10);
+      const minutes = ampmMatch[2];
+      const period = ampmMatch[3].toUpperCase();
+      if (period === 'PM' && hours < 12) hours += 12;
+      if (period === 'AM' && hours === 12) hours = 0;
+      return `${String(hours).padStart(2, '0')}:${minutes}`;
+    }
+
+    const hhmmMatch = trimmed.match(/^([0-2]?\d):([0-5]\d)$/);
+    if (hhmmMatch) {
+      const hours = parseInt(hhmmMatch[1], 10);
+      if (Number.isNaN(hours)) {
+        return null;
+      }
+      return `${String(hours).padStart(2, '0')}:${hhmmMatch[2]}`;
+    }
+
+    return null;
+  };
+
+  const normalizeNumberInputValue = (value) => {
+    if (value === null || value === undefined) return '';
+    const normalized = value.toString().trim();
+    if (!normalized) return '';
+    const parsed = parseFloat(normalized.replace(/,/g, ''));
+    if (Number.isNaN(parsed)) {
+      return '';
+    }
+    return String(parsed);
+  };
+
+  const sanitizeNumberForPayload = (value) => {
+    if (value === null || value === undefined) return null;
+    const normalized = value.toString().trim();
+    if (!normalized) return null;
+    const parsed = parseFloat(normalized.replace(/,/g, ''));
+    return Number.isNaN(parsed) ? null : parsed;
   };
 
   // Calculate time difference in minutes
@@ -349,15 +396,6 @@ const YesNo = () => {
 
   // Planning: Save planned times
   // Convert 24-hour time (HH:MM) to 12-hour time (HH:MM AM/PM)
-  const convertTo12HourFormat = (time24) => {
-    if (!time24) return '';
-    const [hours, minutes] = time24.split(':');
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const displayHour = hour % 12 || 12;
-    return `${String(displayHour).padStart(2, '0')}:${minutes} ${ampm}`;
-  };
-
   const handleSavePlanning = async (id) => {
     if (!editingPlannedTimes.from || !editingPlannedTimes.to) {
       alert('Please enter both planned times');
@@ -439,11 +477,24 @@ const YesNo = () => {
   // Execution: Save execution data
   const handleSaveExecution = async (id) => {
     try {
-      // Convert time format from 24-hour to 12-hour AM/PM format
+      const toNullableString = (value) => {
+        if (value === null || value === undefined) return null;
+        const trimmed = value.toString().trim();
+        return trimmed.length ? trimmed : null;
+      };
+
+      const formattedFromTime = convertTo12HourFormat(editingExecutionData.actualFromTime);
+      const formattedToTime = convertTo12HourFormat(editingExecutionData.actualToTime);
+
       const executionDataToSend = {
-        ...editingExecutionData,
-        actualFromTime: convertTo12HourFormat(editingExecutionData.actualFromTime),
-        actualToTime: convertTo12HourFormat(editingExecutionData.actualToTime),
+        actualSubject: toNullableString(editingExecutionData.actualSubject),
+        actualFromTime: formattedFromTime || null,
+        actualToTime: formattedToTime || null,
+        plannedQty: sanitizeNumberForPayload(editingExecutionData.plannedQty),
+        actualQty: sanitizeNumberForPayload(editingExecutionData.actualQty),
+        marks: toNullableString(editingExecutionData.marks),
+        yesStatus: Boolean(editingExecutionData.yesStatus),
+        noStatus: Boolean(editingExecutionData.noStatus),
       };
 
       const response = await fetch(getApiUrl(`api/yesno/${id}/save-execution`), {
@@ -757,7 +808,13 @@ const YesNo = () => {
               <button className="yn-exec-import-btn">
                 📥 Import Yes/No Request
               </button>
-              <button className="yn-exec-share-btn">👤</button>
+              <button
+                className="yn-exec-share-btn"
+                onClick={handleExportData}
+                title="Export current data"
+              >
+                ⬇ Export
+              </button>
             </div>
           </div>
 
@@ -1033,18 +1090,18 @@ const YesNo = () => {
                               setEditingExecutionId(item.id);
                               setEditingExecutionData({
                                 actualSubject: item.actualSubject || '',
-                                actualFromTime: item.actualFromTime || '',
-                                actualToTime: item.actualToTime || '',
-                                plannedQty: item.plannedQty || '',
-                                actualQty: item.actualQty || '',
-                                marks: item.marks || '',
-                                yesStatus: item.yesStatus || false,
-                                noStatus: item.noStatus || false,
+                                actualFromTime: convertTo24HourFormat(item.actualFromTime) || '',
+                                actualToTime: convertTo24HourFormat(item.actualToTime) || '',
+                                plannedQty: normalizeNumberInputValue(item.plannedQty),
+                                actualQty: normalizeNumberInputValue(item.actualQty),
+                                marks: item.marks ? item.marks.toString() : '',
+                                yesStatus: Boolean(item.yesStatus),
+                                noStatus: Boolean(item.noStatus),
                               });
                             }}
                             title="Edit"
                           >
-                            ➜
+                            ✏️
                           </button>
                         )}
                       </td>
@@ -1184,18 +1241,18 @@ const YesNo = () => {
                                   setEditingExecutionId(item.id);
                                   setEditingExecutionData({
                                     actualSubject: item.actualSubject || '',
-                                    actualFromTime: item.actualFromTime || '',
-                                    actualToTime: item.actualToTime || '',
-                                    plannedQty: item.plannedQty || '',
-                                    actualQty: item.actualQty || '',
-                                    marks: item.marks || '',
-                                    yesStatus: item.yesStatus || false,
-                                    noStatus: item.noStatus || false,
+                                    actualFromTime: convertTo24HourFormat(item.actualFromTime) || '',
+                                    actualToTime: convertTo24HourFormat(item.actualToTime) || '',
+                                    plannedQty: normalizeNumberInputValue(item.plannedQty),
+                                    actualQty: normalizeNumberInputValue(item.actualQty),
+                                    marks: item.marks ? item.marks.toString() : '',
+                                    yesStatus: Boolean(item.yesStatus),
+                                    noStatus: Boolean(item.noStatus),
                                   });
                                 }}
                                 title="Edit"
                               >
-                                ➜
+                                ✏️
                               </button>
                             </td>
                           </tr>

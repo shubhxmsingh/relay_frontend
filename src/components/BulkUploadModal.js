@@ -5,6 +5,91 @@ import "./ResponsiveModal.css";
 import { NotificationsContext } from "../context/NotificationsContext";
 import getApiUrl from "../utils/api";
 
+const splitAssigneeInput = (value) => {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => splitAssigneeInput(item)).filter(Boolean);
+  }
+
+  if (value === null || value === undefined) {
+    return [];
+  }
+
+  if (typeof value !== "string") {
+    const str = String(value).trim();
+    return str ? [str] : [];
+  }
+
+  return value
+    .split(/[,;\n]+/)
+    .map((segment) => segment.trim())
+    .filter(Boolean);
+};
+
+const formatDateObject = (date) => {
+  if (!(date instanceof Date) || isNaN(date.getTime())) {
+    return "";
+  }
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+};
+
+const toDDMMYYYY = (value) => {
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+
+  if (typeof value === "number") {
+    const millis = (value - 25569) * 86400 * 1000;
+    const excelDate = new Date(millis);
+    return formatDateObject(excelDate) || String(value);
+  }
+
+  if (value instanceof Date) {
+    return formatDateObject(value);
+  }
+
+  const str = value.toString().trim();
+  if (!str) {
+    return "";
+  }
+
+  const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoMatch) {
+    const [, yyyy, mm, dd] = isoMatch;
+    return `${dd.padStart(2, "0")}-${mm.padStart(2, "0")}-${yyyy}`;
+  }
+
+  const dayFirstMatch = str.match(/^([0-3]?\d)[-\/.]([0-1]?\d)[-\/.](\d{2,4})$/);
+  if (dayFirstMatch) {
+    let [, dd, mm, yy] = dayFirstMatch;
+    dd = dd.padStart(2, "0");
+    mm = mm.padStart(2, "0");
+    if (yy.length === 2) {
+      const numericYear = parseInt(yy, 10);
+      yy = numericYear >= 50 ? `19${yy}` : `20${yy}`;
+    }
+    return `${dd}-${mm}-${yy}`;
+  }
+
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return formatDateObject(parsed);
+  }
+
+  return str;
+};
+
+const excelSerialToDDMMYYYY = (serial) => {
+  if (typeof serial !== "number") {
+    return toDDMMYYYY(serial);
+  }
+  const millis = (serial - 25569) * 86400 * 1000;
+  const date = new Date(millis);
+  return formatDateObject(date) || String(serial);
+};
+
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const { addNotification } = useContext(NotificationsContext);
   const [file, setFile] = useState(null);
@@ -56,24 +141,6 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
     reader.readAsArrayBuffer(selectedFile);
   };
 
-  const toDDMMYYYY = (date) => {
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return date;
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    return `${dd}-${mm}-${yyyy}`;
-  };
-
-  const excelSerialToDDMMYYYY = (serial) => {
-    if (typeof serial !== "number") return serial;
-    // Excel date serial: days since 1899-12-30
-    const millis = (serial - 25569) * 86400 * 1000;
-    const date = new Date(millis);
-    if (isNaN(date.getTime())) return serial;
-    return toDDMMYYYY(date);
-  };
-
   const processExcelData = (jsonData) => {
     if (jsonData.length < 2) {
       setError("File must contain at least a header row and one data row");
@@ -111,10 +178,12 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
           case "assignee_email":
           case "email":
           case "assigned_to":
+          case "assigned_to_emails":
           case "assignedto":
           case "employee":
           case "employee_name":
-            task.assigned_to = value;
+            task.assigned_to_raw = value;
+            task.assigned_to_list = splitAssigneeInput(value);
             break;
           case "due_date":
           case "target_date":
@@ -126,8 +195,10 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                 : toDDMMYYYY(value);
             break;
           case "task_type":
+          case "task type":
           case "tasktype":
           case "type":
+          case "priority":
             task.priority = value;
             break;
           case "project":
@@ -148,16 +219,30 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         }
       });
 
+      const assignedList = task.assigned_to_list || [];
+      const assignedDisplay = assignedList.join(", ");
+
       return {
         ...task,
+        assigned_to: assignedDisplay || task.assigned_to_raw || "",
+        assigned_to_display: assignedDisplay || task.assigned_to_raw || "",
         rowIndex: index + 2, // Excel row number (1-based, +1 for header)
-        isValid: validateTask(task),
+        isValid: validateTask({
+          ...task,
+          assigned_to_list: assignedList,
+          due_date: task.due_date,
+        }),
       };
     });
   };
 
   const validateTask = (task) => {
-    return task.title && task.assigned_to && task.due_date;
+    return (
+      Boolean(task.title) &&
+      Array.isArray(task.assigned_to_list) &&
+      task.assigned_to_list.length > 0 &&
+      Boolean(task.due_date)
+    );
   };
 
   const handleUpload = async () => {
@@ -259,9 +344,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       [
         "Title",
         "Description",
-        "Assigned_Email", // Use assignee email for precise matching
+        "Assigned_To_Emails (comma separated)",
         "Target_Date (DD-MM-YYYY)",
-        "Task_Type",
+        "Priority",
         "Project",
         "Department",
         "Status",
@@ -270,9 +355,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       [
         "Sample Task 1",
         "This is a sample task description",
-        "johndoe@example.com",
-        "2024-01-15",
-        "Development",
+        "johndoe@example.com, anita.sharma@vmart.co.in",
+        "15-01-2024",
+        "High",
         "Project A",
         "IT",
         "Pending",
@@ -282,8 +367,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         "Sample Task 2",
         "Another sample task",
         "janesmith@example.com",
-        "2024-01-20",
-        "Design",
+        "25/01/2024",
+        "Medium",
         "Project B",
         "Design",
         "Planned",
@@ -337,7 +422,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                 📥 Download Template
               </button>
               <p className="template-hint">
-                Use our template to ensure correct format
+                Use our template to ensure correct format. Separate multiple
+                assignee emails with commas and enter target dates as
+                DD-MM-YYYY (or ISO YYYY-MM-DD).
               </p>
             </div>
           </div>
@@ -354,8 +441,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                     <tr>
                       <th>Row</th>
                       <th>Title</th>
-                      <th>Assigned To</th>
-                      <th>Target Date</th>
+                      <th>Assigned To (comma separated)</th>
+                      <th>Target Date (DD-MM-YYYY)</th>
                       <th>Status</th>
                       <th>Valid</th>
                     </tr>
