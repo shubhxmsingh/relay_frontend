@@ -393,6 +393,49 @@ const YesNo = () => {
     }
   };
 
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm('Delete this Yes/No item? This cannot be undone.');
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(getApiUrl(`api/yesno/${id}`), {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || data.success === false) {
+        throw new Error(data.message || `Failed with status ${response.status}`);
+      }
+
+      setYesNoList((prev) => prev.filter((item) => item.id !== id));
+      if (editingPlannedId === id) {
+        setEditingPlannedId(null);
+        setEditingPlannedTimes({ from: '', to: '' });
+      }
+      if (editingExecutionId === id) {
+        setEditingExecutionId(null);
+        setEditingExecutionData({
+          actualSubject: '',
+          actualFromTime: '',
+          actualToTime: '',
+          plannedQty: '',
+          actualQty: '',
+          marks: '',
+          yesStatus: false,
+          noStatus: false,
+        });
+      }
+
+      alert('Yes/No deleted successfully.');
+    } catch (err) {
+      console.error('Error deleting Yes/No:', err);
+      alert(err.message || 'Failed to delete Yes/No item');
+    }
+  };
+
   // Execution: Save execution data
   const handleSaveExecution = async (id) => {
     try {
@@ -639,7 +682,11 @@ const YesNo = () => {
                             >
                               ✏️
                             </button>
-                            <button className="yn-action-delete" title="Delete">
+                            <button
+                              className="yn-action-delete"
+                              title="Delete"
+                              onClick={() => handleDelete(item.id)}
+                            >
                               🗑️
                             </button>
                           </>
