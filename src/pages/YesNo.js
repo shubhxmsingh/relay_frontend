@@ -186,7 +186,21 @@ const YesNo = () => {
     if (tab === 'planning' || tab === 'execution') setActiveTab(tab);
   }, [location.search]);
 
-  const frequencyMap = yesNoList.reduce(
+  // Filter for today's items first, then apply frequency and search filters
+  const todayItems = filterForToday(yesNoList);
+
+  // Get current date string
+  const todayStr = getTodayDateString();
+  const todayDisplayLabel = formatDateForDisplay(todayStr);
+
+  // Separate today's items and past items
+  const currentDateItems = todayItems.filter((item) => {
+    if (!item.occurrenceDate) return !item.isRecurring;
+    const itemDateStr = toLocalDateKey(item.occurrenceDate);
+    return itemDateStr === todayStr;
+  });
+
+  const frequencyMap = currentDateItems.reduce(
     (acc, item) => {
       const freq = (item.frequency || '').trim();
       if (freq) {
@@ -206,20 +220,6 @@ const YesNo = () => {
     { label: 'Quarterly', count: frequencyMap.Quarterly || 0, color: '#ec4899' },
     { label: 'Yearly', count: frequencyMap.Yearly || 0, color: '#9ca3af' },
   ];
-
-  // Filter for today's items first, then apply frequency and search filters
-  const todayItems = filterForToday(yesNoList);
-
-  // Get current date string
-  const todayStr = getTodayDateString();
-  const todayDisplayLabel = formatDateForDisplay(todayStr);
-
-  // Separate today's items and past items
-  const currentDateItems = todayItems.filter((item) => {
-    if (!item.occurrenceDate) return !item.isRecurring;
-    const itemDateStr = toLocalDateKey(item.occurrenceDate);
-    return itemDateStr === todayStr;
-  });
 
   const pastItems = yesNoList.filter((item) => {
     if (!item.occurrenceDate) return false;

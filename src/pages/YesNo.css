@@ -107,33 +107,36 @@
 
 .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
   border: none;
-  border-radius: 6px;
-  padding: clamp(6px, 1vw, 16px) clamp(10px, 1.5vw, 16px);
-  font-size: clamp(0.7rem, 1vw, 0.85rem);
+  border-radius: 5px;
+  padding: clamp(5px, 0.7vw, 10px) clamp(10px, 1.1vw, 14px);
+  font-size: clamp(0.68rem, 0.85vw, 0.8rem);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 @media (max-width: 1024px) {
-  .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
-    padding: 8px 14px;
-    font-size: 0.8rem;
-  }
-}
-
-@media (max-width: 768px) {
   .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
     padding: 7px 12px;
     font-size: 0.75rem;
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
     padding: 6px 10px;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .yesno-btn-bulk, .yesno-btn-create, .yesno-btn-export {
+    padding: 5px 9px;
+    font-size: 0.68rem;
   }
 }
 

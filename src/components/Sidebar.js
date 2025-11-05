@@ -8,6 +8,7 @@ import {
   FaFolderOpen,
   FaProjectDiagram,
   FaUsers,
+  FaUserShield,
   FaBars,
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -22,7 +23,7 @@ const sidebarLinks = [
   { icon: <FaFolderOpen />, label: "Deputed Task" },
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
-  { icon: <FaUsers />, label: "Roles" },
+  { icon: <FaUserShield />, label: "Roles" },
   { icon: <FaRegFileAlt />, label: "Yes/No" },
 ];
 
