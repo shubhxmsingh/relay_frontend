@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
@@ -21,7 +27,7 @@ const EditTaskModal = ({
   const [projectName, setProjectName] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [selectedAssignees, setSelectedAssignees] = useState([]);
   const [status, setStatus] = useState("Pending");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +37,33 @@ const EditTaskModal = ({
   const [projects, setProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
+
+  const extractAssigneeIds = useCallback((incomingTask) => {
+    if (!incomingTask) return [];
+    const ids = new Set();
+
+    if (Array.isArray(incomingTask.assignees)) {
+      incomingTask.assignees.forEach((assignee) => {
+        const candidate =
+          assignee?.userId ??
+          assignee?.user_id ??
+          assignee?.assigned_to ??
+          assignee?.id;
+        if (candidate !== null && candidate !== undefined) {
+          ids.add(String(candidate));
+        }
+      });
+    }
+
+    if (
+      incomingTask.assigned_to !== null &&
+      incomingTask.assigned_to !== undefined
+    ) {
+      ids.add(String(incomingTask.assigned_to));
+    }
+
+    return Array.from(ids);
+  }, []);
 
   useEffect(() => {
     if (task) {
@@ -62,11 +95,7 @@ const EditTaskModal = ({
         task.due_date ? new Date(task.due_date).toISOString().split("T")[0] : ""
       );
       setDescription(task.description || "");
-      setSelectedEmployee(
-        task.assigned_to !== null && task.assigned_to !== undefined
-          ? String(task.assigned_to)
-          : ""
-      );
+      setSelectedAssignees(extractAssigneeIds(task));
       setStatus(task.status || "Pending");
       setError("");
     } else {
@@ -76,11 +105,11 @@ const EditTaskModal = ({
       setProjectName("");
       setTargetDate("");
       setDescription("");
-      setSelectedEmployee("");
+      setSelectedAssignees([]);
       setStatus("Pending");
       setError("");
     }
-  }, [task]);
+  }, [extractAssigneeIds, task]);
 
   useEffect(() => {
     if (open) {
@@ -211,10 +240,19 @@ const EditTaskModal = ({
       const currentUserIdLocal = currentUser?.userId || currentUser?.id;
       const effectiveUserId = currentUserId || currentUserIdLocal;
       const isAssignee =
-        task && String(task.assigned_to) === String(effectiveUserId);
-      const normalizedAssignedTo = selectedEmployee
-        ? selectedEmployee
-        : task?.assigned_to || null;
+        task &&
+        effectiveUserId &&
+        selectedAssignees.some(
+          (assigneeId) => String(assigneeId) === String(effectiveUserId)
+        );
+      const normalizedAssignees = selectedAssignees.filter(Boolean);
+      if (normalizedAssignees.length === 0) {
+        setError("Please select at least one assignee.");
+        setLoading(false);
+        return;
+      }
+
+      const normalizedAssignedTo = normalizedAssignees[0] || null;
       const normalizedProjectId = projectId || null;
 
       const requestBody = {
@@ -224,6 +262,8 @@ const EditTaskModal = ({
         due_date: targetDate,
         description,
         assigned_to: normalizedAssignedTo || null,
+        assignees: normalizedAssignees,
+        group_id: task?.group_id || null,
         // Only assignee can change status; editors cannot
         status: isAssignee ? status : previousStatus,
         department_id: null,
@@ -276,11 +316,58 @@ const EditTaskModal = ({
   const employeeOptions = useMemo(
     () =>
       employeeList.map((emp) => ({
-        value: emp.id,
+        value: String(emp.id),
         label: `${emp.FirstName} ${emp.LastName} (${emp.email})`,
       })),
     [employeeList]
   );
+
+  const fallbackAssigneeLabels = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(task?.assignees)) {
+      task.assignees.forEach((assignee) => {
+        const id =
+          assignee?.userId ??
+          assignee?.user_id ??
+          assignee?.assigned_to ??
+          assignee?.id;
+        if (id !== null && id !== undefined) {
+          const labelCandidate =
+            assignee?.name ||
+            `${assignee?.FirstName || assignee?.first_name || ""} ${
+              assignee?.LastName || assignee?.last_name || ""
+            }`.trim() ||
+            assignee?.email ||
+            `User ${id}`;
+          map.set(String(id), labelCandidate);
+        }
+      });
+    }
+    if (task?.assigned_to !== null && task?.assigned_to !== undefined) {
+      const fallbackLabel =
+        task?.assignee_name ||
+        `${task?.FirstName || ""} ${task?.LastName || ""}`.trim() ||
+        task?.email ||
+        `User ${task.assigned_to}`;
+      map.set(String(task.assigned_to), fallbackLabel);
+    }
+    return map;
+  }, [task]);
+
+  const selectedAssigneeOptions = useMemo(() => {
+    const optionMap = new Map(
+      employeeOptions.map((option) => [String(option.value), option])
+    );
+
+    return selectedAssignees.map((assigneeId) => {
+      const key = String(assigneeId);
+      if (optionMap.has(key)) {
+        return optionMap.get(key);
+      }
+      const label = fallbackAssigneeLabels.get(key) || `User ${key}`;
+      return { value: key, label };
+    });
+  }, [employeeOptions, fallbackAssigneeLabels, selectedAssignees]);
 
   const projectOptions = useMemo(() => {
     const base = Array.isArray(projects)
@@ -305,7 +392,7 @@ const EditTaskModal = ({
     { value: "Planned", label: "Planned" },
     { value: "WIP", label: "WIP" },
     { value: "Completed", label: "Completed" },
-  { value: "Revalidate", label: "Revalidate" },
+    { value: "Revalidate", label: "Revalidate" },
     { value: "Delegated", label: "Delegated" },
     { value: "Reopen", label: "Reopen" },
   ];
@@ -432,23 +519,27 @@ const EditTaskModal = ({
                   className="react-select-container"
                   classNamePrefix="react-select"
                   options={employeeOptions}
-                  value={
-                    employeeOptions.find(
-                      (opt) => String(opt.value) === selectedEmployee
-                    ) || null
-                  }
-                  onChange={(option) =>
-                    setSelectedEmployee(
-                      option && option.value != null ? String(option.value) : ""
-                    )
-                  }
+                  value={selectedAssigneeOptions}
+                  onChange={(options) => {
+                    if (!options) {
+                      setSelectedAssignees([]);
+                      return;
+                    }
+                    const next = Array.isArray(options)
+                      ? options.map((option) => String(option.value))
+                      : [];
+                    setSelectedAssignees(next);
+                  }}
                   isLoading={loadingEmployees}
                   placeholder={
                     loadingEmployees
                       ? "Loading employees..."
-                      : "Select or search employee..."
+                      : "Select one or more employees..."
                   }
-                  isClearable
+                  isMulti
+                  closeMenuOnSelect={false}
+                  hideSelectedOptions={false}
+                  noOptionsMessage={() => "No employees found"}
                   styles={{
                     container: (base) => ({
                       ...base,
