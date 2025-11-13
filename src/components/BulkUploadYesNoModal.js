@@ -220,7 +220,7 @@ const BulkUploadYesNoModal = ({ open, onClose, onBulkUploadSuccess }) => {
 
       if (response.ok) {
         if (result.createdCount > 0) {
-          const successMsg = `✅ Successfully created ${result.createdCount} Yes/No item(s)${
+          const successMsg = `✅ Successfully created ${result.createdCount} Daily Checklist item(s)${
             result.errorCount > 0
               ? ` (⚠️ ${result.errorCount} error(s) occurred)`
               : ""
@@ -233,8 +233,10 @@ const BulkUploadYesNoModal = ({ open, onClose, onBulkUploadSuccess }) => {
             addNotification({
               type: "yesno_created",
               title: "Bulk upload complete",
-              message: `${result.createdCount} Yes/No item(s) created${
-                result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ""
+              message: `${result.createdCount} Daily Checklist item(s) created${
+                result.errorCount > 0
+                  ? `, ${result.errorCount} error(s)`
+                  : ""
               }.`,
               meta: { created: result.createdCount, errors: result.errorCount },
             });

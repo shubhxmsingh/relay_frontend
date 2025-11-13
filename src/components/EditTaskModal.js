@@ -305,7 +305,7 @@ const EditTaskModal = ({
     { value: "Planned", label: "Planned" },
     { value: "WIP", label: "WIP" },
     { value: "Completed", label: "Completed" },
-    { value: "Overaging", label: "Overaging" },
+  { value: "Revalidate", label: "Revalidate" },
     { value: "Delegated", label: "Delegated" },
     { value: "Reopen", label: "Reopen" },
   ];

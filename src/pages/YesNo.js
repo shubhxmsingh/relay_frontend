@@ -93,7 +93,7 @@ const YesNo = () => {
     }
   };
 
-  // Filter Yes/No items for today (or specific date for recurring items)
+  // Filter Daily Checklist items for today (or specific date for recurring items)
   const filterForToday = (items) => {
     const todayStr = getTodayDateString();
     return items.filter((item) => {
@@ -214,7 +214,7 @@ const YesNo = () => {
     };
   }, []);
 
-  // Fetch Yes/No list from backend
+  // Fetch Daily Checklist list from backend
   const fetchYesNoList = async () => {
     setLoading(true);
     setError(null);
@@ -233,10 +233,10 @@ const YesNo = () => {
       if (data.success) {
         setYesNoList(data.data || []);
       } else {
-        setError(data.message || 'Failed to fetch Yes/No list');
+  setError(data.message || 'Failed to fetch Daily Checklist items');
       }
     } catch (err) {
-      console.error('Error fetching Yes/No list:', err);
+  console.error('Error fetching Daily Checklist items:', err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -524,7 +524,7 @@ const YesNo = () => {
   };
 
   const handleDelete = async (id) => {
-    const confirmed = window.confirm('Delete this Yes/No item? This cannot be undone.');
+  const confirmed = window.confirm('Delete this Daily Checklist item? This cannot be undone.');
     if (!confirmed) return;
 
     try {
@@ -559,10 +559,10 @@ const YesNo = () => {
         });
       }
 
-      alert('Yes/No deleted successfully.');
+  alert('Daily Checklist deleted successfully.');
     } catch (err) {
-      console.error('Error deleting Yes/No:', err);
-      alert(err.message || 'Failed to delete Yes/No item');
+  console.error('Error deleting Daily Checklist item:', err);
+  alert(err.message || 'Failed to delete Daily Checklist item');
     }
   };
 
@@ -651,7 +651,7 @@ const YesNo = () => {
       // Create a temporary anchor element and trigger download
       const link = document.createElement('a');
       link.href = url;
-      link.download = `YesNo_Export_${new Date().toISOString().split('T')[0]}.xlsx`;
+  link.download = `DailyChecklist_Export_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       
@@ -680,7 +680,7 @@ const YesNo = () => {
           <div className="yesno-planning-header">
             <div className="yesno-planning-header-left">
               <h1 className="yesno-planning-title">
-                (My Yes/No)
+                (My Daily Checklist)
                 {(() => {
                   const parts = [user.department, user.name]
                     .map((part) => (part || '').trim())
@@ -698,7 +698,7 @@ const YesNo = () => {
                 className="yesno-btn-create"
                 onClick={() => setShowCreateModal(true)}
               >
-                Create Yes/No
+                Create Daily Checklist
               </button>
               <button className="yesno-btn-export" onClick={handleExportData}>📊 Export Data</button>
             </div>
@@ -916,7 +916,7 @@ const YesNo = () => {
                 </div>
               </div>
               <button className="yn-exec-import-btn">
-                📥 Import Yes/No Request
+                📥 Import Daily Checklist
               </button>
               <button
                 className="yn-exec-share-btn"
@@ -1230,7 +1230,7 @@ const YesNo = () => {
         </div>
         )}
 
-          {/* Past Yes/No Section */}
+          {/* Past Daily Checklist Section */}
           {filteredPastList.length > 0 && (
             <>
               <div
@@ -1251,7 +1251,7 @@ const YesNo = () => {
               </div>
               {isPastExpanded && (
                 <div className="yn-exec-section" id="yn-past-section">
-                  <h3 className="yn-exec-section-title">Past Yes/No</h3>
+                  <h3 className="yn-exec-section-title">Past Daily Checklist</h3>
                   <div className="yn-exec-table-wrapper">
                     <table className="yn-exec-table">
                       <thead>
@@ -1404,7 +1404,7 @@ const YesNo = () => {
             </div>
             <div className="yn-remarks-body">
               <div className="yn-remarks-field">
-                <label>Remarks <span className="yn-required">(min. 50 characters required)</span></label>
+                <label>Remarks</label>
                 <textarea
                   className="yn-remarks-textarea"
                   placeholder="Add Remarks"
@@ -1425,10 +1425,6 @@ const YesNo = () => {
               <button
                 className="yn-remarks-submit"
                 onClick={() => {
-                  if (remarksData.remarks.length < 50) {
-                    alert('Please enter at least 50 characters');
-                    return;
-                  }
                   // Update the execution data with remarks
                   setEditingExecutionData({
                     ...editingExecutionData,

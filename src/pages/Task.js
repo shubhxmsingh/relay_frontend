@@ -18,7 +18,7 @@ const statusSummary = [
   { label: "Planned", color: "#4fc3f7" },
   { label: "WIP", color: "#ff9800" },
   { label: "Completed", color: "#4caf50" },
-  { label: "Overaging", color: "#f48fb1" },
+  { label: "Revalidate", color: "#f48fb1" },
   { label: "Delegated", color: "#ffb300" },
   { label: "Reopen", color: "#90a4ae" },
 ];
@@ -988,7 +988,7 @@ const Task = () => {
                               ? "#e8f5e8"
                               : remark.status === "Hold"
                               ? "#fff3cd"
-                              : remark.status === "Overaging"
+                              : remark.status === "Revalidate"
                               ? "#f8d7da"
                               : remark.status === "WIP"
                               ? "#d1ecf1"

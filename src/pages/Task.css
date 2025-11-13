@@ -367,7 +367,7 @@ html, body {
 .tab-planned { background: #4fc3f7; color: #fff; }
 .tab-wip { background: #ff9800; color: #fff; }
 .tab-completed { background: #4caf50; color: #fff; }
-.tab-overaging { background: #f48fb1; color: #fff; }
+.tab-revalidate { background: #f48fb1; color: #fff; }
 .tab-reopen { background: #90a4ae; color: #fff; }
 
 .task-table-section {

@@ -52,6 +52,7 @@
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   border: 1px solid #f0f0f0;
+  margin: 0 auto;
 }
 
 @keyframes slideInUp {
@@ -410,6 +411,121 @@
   color: #555;
   line-height: 1.4;
   margin: 0 0 0.5rem 0;
+
+/* Responsive layout adjustments */
+@media (max-width: 1024px) {
+  .modern-login-container {
+    flex-direction: column;
+    min-height: 100vh;
+    max-height: none;
+  }
+
+  .login-left-panel,
+  .login-right-panel {
+    height: auto;
+    max-height: none;
+    width: 100%;
+  }
+
+  .login-left-panel {
+    order: 1;
+    padding: 2rem 1.5rem 1.25rem;
+  }
+
+  .login-right-panel {
+    order: 2;
+    padding: 2rem 1.5rem 3rem;
+  }
+
+  .illustration-container {
+    max-width: 360px;
+  }
+}
+
+@media (max-width: 768px) {
+  .modern-login-container {
+    padding: 0 0 2rem;
+  }
+
+  .login-left-panel {
+    padding: 1.75rem 1.25rem 1rem;
+    align-items: flex-start;
+  }
+
+  .login-content {
+    max-width: 100%;
+    padding: 1.5rem;
+    box-shadow: none;
+    border: none;
+  }
+
+  .login-right-panel {
+    display: none;
+  }
+
+  .modern-title {
+    font-size: 1.1rem;
+  }
+
+  .modern-subtitle {
+    font-size: 0.85rem;
+  }
+
+  .form-options {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .login-right-panel {
+    padding: 0 1.25rem 2.5rem;
+  }
+
+  .modern-illustration {
+    max-width: 260px;
+  }
+
+  .illustration-overlay {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .modern-login-container {
+    background: linear-gradient(180deg, #e0eafc 0%, #ffffff 60%);
+  }
+
+  .login-left-panel {
+    padding: 1.5rem 1rem 0.5rem;
+    align-items: stretch;
+  }
+
+  .modern-login-form {
+    gap: 0.6rem;
+  }
+
+  .primary-btn,
+  .google-btn {
+    padding: 0.7rem 0.9rem;
+    font-size: 0.85rem;
+  }
+
+  .login-right-panel {
+    padding: 0 1rem 2rem;
+  }
+
+  .illustration-container {
+    max-width: 280px;
+  }
+
+  .feature-title {
+    font-size: 1rem;
+  }
+
+  .feature-description {
+    font-size: 0.8rem;
+  }
+}
   transition: all 0.3s ease;
 }
 

@@ -48,7 +48,7 @@ const MainTaskStatusChart = React.memo(({ data }) => (
       />
       <Area
         type="monotone"
-        dataKey="Overaging"
+        dataKey="Revalidate"
         stroke="#f7b6d2"
         fill="#fde6ef"
         fillOpacity={0.5}
@@ -273,7 +273,7 @@ const Dashboard = () => {
       Delegated: 0,
       WIP: 0,
       Completed: 0,
-      Overaging: 0,
+      Revalidate: 0,
     };
 
     filteredTasks.forEach((task) => {
@@ -298,8 +298,8 @@ const Dashboard = () => {
         color: "#4ad24a",
       },
       {
-        label: "Overaging",
-        value: statusCounts["Overaging"],
+        label: "Revalidate",
+        value: statusCounts["Revalidate"],
         color: "#f09be0",
       },
     ];
@@ -385,7 +385,7 @@ const Dashboard = () => {
         Delegated: 0,
         WIP: 0,
         Completed: 0,
-        Overaging: 0,
+        Revalidate: 0,
       };
 
       monthTasks.forEach((task) => {

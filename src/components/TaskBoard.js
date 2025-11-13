@@ -19,7 +19,7 @@ const statusCards = [
   { label: "WIP", color: "#ff9800" },
   { label: "Completed", color: "#4caf50" },
   { label: "Hold", color: "#b0bec5" },
-  { label: "Overaging", color: "#f48fb1" },
+  { label: "Revalidate", color: "#f48fb1" },
   { label: "Delegated", color: "#ffb300" },
   { label: "Reopen", color: "#90a4ae" },
 ];
@@ -1107,7 +1107,7 @@ const TaskBoard = () => {
                     { value: "WIP", label: "WIP" },
                     { value: "Completed", label: "Completed" },
                     { value: "Hold", label: "Hold" },
-                    { value: "Overaging", label: "Overaging" },
+                    { value: "Revalidate", label: "Revalidate" },
                     { value: "Delegated", label: "Delegated" },
                     { value: "Reopen", label: "Reopen" },
                   ]}

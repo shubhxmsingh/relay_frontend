@@ -24,7 +24,7 @@ const sidebarLinks = [
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
   { icon: <FaUserShield />, label: "Roles" },
-  { icon: <FaRegFileAlt />, label: "Yes/No" },
+  { icon: <FaRegFileAlt />, label: "Daily Checklist" },
 ];
 
 const getLinkPath = (label) => {
@@ -43,7 +43,7 @@ const getLinkPath = (label) => {
       return "/project";
     case "Roles":
       return "/roles";
-    case "Yes/No":
+    case "Daily Checklist":
       return "/yesno";
     default:
       return "";
@@ -52,10 +52,10 @@ const getLinkPath = (label) => {
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [yesNoSubmenuOpen, setYesNoSubmenuOpen] = useState(false);
+  const [dailyChecklistSubmenuOpen, setDailyChecklistSubmenuOpen] = useState(false);
   const userMenuRef = useRef(null);
   const dropdownRef = useRef(null);
-  const yesNoDropdownRef = useRef(null);
+  const dailyChecklistDropdownRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState({});
@@ -156,9 +156,9 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate("/project");
     } else if (label === "Roles") {
       navigate("/roles");
-    } else if (label === "Yes/No") {
-      // Toggle the Yes/No submenu dropdown
-      setYesNoSubmenuOpen((prev) => !prev);
+    } else if (label === "Daily Checklist") {
+      // Toggle the Daily Checklist submenu dropdown
+      setDailyChecklistSubmenuOpen((prev) => !prev);
       return; // Don't close sidebar yet
     }
     if (isMobile) {
@@ -251,13 +251,13 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
                   {sidebarOpen && (
                     <span className="sidebar-label">{link.label}</span>
                   )}
-                  {link.label === "Yes/No" && (
+                  {link.label === "Daily Checklist" && (
                     <span
                       style={{
                         marginLeft: "auto",
                         fontSize: "12px",
                         transition: "transform 0.2s",
-                        transform: yesNoSubmenuOpen ? "rotate(180deg)" : "rotate(0)",
+                        transform: dailyChecklistSubmenuOpen ? "rotate(180deg)" : "rotate(0)",
                       }}
                     >
                       ▼
@@ -265,10 +265,10 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
                   )}
                 </div>
 
-                {/* Yes/No Submenu Dropdown */}
-                {link.label === "Yes/No" && yesNoSubmenuOpen && sidebarOpen && (
+                {/* Daily Checklist Submenu Dropdown */}
+                {link.label === "Daily Checklist" && dailyChecklistSubmenuOpen && sidebarOpen && (
                   <div
-                    ref={yesNoDropdownRef}
+                    ref={dailyChecklistDropdownRef}
                     style={{
                       position: "relative",
                       left: "0",
@@ -288,7 +288,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
                     <button
                       onClick={() => {
                         navigate("/yesno?tab=planning");
-                        setYesNoSubmenuOpen(false);
+                        setDailyChecklistSubmenuOpen(false);
                         if (isMobile) setSidebarOpen(false);
                       }}
                       style={{
@@ -317,7 +317,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
                     <button
                       onClick={() => {
                         navigate("/yesno?tab=execution");
-                        setYesNoSubmenuOpen(false);
+                        setDailyChecklistSubmenuOpen(false);
                         if (isMobile) setSidebarOpen(false);
                       }}
                       style={{

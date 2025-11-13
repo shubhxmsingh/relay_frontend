@@ -181,7 +181,7 @@
 .taskboard-status-badge.Completed { background: #4caf50; }
 .taskboard-status-badge.WIP { background: #ff9800; }
 .taskboard-status-badge.Planned { background: #4fc3f7; }
-.taskboard-status-badge.Overaging { background: #f48fb1; }
+.taskboard-status-badge.Revalidate { background: #f48fb1; }
 .taskboard-status-badge.Delegated { background: #ffb300; }
 .taskboard-status-badge.Reopen { background: #90a4ae; }
 

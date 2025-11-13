@@ -4,15 +4,15 @@ import getApiUrl from '../utils/api';
 
 const initialForm = {
   name: '',
-  type: '',
-  location: '',
   department: '',
   kra: '',
   description: '',
-  budgetQty: '',
   frequency: '',
   file: null,
 };
+
+const DEFAULT_CHECKLIST_TYPE = 'Checklist';
+const DEFAULT_LOCATION = 'HEAD OFFICE';
 
 export default function CreateYesNoModal({ open, onClose, onSubmit, departments = [] }) {
   const [form, setForm] = useState(initialForm);
@@ -36,9 +36,7 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
 
   const validate = () => {
     const newErrors = {};
-    if (!form.name.trim()) newErrors.name = 'Yes/No Name is required';
-    if (!form.type.trim()) newErrors.type = 'Yes/No Type is required';
-    if (!form.location.trim()) newErrors.location = 'Location is required';
+    if (!form.name.trim()) newErrors.name = 'Daily Checklist Name is required';
     if (!form.department.trim()) newErrors.department = 'Department is required';
     if (!form.frequency.trim()) newErrors.frequency = 'Frequency is required';
 
@@ -55,12 +53,12 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
     try {
       const payload = {
         name: form.name.trim(),
-        type: form.type,
-        location: form.location,
+        type: DEFAULT_CHECKLIST_TYPE,
+        location: DEFAULT_LOCATION,
         department: form.department,
         kra: form.kra.trim() || null,
         description: form.description.trim() || null,
-        budgetQty: form.budgetQty ? Number(form.budgetQty) : null,
+        budgetQty: null,
         frequency: form.frequency,
       };
 
@@ -74,16 +72,16 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data?.success) {
-        throw new Error(data?.message || 'Failed to create Yes/No');
+  throw new Error(data?.message || 'Failed to create Daily Checklist');
       }
 
-      if (onSubmit) onSubmit(data?.data);
+  if (onSubmit) onSubmit(data?.data);
 
       setForm(initialForm);
       setErrors({});
       onClose();
     } catch (error) {
-      console.error('Error creating Yes/No:', error);
+  console.error('Error creating Daily Checklist:', error);
       setErrors({ submit: error.message });
     } finally {
       setLoading(false);
@@ -98,8 +96,8 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
         {/* Modal Header */}
         <div className="create-yesno-header">
           <div className="create-yesno-title-section">
-            <h2 className="create-yesno-title">Add Yes/No</h2>
-            <p className="create-yesno-subtitle">Add the required details for the new Yes/No</p>
+            <h2 className="create-yesno-title">Add Daily Checklist</h2>
+            <p className="create-yesno-subtitle">Add the required details for the new Daily Checklist</p>
           </div>
           <button className="create-yesno-close" onClick={onClose} type="button">
             ✕
@@ -112,15 +110,15 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
             <div className="create-yesno-error-banner">{errors.submit}</div>
           )}
 
-          {/* Yes/No Name - Full Width */}
+          {/* Daily Checklist Name - Full Width */}
           <div className="create-yesno-form-group">
             <label className="create-yesno-label">
-              Yes/No Name <span className="req">*</span>
+              Daily Checklist Name <span className="req">*</span>
             </label>
             <input
               type="text"
               name="name"
-              placeholder="Add Yes/No Name"
+              placeholder="Add Daily Checklist Name"
               value={form.name}
               onChange={handleChange}
               className={`create-yesno-input ${errors.name ? 'error' : ''}`}
@@ -128,60 +126,24 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
             {errors.name && <div className="create-yesno-error-text">{errors.name}</div>}
           </div>
 
-          {/* Row 1: Type, Location, Department */}
-          <div className="create-yesno-grid-3">
-            <div className="create-yesno-form-group">
-              <label className="create-yesno-label">
-                Yes/No Type <span className="req">*</span>
-              </label>
-              <select
-                name="type"
-                value={form.type}
-                onChange={handleChange}
-                className={`create-yesno-input ${errors.type ? 'error' : ''}`}
-              >
-                <option value="">Select Yes/No</option>
-                <option value="Type1">Type 1</option>
-                <option value="Type2">Type 2</option>
-              </select>
-              {errors.type && <div className="create-yesno-error-text">{errors.type}</div>}
-            </div>
-
-            <div className="create-yesno-form-group">
-              <label className="create-yesno-label">
-                Location <span className="req">*</span>
-              </label>
-              <select
-                name="location"
-                value={form.location}
-                onChange={handleChange}
-                className={`create-yesno-input ${errors.location ? 'error' : ''}`}
-              >
-                <option value="">Select Location</option>
-                <option value="HEAD OFFICE">HEAD OFFICE</option>
-              </select>
-              {errors.location && <div className="create-yesno-error-text">{errors.location}</div>}
-            </div>
-
-            <div className="create-yesno-form-group">
-              <label className="create-yesno-label">
-                Department <span className="req">*</span>
-              </label>
-              <select
-                name="department"
-                value={form.department}
-                onChange={handleChange}
-                className={`create-yesno-input ${errors.department ? 'error' : ''}`}
-              >
-                <option value="">Select Dep.</option>
-                {departments.map((dept) => (
-                  <option key={dept.id || dept.name} value={dept.name || dept.id}>
-                    {dept.name || dept.label}
-                  </option>
-                ))}
-              </select>
-              {errors.department && <div className="create-yesno-error-text">{errors.department}</div>}
-            </div>
+          <div className="create-yesno-form-group">
+            <label className="create-yesno-label">
+              Department <span className="req">*</span>
+            </label>
+            <select
+              name="department"
+              value={form.department}
+              onChange={handleChange}
+              className={`create-yesno-input ${errors.department ? 'error' : ''}`}
+            >
+              <option value="">Select Dep.</option>
+              {departments.map((dept) => (
+                <option key={dept.id || dept.name} value={dept.name || dept.id}>
+                  {dept.name || dept.label}
+                </option>
+              ))}
+            </select>
+            {errors.department && <div className="create-yesno-error-text">{errors.department}</div>}
           </div>
 
           {/* Add KRA - Full Width */}
@@ -210,39 +172,24 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
             />
           </div>
 
-          {/* Row 2: Budgeted Quantity, Frequency */}
-          <div className="create-yesno-grid-2">
-            <div className="create-yesno-form-group">
-              <label className="create-yesno-label">Budgeted Quantity</label>
-              <input
-                type="text"
-                name="budgetQty"
-                placeholder="Add Budgeted Quantity"
-                value={form.budgetQty}
-                onChange={handleChange}
-                className="create-yesno-input"
-              />
-            </div>
-
-            <div className="create-yesno-form-group">
-              <label className="create-yesno-label">
-                Frequency <span className="req">*</span>
-              </label>
-              <select
-                name="frequency"
-                value={form.frequency}
-                onChange={handleChange}
-                className={`create-yesno-input ${errors.frequency ? 'error' : ''}`}
-              >
-                <option value="">Select Frequency</option>
-                <option value="Daily">Daily</option>
-                <option value="Weekly">Weekly</option>
-                <option value="Monthly">Monthly</option>
-                <option value="Quarterly">Quarterly</option>
-                <option value="Yearly">Yearly</option>
-              </select>
-              {errors.frequency && <div className="create-yesno-error-text">{errors.frequency}</div>}
-            </div>
+          <div className="create-yesno-form-group">
+            <label className="create-yesno-label">
+              Frequency <span className="req">*</span>
+            </label>
+            <select
+              name="frequency"
+              value={form.frequency}
+              onChange={handleChange}
+              className={`create-yesno-input ${errors.frequency ? 'error' : ''}`}
+            >
+              <option value="">Select Frequency</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Quarterly">Quarterly</option>
+              <option value="Yearly">Yearly</option>
+            </select>
+            {errors.frequency && <div className="create-yesno-error-text">{errors.frequency}</div>}
           </div>
 
           {/* Choose File - Full Width */}
