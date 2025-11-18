@@ -28,6 +28,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("");
   const [project, setProject] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState(null);
@@ -167,6 +168,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setTitle("");
       setPriority("");
       setProject("");
+      setStartDate("");
       setTargetDate("");
       setDescription("");
       setFile(null);
@@ -304,6 +306,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     formData.append("title", title);
     formData.append("priority", priority);
     formData.append("project_id", project);
+    if (startDate) {
+      formData.append("start_date", startDate);
+    }
     formData.append("due_date", targetDate);
     formData.append("description", description);
 
@@ -601,6 +606,15 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       marginTop: "2px",
                     }),
                   }}
+                />
+              </label>
+              <label>
+                <span className="label-row">Start Date</span>
+                <input
+                  type="date"
+                  placeholder="Select a start date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
                 />
               </label>
               <label>

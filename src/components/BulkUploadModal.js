@@ -204,6 +204,14 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                 ? excelSerialToDDMMYYYY(value)
                 : toDDMMYYYY(value);
             break;
+          case "start_date":
+          case "startdate":
+          case "start_date_dd_mm_yyyy":
+            task.start_date =
+              typeof value === "number"
+                ? excelSerialToDDMMYYYY(value)
+                : toDDMMYYYY(value);
+            break;
           case "task_type":
           case "task type":
           case "tasktype":
@@ -236,6 +244,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         ...task,
         assigned_to: assignedDisplay || task.assigned_to_raw || "",
         assigned_to_display: assignedDisplay || task.assigned_to_raw || "",
+        start_date: task.start_date || "",
         rowIndex: index + 2, // Excel row number (1-based, +1 for header)
         isValid: validateTask({
           ...task,
@@ -356,6 +365,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         "Description",
         "Assigned_To_Emails (comma separated)",
         "Target_Date (DD-MM-YYYY)",
+        "Start_Date (DD-MM-YYYY)",
         "Priority",
         "Project",
         "Department",
@@ -367,6 +377,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         "This is a sample task description",
         "johndoe@example.com, anita.sharma@vmart.co.in",
         "15-01-2024",
+        "10-01-2024",
         "High",
         "Project A",
         "IT",
@@ -378,6 +389,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         "Another sample task",
         "janesmith@example.com",
         "25/01/2024",
+        "20/01/2024",
         "Medium",
         "Project B",
         "Design",
@@ -433,8 +445,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
               </button>
               <p className="template-hint">
                 Use our template to ensure correct format. Separate multiple
-                assignee emails with commas and enter target dates as
-                DD-MM-YYYY (or ISO YYYY-MM-DD).
+                assignee emails with commas and enter target/start dates as
+                DD-MM-YYYY (or ISO YYYY-MM-DD). Leave start date blank if you
+                only want a due date.
               </p>
             </div>
           </div>
@@ -452,6 +465,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                       <th>Row</th>
                       <th>Title</th>
                       <th>Assigned To (comma separated)</th>
+                      <th>Start Date (DD-MM-YYYY)</th>
                       <th>Target Date (DD-MM-YYYY)</th>
                       <th>Status</th>
                       <th>Valid</th>
@@ -466,6 +480,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                         <td>{task.rowIndex}</td>
                         <td>{task.title || "Missing"}</td>
                         <td>{task.assigned_to || "Missing"}</td>
+                        <td>{task.start_date || "—"}</td>
                         <td>{task.due_date || "Missing"}</td>
                         <td>{task.status || "Pending"}</td>
                         <td>

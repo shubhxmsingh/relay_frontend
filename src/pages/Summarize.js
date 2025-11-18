@@ -15,9 +15,27 @@ const columns = [
   "Delete",
 ];
 
-const calculateAgeingDisplay = (createdAt) => {
-  if (!createdAt) return "";
-  const diff = Math.max(0, Date.now() - new Date(createdAt).getTime());
+const normalizeToDate = (value) => {
+  if (value instanceof Date) return value;
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const date = new Date(isoReady);
+  return isNaN(date.getTime()) ? null : date;
+};
+
+const resolveAgeingAnchor = (createdAt, startDate) => {
+  const start = normalizeToDate(startDate);
+  if (start) {
+    return start;
+  }
+  return normalizeToDate(createdAt);
+};
+
+const calculateAgeingDisplay = (createdAt, startDate) => {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return "";
+  const diff = Math.max(0, Date.now() - anchor.getTime());
   const mins = Math.floor(diff / 60000);
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
@@ -340,7 +358,10 @@ const Summarize = () => {
                         )}
                       </td>
                       <td>{t.title || "—"}</td>
-                      <td>{calculateAgeingDisplay(t.created_at) || "—"}</td>
+                      <td>
+                        {calculateAgeingDisplay(t.created_at, t.start_date) ||
+                          "—"}
+                      </td>
                       <td>
                         {`${t.GivenByFirstName || ""} ${
                           t.GivenByLastName || ""

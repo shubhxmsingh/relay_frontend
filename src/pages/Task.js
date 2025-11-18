@@ -23,22 +23,71 @@ const statusSummary = [
   { label: "Reopen", color: "#90a4ae" },
 ];
 
-function calculateAgeingDisplay(createdAt) {
-  if (!createdAt) return "";
+const priorityFilterOptions = [
+  { value: "important", label: "Important" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
 
-  const toDate = (value) => {
-    if (value instanceof Date) return value;
-    const raw = String(value || "").trim();
-    if (!raw) return null;
-    const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
-    const date = new Date(isoReady);
-    return isNaN(date.getTime()) ? null : date;
-  };
+const ageingFilterOptions = [
+  { value: "lt1d", label: "Under 1 day", minMinutes: 0, maxMinutes: 1440 },
+  {
+    value: "1to3d",
+    label: "1 - 3 days",
+    minMinutes: 1440,
+    maxMinutes: 4320,
+  },
+  {
+    value: "3to7d",
+    label: "3 - 7 days",
+    minMinutes: 4320,
+    maxMinutes: 10080,
+  },
+  {
+    value: "7to30d",
+    label: "7 - 30 days",
+    minMinutes: 10080,
+    maxMinutes: 43200,
+  },
+  {
+    value: "gt30d",
+    label: "30+ days",
+    minMinutes: 43200,
+    maxMinutes: Number.POSITIVE_INFINITY,
+  },
+];
 
-  const createdDate = toDate(createdAt);
-  if (!createdDate) return "";
+function normalizeToDate(value) {
+  if (value instanceof Date) return value;
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const date = new Date(isoReady);
+  return isNaN(date.getTime()) ? null : date;
+}
 
-  let ms = Date.now() - createdDate.getTime();
+function resolveAgeingAnchor(createdAt, startDate) {
+  const start = normalizeToDate(startDate);
+  if (start) {
+    return start;
+  }
+  return normalizeToDate(createdAt);
+}
+
+function calculateAgeingMinutes(createdAt, startDate) {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return null;
+  const diff = Date.now() - anchor.getTime();
+  const safeDiff = diff < 0 ? 0 : diff;
+  return Math.floor(safeDiff / 60000);
+}
+
+function calculateAgeingDisplay(createdAt, _status, startDate) {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return "";
+
+  let ms = Date.now() - anchor.getTime();
   if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
@@ -100,6 +149,7 @@ function aggregateTasksByGroup(tasks) {
         primaryTaskId: task?.id ?? null,
         assignees: [],
         allTaskIds: [],
+        start_date: task?.start_date || null,
       });
       order.push(key);
     }
@@ -118,6 +168,7 @@ function aggregateTasksByGroup(tasks) {
       priority: task?.priority || "",
       due_date: task?.due_date || null,
       created_at: task?.created_at || null,
+      start_date: task?.start_date || null,
     });
 
     entry.allTaskIds.push(task?.id ?? null);
@@ -135,6 +186,18 @@ function aggregateTasksByGroup(tasks) {
       (!entry.due_date || new Date(task.due_date) > new Date(entry.due_date))
     ) {
       entry.due_date = task.due_date;
+    }
+
+    if (task?.start_date) {
+      if (!entry.start_date) {
+        entry.start_date = task.start_date;
+      } else {
+        const taskStart = normalizeToDate(task.start_date);
+        const entryStart = normalizeToDate(entry.start_date);
+        if (taskStart && entryStart && taskStart < entryStart) {
+          entry.start_date = task.start_date;
+        }
+      }
     }
 
     if (!entry.priority) {
@@ -240,6 +303,8 @@ const Task = () => {
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [selectedAgeingRange, setSelectedAgeingRange] = useState("");
+  const [selectedPriority, setSelectedPriority] = useState("");
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -469,12 +534,48 @@ const Task = () => {
       });
     }
 
+    if (selectedPriority) {
+      const targetPriority = norm(selectedPriority);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => norm(assignee.priority) === targetPriority
+          );
+        }
+        return norm(task.priority) === targetPriority;
+      });
+    }
+
+    if (selectedAgeingRange) {
+      const range = ageingFilterOptions.find(
+        (option) => option.value === selectedAgeingRange
+      );
+      if (range) {
+        filtered = filtered.filter((task) => {
+          const minutes = calculateAgeingMinutes(
+            task.created_at,
+            task.start_date
+          );
+          if (minutes === null) return false;
+          return (
+            minutes >= (range.minMinutes || 0) &&
+            minutes <
+              (Number.isFinite(range.maxMinutes)
+                ? range.maxMinutes
+                : Number.POSITIVE_INFINITY)
+          );
+        });
+      }
+    }
+
     setFilteredTasks(filtered);
   }, [
     tasks,
     selectedStatus,
     selectedDepartment,
     selectedEmployee,
+    selectedPriority,
+    selectedAgeingRange,
     allEmployees,
   ]);
 
@@ -531,6 +632,8 @@ const Task = () => {
   const handleReset = () => {
     setSelectedDepartment("");
     setSelectedEmployee("");
+    setSelectedAgeingRange("");
+    setSelectedPriority("");
     setFilteredEmployees(allEmployees);
     setFilteredTasks(tasks);
   };
@@ -747,7 +850,7 @@ const Task = () => {
       task.title || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.priority || "",
-      calculateAgeingDisplay(task.created_at, task.status),
+      calculateAgeingDisplay(task.created_at, task.status, task.start_date),
       task.status || "",
       (task.displayGivenToName ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim()),
@@ -785,7 +888,11 @@ const Task = () => {
           ? new Date(task.due_date).toLocaleDateString()
           : "",
         Priority: task.priority || "",
-        Ageing: calculateAgeingDisplay(task.created_at, task.status),
+        Ageing: calculateAgeingDisplay(
+          task.created_at,
+          task.status,
+          task.start_date
+        ),
         Status: task.status || "",
         "Given To Name":
           task.displayGivenToName ||
@@ -1082,6 +1189,30 @@ const Task = () => {
               {filteredEmployees.map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.FirstName} {emp.LastName}
+                </option>
+              ))}
+            </select>
+            <select
+              className="task-filter-select"
+              value={selectedAgeingRange}
+              onChange={(e) => setSelectedAgeingRange(e.target.value)}
+            >
+              <option value="">Ageing (All)</option>
+              {ageingFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="task-filter-select"
+              value={selectedPriority}
+              onChange={(e) => setSelectedPriority(e.target.value)}
+            >
+              <option value="">Priority (All)</option>
+              {priorityFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -1436,7 +1567,11 @@ const Task = () => {
                     <td>{formatDate(task.due_date)}</td>
                     <td>{task.priority || ""}</td>
                     <td>
-                      {calculateAgeingDisplay(task.created_at, task.status)}
+                      {calculateAgeingDisplay(
+                        task.created_at,
+                        task.status,
+                        task.start_date
+                      )}
                     </td>
                     <td>
                       <span className={`taskboard-status-badge ${task.status}`}>

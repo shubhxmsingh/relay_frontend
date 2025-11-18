@@ -540,7 +540,14 @@ const YesNo = () => {
         throw new Error(data.message || `Failed with status ${response.status}`);
       }
 
-      setYesNoList((prev) => prev.filter((item) => item.id !== id));
+      const deletedGroupId = data.recurrenceGroupId;
+      setYesNoList((prev) =>
+        prev.filter((item) =>
+          deletedGroupId
+            ? item.recurrenceGroupId !== deletedGroupId
+            : item.id !== id
+        )
+      );
       if (editingPlannedId === id) {
         setEditingPlannedId(null);
         setEditingPlannedTimes({ from: '', to: '' });
@@ -746,7 +753,6 @@ const YesNo = () => {
                     Planned
                   </th>
                   <th>Location</th>
-                  <th>Type</th>
                   <th>F</th>
                   <th>Day</th>
                   <th>Action</th>
@@ -790,7 +796,6 @@ const YesNo = () => {
                         )}
                       </td>
                       <td className="yn-location">{item.location || 'HEAD OFFICE'}</td>
-                      <td className="yn-type">{item.type || 'Reg'}</td>
                       <td className="yn-frequency">
                         <span className="yn-freq-badge">
                           {item.frequency ? item.frequency.charAt(0) : 'D'}
@@ -849,7 +854,7 @@ const YesNo = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="10" className="yn-no-data">
+                    <td colSpan="9" className="yn-no-data">
                       No data available
                     </td>
                   </tr>
@@ -966,22 +971,21 @@ const YesNo = () => {
                     <th>F</th>
                     <th colSpan="2">Planned Time</th>
                     <th colSpan="2">Actual Time</th>
-                    <th colSpan="3">Qty</th>
                     <th>Remarks</th>
                     <th>Action</th>
                   </tr>
                   <tr>
                     {showDepartment && <th></th>}
                     {showLocation && <th></th>}
-                    <th colSpan="3"></th>
+                    <th></th>
+                    <th></th>
+                    <th></th>
                     <th>From time</th>
                     <th>To time</th>
                     <th>From time</th>
                     <th>To time</th>
-                    <th>P</th>
-                    <th>A</th>
-                    <th>Diff</th>
-                    <th colSpan="2"></th>
+                    <th></th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1061,41 +1065,6 @@ const YesNo = () => {
                           <span>{item.actualToTime || '--:--'}</span>
                         )}
                       </td>
-                      <td className="yn-exec-qty">
-                        {editingExecutionId === item.id ? (
-                          <input
-                            type="number"
-                            placeholder="Planned"
-                            value={editingExecutionData.plannedQty}
-                            onChange={(e) =>
-                              setEditingExecutionData({
-                                ...editingExecutionData,
-                                plannedQty: e.target.value,
-                              })
-                            }
-                          />
-                        ) : (
-                          item.plannedQty || '-'
-                        )}
-                      </td>
-                      <td className="yn-exec-qty">
-                        {editingExecutionId === item.id ? (
-                          <input
-                            type="number"
-                            placeholder="Actual"
-                            value={editingExecutionData.actualQty}
-                            onChange={(e) =>
-                              setEditingExecutionData({
-                                ...editingExecutionData,
-                                actualQty: e.target.value,
-                              })
-                            }
-                          />
-                        ) : (
-                          item.actualQty || '-'
-                        )}
-                      </td>
-                      <td className="yn-exec-qty">{item.qtyDifference || '-'}</td>
                       <td className="yn-exec-marks">
                         {editingExecutionId === item.id ? (
                           <input
@@ -1219,7 +1188,7 @@ const YesNo = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="15" className="yn-no-data">
+                    <td colSpan="12" className="yn-no-data">
                       No data available for today
                     </td>
                   </tr>
@@ -1263,22 +1232,21 @@ const YesNo = () => {
                           <th>F</th>
                           <th colSpan="2">Planned Time</th>
                           <th colSpan="2">Actual Time</th>
-                          <th colSpan="3">Qty</th>
                           <th>Marks</th>
                           <th>Action</th>
                         </tr>
                         <tr>
                           {showDepartment && <th></th>}
                           {showLocation && <th></th>}
-                          <th colSpan="3"></th>
+                          <th></th>
+                          <th></th>
+                          <th></th>
                           <th>From time</th>
                           <th>To time</th>
                           <th>From time</th>
                           <th>To time</th>
-                          <th>P</th>
-                          <th>A</th>
-                          <th>Diff</th>
-                          <th colSpan="2"></th>
+                          <th></th>
+                          <th></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1329,9 +1297,6 @@ const YesNo = () => {
                             <td className="yn-exec-actual-input">
                               <span>{item.actualToTime || '--:--'}</span>
                             </td>
-                            <td className="yn-exec-qty">{item.plannedQty || '-'}</td>
-                            <td className="yn-exec-qty">{item.actualQty || '-'}</td>
-                            <td className="yn-exec-qty">{item.qtyDifference || '-'}</td>
                             <td className="yn-exec-marks">{item.marks || '-'}</td>
                             <td className="yn-exec-action">
                               <span>{item.yesStatus ? '✓ Yes' : item.noStatus ? '✗ No' : '-'}</span>

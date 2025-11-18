@@ -18,7 +18,7 @@ import getApiUrl from "../utils/api";
 
 const sidebarLinks = [
   { icon: <FaThLarge />, label: "Dashboard" },
-  { icon: <FaRegFileAlt />, label: "Summarize" },
+  // { icon: <FaRegFileAlt />, label: "Summarize" },
   { icon: <FaTasks />, label: "My Task" },
   { icon: <FaFolderOpen />, label: "Deputed Task" },
   { icon: <FaProjectDiagram />, label: "Project" },
@@ -31,8 +31,8 @@ const getLinkPath = (label) => {
   switch (label) {
     case "Dashboard":
       return "/dashboard";
-    case "Summarize":
-      return "/summarize";
+    // case "Summarize":
+    //   return "/summarize";
     case "My Task":
       return "/mytask";
     case "Deputed Task":
@@ -144,8 +144,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const handleLinkClick = (label) => {
     if (label === "Dashboard") {
       navigate("/dashboard");
-    } else if (label === "Summarize") {
-      navigate("/summarize");
+    // } else if (label === "Summarize") {
+    //   navigate("/summarize");
     } else if (label === "My Task") {
       navigate("/mytask");
     } else if (label === "Deputed Task") {

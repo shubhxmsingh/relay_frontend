@@ -362,7 +362,11 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
       label: "Project",
       value: rawTask?.project?.name || rawTask?.project_name || "N/A",
     },
-    { key: "kpi", label: "KPI", value: rawTask?.kpi || "-" },
+    {
+      key: "startDate",
+      label: "Start Date",
+      value: rawTask?.start_date ? formatDate(rawTask.start_date) : "-",
+    },
     {
       key: "createdAt",
       label: "Created At",

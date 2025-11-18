@@ -24,22 +24,28 @@ const statusCards = [
   { label: "Reopen", color: "#90a4ae" },
 ];
 
-function calculateAgeingDisplay(createdAt) {
-  if (!createdAt) return "";
+function toDate(value) {
+  if (value instanceof Date) return value;
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const date = new Date(isoReady);
+  return isNaN(date.getTime()) ? null : date;
+}
 
-  const toDate = (value) => {
-    if (value instanceof Date) return value;
-    const raw = String(value || "").trim();
-    if (!raw) return null;
-    const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
-    const date = new Date(isoReady);
-    return isNaN(date.getTime()) ? null : date;
-  };
+function resolveAgeingAnchor(createdAt, startDate) {
+  const start = toDate(startDate);
+  if (start) {
+    return start;
+  }
+  return toDate(createdAt);
+}
 
-  const createdDate = toDate(createdAt);
-  if (!createdDate) return "";
+function calculateAgeingDisplay(createdAt, startDate) {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return "";
 
-  let ms = Date.now() - createdDate.getTime();
+  let ms = Date.now() - anchor.getTime();
   if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
@@ -232,7 +238,7 @@ const TaskBoard = () => {
       task.priority || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
-      calculateAgeingDisplay(task.created_at, task.status),
+      calculateAgeingDisplay(task.created_at, task.start_date),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
         task.givenBy ||
@@ -286,7 +292,7 @@ const TaskBoard = () => {
         "Created Date": task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        Ageing: calculateAgeingDisplay(task.created_at, task.status),
+        Ageing: calculateAgeingDisplay(task.created_at, task.start_date),
         "Given By":
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -355,7 +361,7 @@ const TaskBoard = () => {
         createdDate: task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        ageing: calculateAgeingDisplay(task.created_at, task.status),
+        ageing: calculateAgeingDisplay(task.created_at, task.start_date),
         givenBy:
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -1666,7 +1672,9 @@ const TaskBoard = () => {
                     <b>{(task.title || task.name || "").toUpperCase()}</b>
                   </td>
                   <td>{formatDate(task.due_date)}</td>
-                  <td>{calculateAgeingDisplay(task.created_at)}</td>
+                  <td>
+                    {calculateAgeingDisplay(task.created_at, task.start_date)}
+                  </td>
                   <td>
                     <div>
                       {`${task.GivenByFirstName || ""} ${

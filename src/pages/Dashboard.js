@@ -115,7 +115,7 @@ const DeptBarChart = React.memo(({ data, color, label }) => (
 ));
 
 const FilterBar = React.memo(
-  ({ filters, onFilterChange, onSearch, onReset }) => (
+  ({ filters, departments, employees, onFilterChange, onSearch, onReset }) => (
     <div className="dashboard-filter-bar">
       <input
         type="date"
@@ -137,8 +137,8 @@ const FilterBar = React.memo(
         onChange={(e) => onFilterChange("department", e.target.value)}
       >
         <option value="">Department: All</option>
-        {filters.departments.map((dept) => (
-          <option key={dept.id} value={dept.id}>
+        {departments.map((dept) => (
+          <option key={dept.id} value={String(dept.id)}>
             {dept.name}
           </option>
         ))}
@@ -149,11 +149,23 @@ const FilterBar = React.memo(
         onChange={(e) => onFilterChange("employee", e.target.value)}
       >
         <option value="">Employee: All</option>
-        {filters.employees.map((emp) => (
-          <option key={emp.id} value={emp.id}>
-            {emp.FirstName} {emp.LastName}
-          </option>
-        ))}
+        {employees.map((emp) => {
+          const first = emp.FirstName ?? emp.first_name ?? "";
+          const last = emp.LastName ?? emp.last_name ?? "";
+          const label = `${first} ${last}`.trim() || emp.email || "Unnamed";
+          const level =
+            emp.hierarchyLevel === 1
+              ? " (L1 report)"
+              : emp.hierarchyLevel === 2
+              ? " (L2 report)"
+              : "";
+          return (
+            <option key={emp.id} value={String(emp.id)}>
+              {label}
+              {level}
+            </option>
+          );
+        })}
       </select>
       <button className="dashboard-filter-btn" onClick={onSearch}>
         <FaSearch />
@@ -191,9 +203,10 @@ const Dashboard = () => {
   // State for data and filters
   const [tasks, setTasks] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [allDepartments, setAllDepartments] = useState([]);
+  const [managedEmployees, setManagedEmployees] = useState([]);
   const [showLoader, setShowLoader] = useState(true);
   const [showCharts, setShowCharts] = useState(false);
-  const [userId, setUserId] = useState(null);
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -201,72 +214,202 @@ const Dashboard = () => {
     toDate: "",
     department: "",
     employee: "",
-    departments: [],
-    employees: [],
   });
 
-  // Fetch user ID on component mount
+  // Fetch direct and indirect reports for dropdown filters
   useEffect(() => {
-    fetch(getApiUrl("api/auth/me"), {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user) {
-          setUserId(data.user.userId || data.user.id || data.user.sub);
+    let cancelled = false;
+
+    const loadManagedUsers = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/users"), {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to load managed users (${res.status})`);
         }
-      });
+        const payload = await res.json();
+        if (cancelled) return;
+
+        const normalized = (Array.isArray(payload) ? payload : []).map(
+          (user) => {
+            const first = user.FirstName ?? user.first_name ?? "";
+            const last = user.LastName ?? user.last_name ?? "";
+            const departmentId =
+              user.department_id ??
+              user.departmentId ??
+              user.department?.id ??
+              null;
+
+            return {
+              id: user.id,
+              FirstName: first,
+              LastName: last,
+              email: user.email,
+              department_id: departmentId ? String(departmentId) : null,
+              hierarchyLevel: user.hierarchyLevel ?? null,
+            };
+          }
+        );
+
+        normalized.sort((a, b) => {
+          const left = `${a.FirstName || ""} ${a.LastName || ""}`.trim();
+          const right = `${b.FirstName || ""} ${b.LastName || ""}`.trim();
+          return left.localeCompare(right);
+        });
+
+        setManagedEmployees(normalized);
+      } catch (err) {
+        console.error("Error fetching managed users:", err);
+        if (!cancelled) {
+          setManagedEmployees([]);
+        }
+      }
+    };
+
+    loadManagedUsers();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch departments and employees
+  // Fetch all departments once
   useEffect(() => {
-    // Fetch departments
-    fetch(getApiUrl("api/auth/departments"))
-      .then((res) => res.json())
-      .then((data) => {
-        setDepartments(data);
-        setFilters((prev) => ({ ...prev, departments: data }));
-      })
-      .catch((err) => {
+    let cancelled = false;
+
+    const loadDepartments = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/departments"));
+        if (!res.ok) {
+          throw new Error(`Failed to load departments (${res.status})`);
+        }
+        const payload = await res.json();
+        if (!cancelled) {
+          setAllDepartments(Array.isArray(payload) ? payload : []);
+        }
+      } catch (err) {
         console.error("Error fetching departments:", err);
-      });
+        if (!cancelled) {
+          setAllDepartments([]);
+        }
+      }
+    };
 
-    // Fetch employees
-    fetch(getApiUrl("api/auth/employees"))
-      .then((res) => res.json())
-      .then((data) => {
-        setFilters((prev) => ({ ...prev, employees: data }));
-      })
-      .catch((err) => {
-        console.error("Error fetching employees:", err);
-      });
+    loadDepartments();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch tasks data
+  // Derive department options based on managed employees
   useEffect(() => {
-    if (!userId) return;
+    const managedDeptIds = new Set(
+      managedEmployees
+        .map((emp) => emp.department_id)
+        .filter(Boolean)
+        .map((id) => String(id))
+    );
 
-    fetch(getApiUrl(`api/task/myTask/${userId}`), {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        let tasksArr = [];
-        if (Array.isArray(data)) {
-          tasksArr = data;
-        } else if (data && Array.isArray(data.tasks)) {
-          tasksArr = data.tasks;
+    tasks
+      .map((task) => task.normalizedDepartmentId)
+      .filter(Boolean)
+      .forEach((id) => managedDeptIds.add(String(id)));
+
+    const nextDepartments = allDepartments.filter((dept) =>
+      managedDeptIds.has(String(dept.id))
+    );
+
+    setDepartments(nextDepartments);
+
+    setFilters((prev) => {
+      if (prev.department && !managedDeptIds.has(prev.department)) {
+        return { ...prev, department: "" };
+      }
+      return prev;
+    });
+  }, [managedEmployees, allDepartments, tasks]);
+
+  // Ensure selected employee remains within managed scope
+  useEffect(() => {
+    const managedIds = new Set(
+      managedEmployees.map((emp) => String(emp.id))
+    );
+
+    setFilters((prev) => {
+      if (prev.employee && !managedIds.has(prev.employee)) {
+        return { ...prev, employee: "" };
+      }
+      return prev;
+    });
+  }, [managedEmployees]);
+
+  // Fetch subordinate tasks for L1/L2 reports
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTasks = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/task/subordinates"), {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to load subordinate tasks (${res.status})`);
         }
-        setTasks(tasksArr);
-      })
-      .catch((err) => {
-        console.error("Error fetching tasks:", err);
-      });
-  }, [userId]);
+        const payload = await res.json();
+        if (cancelled) return;
+
+        const list = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.tasks)
+          ? payload.tasks
+          : [];
+
+        const normalized = list
+          .filter((task) => task && (task.hierarchyLevel === 1 || task.hierarchyLevel === 2))
+          .map((task) => {
+            const departmentId =
+              task.department_id ||
+              task.departmentId ||
+              task.project?.department_id ||
+              task.assignee?.department_id ||
+              null;
+            const normalizedDepartmentId = departmentId
+              ? String(departmentId)
+              : null;
+            const normalizedAssigneeId = task.assigned_to
+              ? String(task.assigned_to)
+              : null;
+
+            return {
+              ...task,
+              normalizedDepartmentId,
+              normalizedAssigneeId,
+            };
+          });
+
+        setTasks(normalized);
+      } catch (err) {
+        console.error("Error fetching subordinate tasks:", err);
+        if (!cancelled) {
+          setTasks([]);
+        }
+      }
+    };
+
+    loadTasks();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredTasks = useMemo(
+    () => filterTasks(tasks, filters),
+    [tasks, filters]
+  );
 
   // Calculate summary data
   const statusSummary = useMemo(() => {
-    const filteredTasks = filterTasks(tasks, filters);
     const statusCounts = {
       Pending: 0,
       Planned: 0,
@@ -303,12 +446,10 @@ const Dashboard = () => {
         color: "#f09be0",
       },
     ];
-  }, [tasks, filters]);
+  }, [filteredTasks]);
 
   // Calculate department-wise data
   const deptData = useMemo(() => {
-    const filteredTasks = filterTasks(tasks, filters);
-
     const deptPending = [];
     const deptWIP = [];
     const deptCompleted = [];
@@ -316,9 +457,13 @@ const Dashboard = () => {
     // Group tasks by department
     const deptGroups = {};
     filteredTasks.forEach((task) => {
-      const deptId = task.department_id;
-      const deptName =
-        departments.find((d) => d.id === deptId)?.name || "Unknown Department";
+      const deptId = task.normalizedDepartmentId
+        ? String(task.normalizedDepartmentId)
+        : "__UNASSIGNED__";
+      const deptName = task.normalizedDepartmentId
+        ? departments.find((d) => String(d.id) === deptId)?.name ||
+          "Unknown Department"
+        : "No Department";
 
       if (!deptGroups[deptId]) {
         deptGroups[deptId] = {
@@ -349,11 +494,10 @@ const Dashboard = () => {
     });
 
     return { deptPending, deptWIP, deptCompleted };
-  }, [tasks, filters, departments]);
+  }, [filteredTasks, departments]);
 
   // Calculate monthly trend data
   const monthlyData = useMemo(() => {
-    const filteredTasks = filterTasks(tasks, filters);
     const months = [
       "Jan",
       "Feb",
@@ -402,34 +546,43 @@ const Dashboard = () => {
     });
 
     return monthlyStats;
-  }, [tasks, filters]);
+  }, [filteredTasks]);
 
   // Filter tasks based on current filters
   function filterTasks(tasks, filters) {
     return tasks.filter((task) => {
       // Date filter
       if (filters.fromDate) {
-        const taskDate = new Date(task.created_at || task.due_date);
+        const dateSource =
+          task.start_date || task.created_at || task.due_date || null;
+        const taskDate = dateSource ? new Date(dateSource) : null;
         const fromDate = new Date(filters.fromDate);
-        if (taskDate < fromDate) return false;
+        if (taskDate && !Number.isNaN(taskDate.getTime()) && taskDate < fromDate)
+          return false;
       }
 
       if (filters.toDate) {
-        const taskDate = new Date(task.created_at || task.due_date);
+        const dateSource =
+          task.start_date || task.created_at || task.due_date || null;
+        const taskDate = dateSource ? new Date(dateSource) : null;
         const toDate = new Date(filters.toDate);
-        if (taskDate > toDate) return false;
+        if (taskDate && !Number.isNaN(taskDate.getTime()) && taskDate > toDate)
+          return false;
       }
 
       // Department filter
       if (
         filters.department &&
-        task.department_id !== parseInt(filters.department)
+        task.normalizedDepartmentId !== filters.department
       ) {
         return false;
       }
 
       // Employee filter
-      if (filters.employee && task.assigned_to !== parseInt(filters.employee)) {
+      if (
+        filters.employee &&
+        task.normalizedAssigneeId !== filters.employee
+      ) {
         return false;
       }
 
@@ -547,6 +700,8 @@ const Dashboard = () => {
         {!showLoader && (
           <FilterBar
             filters={filters}
+            departments={departments}
+            employees={managedEmployees}
             onFilterChange={handleFilterChange}
             onSearch={handleSearch}
             onReset={handleReset}

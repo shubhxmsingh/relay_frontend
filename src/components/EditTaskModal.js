@@ -11,6 +11,35 @@ import "./ResponsiveModal.css";
 import Select from "react-select";
 import getApiUrl from "../utils/api";
 
+const normalizeDateInputValue = (value) => {
+  if (!value) {
+    return "";
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? ""
+      : value.toISOString().split("T")[0];
+  }
+
+  const raw = String(value).trim();
+  if (!raw) {
+    return "";
+  }
+
+  const isoMatch = raw.match(/^\d{4}-\d{2}-\d{2}/);
+  if (isoMatch) {
+    return isoMatch[0];
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return parsed.toISOString().split("T")[0];
+};
+
 const EditTaskModal = ({
   open,
   onClose,
@@ -26,6 +55,7 @@ const EditTaskModal = ({
   const [projectId, setProjectId] = useState("");
   const [projectName, setProjectName] = useState("");
   const [targetDate, setTargetDate] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [description, setDescription] = useState("");
   const [selectedAssignees, setSelectedAssignees] = useState([]);
   const [status, setStatus] = useState("Pending");
@@ -91,9 +121,8 @@ const EditTaskModal = ({
         (typeof task?.project === "string" ? task.project : "");
 
       setProjectName(incomingProjectName || "");
-      setTargetDate(
-        task.due_date ? new Date(task.due_date).toISOString().split("T")[0] : ""
-      );
+      setTargetDate(normalizeDateInputValue(task.due_date));
+      setStartDate(normalizeDateInputValue(task.start_date));
       setDescription(task.description || "");
       setSelectedAssignees(extractAssigneeIds(task));
       setStatus(task.status || "Pending");
@@ -104,6 +133,7 @@ const EditTaskModal = ({
       setProjectId("");
       setProjectName("");
       setTargetDate("");
+      setStartDate("");
       setDescription("");
       setSelectedAssignees([]);
       setStatus("Pending");
@@ -255,11 +285,15 @@ const EditTaskModal = ({
       const normalizedAssignedTo = normalizedAssignees[0] || null;
       const normalizedProjectId = projectId || null;
 
+      const sanitizedDueDate = targetDate ? targetDate.trim() : "";
+      const sanitizedStartDate = startDate ? startDate.trim() : "";
+
       const requestBody = {
         title,
         priority: priority,
         project_id: normalizedProjectId || null,
-        due_date: targetDate,
+        due_date: sanitizedDueDate || null,
+        start_date: sanitizedStartDate || null,
         description,
         assigned_to: normalizedAssignedTo || null,
         assignees: normalizedAssignees,
@@ -484,6 +518,15 @@ const EditTaskModal = ({
                   placeholder="Select a date"
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
+                />
+              </label>
+              <label>
+                <span className="label-row">Start Date</span>
+                <input
+                  type="date"
+                  placeholder="Select a start date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
                 />
               </label>
             </div>
