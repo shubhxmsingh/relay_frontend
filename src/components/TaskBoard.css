@@ -153,6 +153,25 @@
   transition: background 0.18s;
 }
 
+.taskboard-row {
+  transition: background 0.18s, box-shadow 0.2s;
+}
+
+.taskboard-row--highlight {
+  background: rgba(255, 246, 210, 0.95) !important;
+  box-shadow: inset 0 0 0 2px rgba(214, 40, 40, 0.45);
+  animation: taskboard-highlight-pulse 0.9s ease-in-out 0s 3 alternate;
+}
+
+@keyframes taskboard-highlight-pulse {
+  from {
+    background: rgba(255, 250, 230, 0.98);
+  }
+  to {
+    background: rgba(255, 236, 179, 0.75);
+  }
+}
+
 .taskboard-table tr:nth-child(even) {
   background: #f6f8fa;
 }

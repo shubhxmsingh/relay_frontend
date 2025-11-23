@@ -58,6 +58,21 @@ const ageingFilterOptions = [
   },
 ];
 
+const formatFileSize = (bytes) => {
+  if (!bytes || Number.isNaN(Number(bytes)) || Number(bytes) <= 0) {
+    return "";
+  }
+  const units = ["B", "KB", "MB", "GB"];
+  let value = Number(bytes);
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  const rounded = value >= 100 || value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
+  return `${rounded} ${units[index]}`;
+};
+
 function normalizeToDate(value) {
   if (value instanceof Date) return value;
   const raw = String(value || "").trim();
@@ -311,6 +326,8 @@ const Task = () => {
   const [exportLoading, setExportLoading] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
+  const [pendingFocusId, setPendingFocusId] = useState(null);
+  const [highlightTaskId, setHighlightTaskId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
   const setNowTick = useState(0)[1];
   const [showRemarksModal, setShowRemarksModal] = useState(false);
@@ -407,6 +424,71 @@ const Task = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const storedFocusId = sessionStorage.getItem("taskboard:focusTaskId");
+    if (storedFocusId) {
+      setPendingFocusId(storedFocusId);
+      sessionStorage.removeItem("taskboard:focusTaskId");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFocusId || !Array.isArray(tasks) || tasks.length === 0) {
+      return;
+    }
+
+    const targetId = String(pendingFocusId);
+    const match = tasks.find((task) => {
+      if (!task) return false;
+      const idCandidates = [task.id, task.representativeTaskId];
+      if (Array.isArray(task.allTaskIds)) {
+        idCandidates.push(...task.allTaskIds);
+      }
+      return idCandidates.some((candidate) => String(candidate) === targetId);
+    });
+
+    if (match) {
+      const resolvedId = match.id ?? match.representativeTaskId ?? pendingFocusId;
+      setHighlightTaskId(String(resolvedId));
+      setPendingFocusId(null);
+    }
+  }, [pendingFocusId, tasks]);
+
+  useEffect(() => {
+    if (!highlightTaskId) return;
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+
+    const attemptFocus = () => {
+      const selector = `[data-task-row="${highlightTaskId}"]`;
+      const row = document.querySelector(selector);
+      if (row && typeof row.scrollIntoView === "function") {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        return true;
+      }
+      return false;
+    };
+
+    const immediateSuccess = attemptFocus();
+    let retryTimer = null;
+
+    if (!immediateSuccess) {
+      retryTimer = window.setTimeout(attemptFocus, 180);
+    }
+
+    const clearHighlightTimer = window.setTimeout(() => {
+      setHighlightTaskId(null);
+    }, 3500);
+
+    return () => {
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+      }
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [highlightTaskId, filteredTasks]);
 
   // Live ageing ticker: re-render every second so seconds/minutes update
   useEffect(() => {
@@ -670,31 +752,54 @@ const Task = () => {
       if (response.ok) {
         const taskData = await response.json();
 
-        // Create remarks array with current status remark
-        const remarks = [];
+        const actions = Array.isArray(taskData.actions)
+          ? taskData.actions
+          : [];
 
-        // Add current status remark if it exists
-        if (taskData.statusRemark && taskData.statusRemark.trim()) {
-          remarks.push({
-            id: 1,
-            status: taskData.status,
-            remark: taskData.statusRemark,
-            createdAt: new Date().toISOString(),
-            createdBy: taskData.FirstName
-              ? `${taskData.FirstName} ${taskData.LastName}`
-              : "System",
-          });
-        }
+        const remarks = actions.map((action, idx) => {
+          const attachments = Array.isArray(action.attachments)
+            ? action.attachments.map((file, fileIdx) => ({
+                id: file.id || `${action.id || idx}-att-${fileIdx}`,
+                name: file.originalName || file.fileName || `Attachment ${fileIdx + 1}`,
+                size: file.fileSize,
+                url: file.fileName
+                  ? getApiUrl(`uploads/${encodeURIComponent(file.fileName)}`)
+                  : null,
+              }))
+            : [];
 
-        // If no remarks, show a message
+          return {
+            id: action.id || idx,
+            status: action.status || taskData.status,
+            remark: action.remark || "",
+            createdAt: action.createdAt || new Date().toISOString(),
+            createdBy: action.createdBy || "System",
+            attachments,
+          };
+        });
+
         if (remarks.length === 0) {
-          remarks.push({
-            id: 1,
-            status: taskData.status,
-            remark: "No remarks available for this task.",
-            createdAt: new Date().toISOString(),
-            createdBy: "System",
-          });
+          if (taskData.statusRemark && taskData.statusRemark.trim()) {
+            remarks.push({
+              id: 1,
+              status: taskData.status,
+              remark: taskData.statusRemark,
+              createdAt: new Date().toISOString(),
+              createdBy: taskData.FirstName
+                ? `${taskData.FirstName} ${taskData.LastName}`
+                : "System",
+              attachments: [],
+            });
+          } else {
+            remarks.push({
+              id: 1,
+              status: taskData.status,
+              remark: "No remarks available for this task.",
+              createdAt: new Date().toISOString(),
+              createdBy: "System",
+              attachments: [],
+            });
+          }
         }
 
         setTaskRemarks(remarks);
@@ -713,7 +818,8 @@ const Task = () => {
           remark:
             "Unable to load remarks. Please check your connection and try again.",
           createdAt: new Date().toISOString(),
-          createdBy: "System",
+            createdBy: "System",
+            attachments: [],
         },
       ]);
       setShowRemarksModal(true);
@@ -1121,6 +1227,86 @@ const Task = () => {
                     >
                       {remark.remark}
                     </div>
+                    {Array.isArray(remark.attachments) &&
+                      remark.attachments.length > 0 && (
+                        <div
+                          style={{
+                            marginTop: "10px",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: "0.82rem",
+                              fontWeight: 600,
+                              color: "#333",
+                            }}
+                          >
+                            Attachments
+                          </span>
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 6,
+                            }}
+                          >
+                            {remark.attachments.map((file, index) => {
+                              const attachmentKey =
+                                file.id || `${remark.id}-att-${index}`;
+                              const content = (
+                                <>
+                                  <span>{file.name}</span>
+                                  {file.size ? (
+                                    <span
+                                      style={{
+                                        color: "#666",
+                                        fontSize: "0.75rem",
+                                      }}
+                                    >
+                                      {formatFileSize(file.size)}
+                                    </span>
+                                  ) : null}
+                                </>
+                              );
+
+                              return file.url ? (
+                                <a
+                                  key={attachmentKey}
+                                  href={file.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    color: "#1a73e8",
+                                    textDecoration: "none",
+                                    fontSize: "0.85rem",
+                                  }}
+                                >
+                                  {content}
+                                </a>
+                              ) : (
+                                <div
+                                  key={attachmentKey}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    color: "#555",
+                                    fontSize: "0.85rem",
+                                  }}
+                                >
+                                  {content}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     <div
                       style={{
                         fontSize: "0.8rem",
@@ -1546,7 +1732,15 @@ const Task = () => {
                 </tr>
               ) : (
                 filteredTasks.map((task, idx) => (
-                  <tr key={task.id}>
+                  <tr
+                    key={task.id}
+                    data-task-row={task.id}
+                    className={`taskboard-row${
+                      String(task.id) === String(highlightTaskId)
+                        ? " taskboard-row--highlight"
+                        : ""
+                    }`}
+                  >
                     <td style={{ textAlign: "center" }}>
                       <input
                         type="checkbox"

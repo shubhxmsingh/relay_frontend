@@ -96,16 +96,18 @@
 .sidebar-header {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.7rem;
+  flex: 1;
 }
 
 .sidebar-logo {
-  width: 44px;
-  height: 44px;
-  padding: 5px;
-  border-radius: 14px;
+  width: 112px;
+  height: 56px;
+  padding: 0;
+  border-radius: 18px;
   object-fit: contain;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
   background: #fff;
   border: none;
 }

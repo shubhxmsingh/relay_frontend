@@ -31,11 +31,55 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [startDate, setStartDate] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [description, setDescription] = useState("");
-  const [file, setFile] = useState(null);
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentError, setAttachmentError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [currentUserId, setCurrentUserId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
+
+  const handleAttachmentInput = (event) => {
+    const incoming = Array.from(event.target.files || []);
+    if (incoming.length === 0) {
+      return;
+    }
+
+    let message = "";
+    const next = [...attachments];
+
+    for (const file of incoming) {
+      if (next.length >= MAX_TASK_ATTACHMENTS) {
+        message = `You can attach up to ${MAX_TASK_ATTACHMENTS} files per task.`;
+        break;
+      }
+      if (file.size > MAX_TASK_ATTACHMENT_BYTES) {
+        message = `"${file.name}" exceeds the 15 MB limit and was skipped.`;
+        continue;
+      }
+      const duplicate = next.some(
+        (existing) =>
+          existing.name === file.name &&
+          existing.lastModified === file.lastModified &&
+          existing.size === file.size
+      );
+      if (duplicate) {
+        continue;
+      }
+      next.push(file);
+    }
+
+    setAttachments(next);
+    setAttachmentError(message);
+
+    if (event.target) {
+      event.target.value = "";
+    }
+  };
+
+  const handleRemoveAttachment = (index) => {
+    setAttachments((prev) => prev.filter((_, idx) => idx !== index));
+    setAttachmentError("");
+  };
 
   // Handle project selection
   const handleProjectChange = (selectedOption) => {
@@ -69,6 +113,24 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     { value: "low", label: "Low" },
   ];
 
+  const MAX_TASK_ATTACHMENTS = 5;
+  const MAX_TASK_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+
+  const formatFileSize = (bytes) => {
+    if (!bytes || Number.isNaN(Number(bytes)) || Number(bytes) <= 0) {
+      return "";
+    }
+    const units = ["B", "KB", "MB", "GB"];
+    let value = Number(bytes);
+    let unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+      value /= 1024;
+      unitIndex += 1;
+    }
+    const rounded = value >= 100 || value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
+    return `${rounded} ${units[unitIndex]}`;
+  };
+
   useEffect(() => {
     if (open) {
       // Show modal with animation
@@ -95,6 +157,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           delay: 0.1,
         }
       );
+
+      setAttachments([]);
+      setAttachmentError("");
 
       // Always resolve current user from server to avoid stale localStorage
       fetch(getApiUrl("api/auth/me"), { credentials: "include" })
@@ -163,15 +228,16 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setSelectedEmployees([]); // Reset multi-select
       setSelectedGroup(""); // Reset group selection
       setAssignType("members"); // Reset to default
-      setSelectionMode("single"); // Reset to single
-  setEmployeeSearchTerm("");
+        setSelectionMode("single"); // Reset to single
+        setEmployeeSearchTerm("");
       setTitle("");
       setPriority("");
       setProject("");
       setStartDate("");
       setTargetDate("");
       setDescription("");
-      setFile(null);
+      setAttachments([]);
+      setAttachmentError("");
       setError("");
     }
   }, [open]);
@@ -258,6 +324,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setAttachmentError("");
 
     if (!priority) {
       setError("Please select a priority level.");
@@ -289,6 +356,22 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setError("Please select a group.");
       setLoading(false);
       return;
+    }
+
+    if (attachments.length > MAX_TASK_ATTACHMENTS) {
+      setAttachmentError(
+        `You can attach up to ${MAX_TASK_ATTACHMENTS} files per task.`
+      );
+      setLoading(false);
+      return;
+    }
+
+    for (const fileItem of attachments) {
+      if (fileItem.size > MAX_TASK_ATTACHMENT_BYTES) {
+        setAttachmentError(`"${fileItem.name}" exceeds the 15 MB limit.`);
+        setLoading(false);
+        return;
+      }
     }
 
     // Submit button animation
@@ -364,9 +447,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     formData.append("department_id", "1"); // Replace as needed
     formData.append("status", "Pending"); // Default status
     formData.append("kpi", ""); // Set as needed
-    if (file) {
-      formData.append("file", file);
-    }
+    attachments.forEach((fileItem) => {
+      formData.append("taskAttachments", fileItem);
+    });
 
     try {
       const response = await fetch(getApiUrl("api/task/createTask"), {
@@ -451,6 +534,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             }
           }
         } catch {}
+        setAttachments([]);
+        setAttachmentError("");
         if (onTaskCreated) onTaskCreated();
         handleClose();
         return;
@@ -982,8 +1067,96 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               />
             </label>
             <label>
-              <span className="label-row">Choose File</span>
-              <input type="file" onChange={(e) => setFile(e.target.files[0])} />
+              <span className="label-row">Attachments</span>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleAttachmentInput}
+                  disabled={loading}
+                  style={{ cursor: loading ? "not-allowed" : "pointer" }}
+                />
+                {attachments.length > 0 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 6,
+                    }}
+                  >
+                    {attachments.map((fileItem, index) => (
+                      <div
+                        key={`${fileItem.name}-${fileItem.lastModified}-${index}`}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          background: "#f3f4ff",
+                          borderRadius: 8,
+                          padding: "8px 12px",
+                          fontSize: "0.9rem",
+                          gap: 12,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: "#333",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            flex: 1,
+                          }}
+                          title={fileItem.name}
+                        >
+                          {fileItem.name}
+                          {fileItem.size
+                            ? ` (${formatFileSize(fileItem.size)})`
+                            : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(index)}
+                          disabled={loading}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#d32f2f",
+                            fontWeight: 600,
+                            cursor: loading ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <span
+                  style={{
+                    fontSize: "0.78rem",
+                    color: "#666",
+                  }}
+                >
+                  Up to {MAX_TASK_ATTACHMENTS} files, 15 MB each.
+                </span>
+                {attachmentError && (
+                  <span
+                    style={{
+                      color: "#d32f2f",
+                      fontSize: "0.8rem",
+                      fontWeight: 500,
+                    }}
+                  >
+                    {attachmentError}
+                  </span>
+                )}
+              </div>
             </label>
             {error && <div className="modal-error-responsive">{error}</div>}
           </form>

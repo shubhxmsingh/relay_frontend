@@ -24,6 +24,23 @@ const statusCards = [
   { label: "Reopen", color: "#90a4ae" },
 ];
 
+const MAX_STATUS_ATTACHMENTS = 5;
+
+const formatFileSize = (bytes) => {
+  if (!bytes || Number.isNaN(Number(bytes)) || Number(bytes) <= 0) {
+    return "";
+  }
+  const units = ["B", "KB", "MB", "GB"];
+  let value = Number(bytes);
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  const rounded = value >= 100 || value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
+  return `${rounded} ${units[unitIndex]}`;
+};
+
 function toDate(value) {
   if (value instanceof Date) return value;
   const raw = String(value || "").trim();
@@ -90,6 +107,8 @@ function formatDate(dateStr) {
 const TaskBoard = () => {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [tasks, setTasks] = useState([]);
+  const [pendingFocusId, setPendingFocusId] = useState(null);
+  const [highlightTaskId, setHighlightTaskId] = useState(null);
   const [, setNowTick] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -110,6 +129,7 @@ const TaskBoard = () => {
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState("");
   const [statusRemark, setStatusRemark] = useState("");
+  const [statusAttachments, setStatusAttachments] = useState([]);
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -145,6 +165,28 @@ const TaskBoard = () => {
       })
       .catch(() => setTasks([]));
   }, [userId]);
+
+  useEffect(() => {
+    const storedFocusId = sessionStorage.getItem("mytask:focusTaskId");
+    if (storedFocusId) {
+      setPendingFocusId(storedFocusId);
+      sessionStorage.removeItem("mytask:focusTaskId");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFocusId || !Array.isArray(tasks) || tasks.length === 0) {
+      return;
+    }
+
+    const targetId = String(pendingFocusId);
+    const match = tasks.find((task) => String(task?.id) === targetId);
+
+    if (match) {
+      setHighlightTaskId(String(match.id));
+      setPendingFocusId(null);
+    }
+  }, [pendingFocusId, tasks]);
 
   // Re-render every second to keep ageing live (seconds -> minutes etc.)
   useEffect(() => {
@@ -186,6 +228,41 @@ const TaskBoard = () => {
     return filtered;
   }, [tasks, selectedStatus, searchQuery]);
 
+  useEffect(() => {
+    if (!highlightTaskId) return;
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+
+    const attemptFocus = () => {
+      const selector = `[data-task-row="${highlightTaskId}"]`;
+      const row = document.querySelector(selector);
+      if (row && typeof row.scrollIntoView === "function") {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        return true;
+      }
+      return false;
+    };
+
+    const immediate = attemptFocus();
+    let retryTimer = null;
+
+    if (!immediate) {
+      retryTimer = window.setTimeout(attemptFocus, 180);
+    }
+
+    const clearTimer = window.setTimeout(() => {
+      setHighlightTaskId(null);
+    }, 3500);
+
+    return () => {
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+      }
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightTaskId, filteredTasks]);
+
   // Handle action button click
   const handleActionClick = (task) => {
     setActionTask(task);
@@ -193,6 +270,7 @@ const TaskBoard = () => {
     setUpdateLoading(false);
     setUpdateError("");
     setStatusRemark("");
+    setStatusAttachments([]);
     setShowActionModal(true);
   };
 
@@ -201,6 +279,44 @@ const TaskBoard = () => {
     setActionTask(null);
     setSelectedStatusOption(null);
     setStatusRemark("");
+    setUpdateError("");
+    setStatusAttachments([]);
+  };
+
+  const handleStatusAttachmentInput = (event) => {
+    const incomingFiles = Array.from(event.target.files || []);
+    if (incomingFiles.length === 0) return;
+
+    let limitReached = false;
+    setStatusAttachments((prev) => {
+      const availableSlots = Math.max(0, MAX_STATUS_ATTACHMENTS - prev.length);
+      if (availableSlots <= 0) {
+        limitReached = true;
+        return prev;
+      }
+      const filesToAdd = incomingFiles.slice(0, availableSlots);
+      if (filesToAdd.length < incomingFiles.length) {
+        limitReached = true;
+      }
+      return filesToAdd.length > 0 ? [...prev, ...filesToAdd] : prev;
+    });
+
+    if (limitReached) {
+      setUpdateError(
+        `You can attach up to ${MAX_STATUS_ATTACHMENTS} files per status update.`
+      );
+    } else {
+      setUpdateError("");
+    }
+
+    // Allow selecting the same file again after clearing
+    if (event.target) {
+      event.target.value = "";
+    }
+  };
+
+  const handleRemoveStatusAttachment = (index) => {
+    setStatusAttachments((prev) => prev.filter((_, idx) => idx !== index));
     setUpdateError("");
   };
 
@@ -1152,32 +1268,123 @@ const TaskBoard = () => {
                   }}
                 />
                 {selectedStatusOption?.value && (
-                  <div>
-                    <textarea
-                      value={statusRemark}
-                      onChange={(e) => setStatusRemark(e.target.value)}
-                      placeholder={`Add remark for ${selectedStatusOption.value} status`}
-                      rows={3}
-                      maxLength={2000}
-                      style={{
-                        width: "100%",
-                        padding: "10px 12px",
-                        borderRadius: 8,
-                        border: "1px solid #d3d3e7",
-                        background: "#fafafa",
-                        fontSize: "0.95rem",
-                        outline: "none",
-                      }}
-                    />
-                    <div
-                      style={{
-                        fontSize: "0.8rem",
-                        color: "#666",
-                        textAlign: "right",
-                        marginTop: "4px",
-                      }}
-                    >
-                      {statusRemark.length}/2000 characters
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div>
+                      <textarea
+                        value={statusRemark}
+                        onChange={(e) => setStatusRemark(e.target.value)}
+                        placeholder={`Add remark for ${selectedStatusOption.value} status`}
+                        rows={3}
+                        maxLength={2000}
+                        style={{
+                          width: "100%",
+                          padding: "10px 12px",
+                          borderRadius: 8,
+                          border: "1px solid #d3d3e7",
+                          background: "#fafafa",
+                          fontSize: "0.95rem",
+                          outline: "none",
+                        }}
+                      />
+                      <div
+                        style={{
+                          fontSize: "0.8rem",
+                          color: "#666",
+                          textAlign: "right",
+                          marginTop: "4px",
+                        }}
+                      >
+                        {statusRemark.length}/2000 characters
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <label
+                        style={{
+                          fontSize: "0.95rem",
+                          fontWeight: 500,
+                          color: "#444",
+                        }}
+                      >
+                        Attach supporting files (optional)
+                      </label>
+                      <input
+                        type="file"
+                        multiple
+                        onChange={handleStatusAttachmentInput}
+                        disabled={updateLoading}
+                        style={{
+                          padding: "8px",
+                          borderRadius: 8,
+                          border: "1px dashed #b8b8d9",
+                          background: "#f8f8fa",
+                          fontSize: "0.92rem",
+                          cursor: "pointer",
+                        }}
+                      />
+                      {statusAttachments.length > 0 && (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
+                          }}
+                        >
+                          {statusAttachments.map((file, index) => (
+                            <div
+                              key={`${file.name}-${file.lastModified || index}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                background: "#f3f4ff",
+                                borderRadius: 8,
+                                padding: "8px 12px",
+                                fontSize: "0.9rem",
+                                gap: 12,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  color: "#333",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                  flex: 1,
+                                }}
+                                title={file.name}
+                              >
+                                {file.name}
+                                {file.size
+                                  ? ` (${formatFileSize(file.size)})`
+                                  : ""}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveStatusAttachment(index)}
+                                disabled={updateLoading}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  color: "#d32f2f",
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div
+                        style={{
+                          fontSize: "0.78rem",
+                          color: "#888",
+                        }}
+                      >
+                        Up to {MAX_STATUS_ATTACHMENTS} files, 15&nbsp;MB each.
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1222,6 +1429,7 @@ const TaskBoard = () => {
                     setUpdateLoading(true);
                     setUpdateError("");
                     const newStatus = selectedStatusOption.value;
+                    const trimmedRemark = statusRemark.trim();
 
                     // Optimistically update UI
                     const prevTasks = [...tasks];
@@ -1234,19 +1442,23 @@ const TaskBoard = () => {
                     setActionTask(null);
                     showSuccessOnce("Task status updated successfully!");
                     try {
-                      const requestBody = {
-                        ...actionTask,
-                        status: newStatus,
-                        currentUserId: userId,
-                        statusRemark: statusRemark || undefined,
-                      };
+                      const formData = new FormData();
+                      formData.append("status", newStatus);
+                      if (userId) {
+                        formData.append("currentUserId", userId);
+                      }
+                      if (trimmedRemark) {
+                        formData.append("statusRemark", trimmedRemark);
+                      }
+                      statusAttachments.forEach((file) => {
+                        formData.append("statusAttachments", file);
+                      });
 
                       const res = await fetch(
                         getApiUrl(`api/task/${actionTask.id}`),
                         {
                           method: "PUT",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify(requestBody),
+                          body: formData,
                           credentials: "include",
                         }
                       );
@@ -1259,11 +1471,12 @@ const TaskBoard = () => {
                       setSuccessMessage("");
                       setShowSuccess(false);
                       setUpdateError(
-                        "Failed to update status. Please try again."
+                        err?.message || "Failed to update status. Please try again."
                       );
                     } finally {
                       setUpdateLoading(false);
-                      setStatusRemark(""); // Reset statusRemark after update
+                      setStatusRemark("");
+                      setStatusAttachments([]);
                     }
                   }}
                 >
@@ -1652,87 +1865,99 @@ const TaskBoard = () => {
                 </td>
               </tr>
             ) : (
-              filteredTasks.map((task, idx) => (
-                <tr key={task.id || idx}>
-                  <td style={{ textAlign: "center" }}>
-                    <input
-                      type="checkbox"
-                      checked={selectedTasks.includes(task.id)}
-                      onChange={() => handleTaskSelect(task.id)}
-                      style={{
-                        width: "16px",
-                        height: "16px",
-                        cursor: "pointer",
-                        accentColor: "#7b6ef6",
-                      }}
-                    />
-                  </td>
-                  <td>{idx + 1}</td>
-                  <td>
-                    <b>{(task.title || task.name || "").toUpperCase()}</b>
-                  </td>
-                  <td>{formatDate(task.due_date)}</td>
-                  <td>
-                    {calculateAgeingDisplay(task.created_at, task.start_date)}
-                  </td>
-                  <td>
-                    <div>
-                      {`${task.GivenByFirstName || ""} ${
-                        task.GivenByLastName || ""
-                      }`.trim() ||
-                        `${task.FirstName || ""} ${
-                          task.LastName || ""
-                        }`.trim() ||
-                        task.givenBy ||
-                        ""}
-                    </div>
-                    <div className="taskboard-email">
-                      {task.GivenByEmail ||
-                        task.email ||
-                        task.givenByEmail ||
-                        ""}
-                    </div>
-                  </td>
-                  <td>
-                    <button
-                      className="taskboard-view-btn"
-                      onClick={() => {
-                        setSelectedTask(task);
-                        setShowDetails(true);
-                      }}
-                    >
-                      <FaEye />
-                    </button>
-                  </td>
-                  <td>
-                    <button
-                      style={{
-                        background: "#fff",
-                        border: "1px solid #e0e0e0",
-                        borderRadius: "6px",
-                        padding: "6px 10px",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                      onMouseOver={(e) => {
-                        e.target.style.background = "#f5f5f5";
-                      }}
-                      onMouseOut={(e) => {
-                        e.target.style.background = "#fff";
-                      }}
-                      onClick={() => handleActionClick(task)}
-                    >
-                      <img
-                        src={require("../assets/action.png")}
-                        alt="Action"
-                        style={{ width: 16, height: 16 }}
+              filteredTasks.map((task, idx) => {
+                const rowId = task.id ?? idx;
+                const isHighlighted =
+                  highlightTaskId && String(rowId) === String(highlightTaskId);
+
+                return (
+                  <tr
+                    key={rowId}
+                    data-task-row={rowId}
+                    className={`taskboard-row${
+                      isHighlighted ? " taskboard-row--highlight" : ""
+                    }`}
+                  >
+                    <td style={{ textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedTasks.includes(task.id)}
+                        onChange={() => handleTaskSelect(task.id)}
+                        style={{
+                          width: "16px",
+                          height: "16px",
+                          cursor: "pointer",
+                          accentColor: "#7b6ef6",
+                        }}
                       />
-                    </button>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td>{idx + 1}</td>
+                    <td>
+                      <b>{(task.title || task.name || "").toUpperCase()}</b>
+                    </td>
+                    <td>{formatDate(task.due_date)}</td>
+                    <td>
+                      {calculateAgeingDisplay(task.created_at, task.start_date)}
+                    </td>
+                    <td>
+                      <div>
+                        {`${task.GivenByFirstName || ""} ${
+                          task.GivenByLastName || ""
+                        }`.trim() ||
+                          `${task.FirstName || ""} ${
+                            task.LastName || ""
+                          }`.trim() ||
+                          task.givenBy ||
+                          ""}
+                      </div>
+                      <div className="taskboard-email">
+                        {task.GivenByEmail ||
+                          task.email ||
+                          task.givenByEmail ||
+                          ""}
+                      </div>
+                    </td>
+                    <td>
+                      <button
+                        className="taskboard-view-btn"
+                        onClick={() => {
+                          setSelectedTask(task);
+                          setShowDetails(true);
+                        }}
+                      >
+                        <FaEye />
+                      </button>
+                    </td>
+                    <td>
+                      <button
+                        style={{
+                          background: "#fff",
+                          border: "1px solid #e0e0e0",
+                          borderRadius: "6px",
+                          padding: "6px 10px",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        onMouseOver={(e) => {
+                          e.target.style.background = "#f5f5f5";
+                        }}
+                        onMouseOut={(e) => {
+                          e.target.style.background = "#fff";
+                        }}
+                        onClick={() => handleActionClick(task)}
+                      >
+                        <img
+                          src={require("../assets/action.png")}
+                          alt="Action"
+                          style={{ width: 16, height: 16 }}
+                        />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
