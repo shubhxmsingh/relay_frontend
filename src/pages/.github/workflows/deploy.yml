@@ -1,0 +1,64 @@
+name: 🚀 Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Build & Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🔑 SSH and Deploy to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            echo "✅ SSH connection successful!"
+            whoami
+
+            # -----------------------------
+            # Configuration
+            # -----------------------------
+            APP_DIR=~/tasks_mgmt_app/backend/Vmart_Taskboard
+            BRANCH=main
+
+            echo "$secrets.EC2_USER"
+
+            echo "🟢 Starting deployment to production..."
+            echo "📂 Navigating to app directory: $APP_DIR"
+            cd $APP_DIR || { echo "❌ Directory not found: $APP_DIR"; exit 1; }
+
+            # -----------------------------
+            # Pull latest code
+            # -----------------------------
+            echo "🔄 Pulling latest changes from branch '$BRANCH'..."
+            git fetch origin $BRANCH
+            git reset --hard origin/$BRANCH
+
+            # -----------------------------
+            # Install dependencies
+            # -----------------------------
+            echo "📦 Installing production dependencies..."
+            npm ci --omit=dev
+
+            # -----------------------------
+            # Build the application
+            # -----------------------------
+            echo "📦 Building the application..."
+            npm run build
+            sudo cp -r build/* /var/www/html/
+
+
+            # -----------------------------
+            # Restart the application using PM2
+            # -----------------------------
+            echo "🔄 Restarting application with PM2..."
+
+            sudo systemctl restart nginx.service
+
+            echo "✅ Deployment completed successfully!"

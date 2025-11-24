@@ -1,19 +1,19 @@
 {
-  "short_name": "Karma",
-  "name": "Karma - TaskBoard",
+  "short_name": "RELAY",
+  "name": "RELAY - TaskBoard",
   "icons": [
     {
-      "src": "vmart-logo.png",
+      "src": "relay.png",
       "sizes": "64x64 32x32 24x24 16x16",
       "type": "image/png"
     },
     {
-      "src": "vmart-logo.png",
+      "src": "relay.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "vmart-logo.png",
+      "src": "relay.png",
       "type": "image/png",
       "sizes": "512x512"
     }

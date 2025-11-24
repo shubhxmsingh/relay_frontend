@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from "react";
 import "./Login.css";
-import vmartLogo from "./assets/vmart-logo.png";
+import relayLogo from "./assets/relay.png";
 import illustration from "./assets/illustration.png";
 import { useNavigate, Link } from "react-router-dom";
-import { jwtDecode } from "jwt-decode";
 import ForgotPasswordModal from "./components/ForgotPasswordModal";
 import ResetPasswordModal from "./components/ResetPasswordModal";
+import getApiUrl from "./utils/api";
 
 const Login = ({ onLogin }) => {
   const ALLOWED_DOMAINS = ["limeroad.com", "vmart.co.in", "vmartretail.com"];
-  const getEmailDomain = (val) => (String(val || "").toLowerCase().split("@")[1] || "");
+  const getEmailDomain = (val) =>
+    String(val || "")
+      .toLowerCase()
+      .split("@")[1] || "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,22 +30,12 @@ const Login = ({ onLogin }) => {
   useEffect(() => {
     const savedEmail = localStorage.getItem("rememberedEmail");
     const savedRemember = localStorage.getItem("rememberMe") === "true";
-    
+
     if (savedEmail && savedRemember) {
       setEmail(savedEmail);
       setRemember(true);
     }
   }, []);
-
-  // Save remember me preference when it changes
-  useEffect(() => {
-    if (remember) {
-      localStorage.setItem("rememberMe", "true");
-    } else {
-      localStorage.removeItem("rememberMe");
-      localStorage.removeItem("rememberedEmail");
-    }
-  }, [remember]);
 
   // Save email when remember me is checked and email changes
   useEffect(() => {
@@ -56,7 +49,7 @@ const Login = ({ onLogin }) => {
     {
       title: "Streamline Your Workflow",
       description:
-        "Manage tasks, collaborate with teams, and boost productivity with our intuitive Karma platform.",
+        "Manage tasks, collaborate with teams, and boost productivity with the intuitive RELAY platform.",
       icon: "⚡",
     },
     {
@@ -83,7 +76,6 @@ const Login = ({ onLogin }) => {
         "Track progress, identify bottlenecks, and make data-driven decisions with comprehensive reports.",
       icon: "📊",
     },
-
     {
       title: "Secure & Reliable",
       description:
@@ -126,50 +118,52 @@ const Login = ({ onLogin }) => {
       return;
     }
     setLoading(true);
+
+    // Add a timeout to the login request
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+
     try {
-      const response = await fetch(
-        `${process.env.REACT_APP_BASE_URL}api/auth/login`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password, remember }),
-          credentials: "include",
-        }
-      );
-      const data = await response.json();
-      
-      if (response.ok) {
-        setError("Login successful!");
-        
-        // Verify authentication by calling /me endpoint
+      const response = await fetch(getApiUrl("api/auth/login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, remember }),
+        credentials: "include",
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      const fallbackStream = response.clone();
+      let parsedJson = null;
+      let rawText = "";
+      let hasJson = false;
+
+      try {
+        parsedJson = await response.json();
+        hasJson = true;
+      } catch (jsonErr) {
         try {
-          const meRes = await fetch(
-            `${process.env.REACT_APP_BASE_URL}api/auth/me`,
-            { credentials: "include" }
-          );
-          const meData = await meRes.json();
-          
-          if (meRes.ok && meData.user) {
-            localStorage.setItem("user", JSON.stringify(meData.user));
-            
-            // If remember me is not checked, clear any previously saved data
-            if (!remember) {
-              localStorage.removeItem("rememberMe");
-              localStorage.removeItem("rememberedEmail");
-            }
-            
-            // Call onLogin callback to update parent state
-            if (onLogin) {
-              onLogin();
-            } else {
-              // Fallback navigation if no callback provided
-              navigate("/mytask");
-            }
-          } else {
-            setError("Login successful but authentication verification failed. Please try again.");
-          }
-        } catch (meErr) {
-          setError("Login successful but authentication verification failed. Please try again.");
+          rawText = await fallbackStream.text();
+        } catch (textErr) {
+          rawText = "";
+        }
+      }
+
+      if (response.ok) {
+        setError("");
+        if (hasJson && parsedJson && parsedJson.user) {
+          localStorage.setItem("user", JSON.stringify(parsedJson.user));
+        }
+
+        if (!remember) {
+          localStorage.removeItem("rememberMe");
+          localStorage.removeItem("rememberedEmail");
+        }
+
+        if (onLogin) {
+          onLogin();
+        } else {
+          navigate("/mytask");
         }
       } else {
         if (response.status === 403) {
@@ -177,11 +171,25 @@ const Login = ({ onLogin }) => {
             "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
           );
         } else {
-          setError(data.message || "Login failed");
+          const message =
+            hasJson && parsedJson && parsedJson.message
+              ? parsedJson.message
+              : rawText
+              ? rawText.slice(0, 160)
+              : "Login failed";
+          setError(message);
         }
       }
     } catch (err) {
-      setError("Network error");
+      clearTimeout(timeoutId);
+      console.log("Login fetch error:", err);
+
+      // Show appropriate error message
+      if (err.name === "AbortError") {
+        setError("Request timed out - please try again");
+      } else {
+        setError("Network error - please try again");
+      }
     } finally {
       setLoading(false);
     }
@@ -191,9 +199,7 @@ const Login = ({ onLogin }) => {
     setGoogleLoading(true);
     setError("");
     try {
-      const response = await fetch(
-        `${process.env.REACT_APP_BASE_URL}api/auth/google/auth`
-      );
+      const response = await fetch(getApiUrl("api/auth/google/auth"));
       const data = await response.json();
       if (response.ok) {
         // Redirect to Google OAuth
@@ -219,11 +225,9 @@ const Login = ({ onLogin }) => {
       <div className="login-left-panel">
         <div className="login-content">
           <div className="logo-section">
-            <img src={vmartLogo} alt="V Mart Logo" className="modern-logo" />
+            <img src={relayLogo} alt="RELAY logo" className="modern-logo" />
             <h1 className="modern-title">Welcome Back</h1>
-            <p className="modern-subtitle">
-              Sign in to your account
-            </p>
+            <p className="modern-subtitle">Sign in to your account</p>
           </div>
 
           <form className="modern-login-form" onSubmit={handleSubmit}>
@@ -232,7 +236,12 @@ const Login = ({ onLogin }) => {
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
                     <circle cx="12" cy="12" r="10" fill="#fee2e2" />
-                    <path d="M12 7v6" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" />
+                    <path
+                      d="M12 7v6"
+                      stroke="#dc2626"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
                     <circle cx="12" cy="16" r="1.2" fill="#dc2626" />
                   </svg>
                   <span>{error}</span>
@@ -249,13 +258,6 @@ const Login = ({ onLogin }) => {
                 onChange={(e) => {
                   const newEmail = e.target.value;
                   setEmail(newEmail);
-                  // If remember me is checked, update the saved email
-                  if (remember && newEmail) {
-                    localStorage.setItem("rememberedEmail", newEmail);
-                  } else if (remember && !newEmail) {
-                    // If email is cleared and remember me is checked, remove saved email
-                    localStorage.removeItem("rememberedEmail");
-                  }
                 }}
                 autoComplete="username"
                 placeholder="Enter your email"
@@ -288,6 +290,11 @@ const Login = ({ onLogin }) => {
                     if (!newRemember) {
                       localStorage.removeItem("rememberMe");
                       localStorage.removeItem("rememberedEmail");
+                    } else {
+                      localStorage.setItem("rememberMe", "true");
+                      if (email) {
+                        localStorage.setItem("rememberedEmail", email);
+                      }
                     }
                   }}
                   className="modern-checkbox"
@@ -341,7 +348,14 @@ const Login = ({ onLogin }) => {
 
             <div style={{ marginTop: 10, fontSize: 14, textAlign: "center" }}>
               Don't have an account?{" "}
-              <Link to="/signup" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 600 }}>
+              <Link
+                to="/signup"
+                style={{
+                  color: "#2563eb",
+                  textDecoration: "none",
+                  fontWeight: 600,
+                }}
+              >
                 Create one
               </Link>
             </div>
@@ -491,12 +505,18 @@ const Login = ({ onLogin }) => {
       <div className="login-footer">
         <div className="footer-content">
           <span className="footer-copyright">
-            © {new Date().getFullYear()} Vmart Taskboard
+            © {new Date().getFullYear()} RELAY Taskboard
           </span>
           <div className="footer-links">
-            <a href="/privacy" className="footer-link">Privacy Policy</a>
-            <a href="/terms" className="footer-link">Terms of Service</a>
-            <a href="/support" className="footer-link">Support</a>
+            <a href="/privacy" className="footer-link">
+              Privacy Policy
+            </a>
+            <a href="/terms" className="footer-link">
+              Terms of Service
+            </a>
+            <a href="/support" className="footer-link">
+              Support
+            </a>
           </div>
         </div>
       </div>

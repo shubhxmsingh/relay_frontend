@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useMemo } from "react";
 import "../components/TaskBoard.css";
 import "./Task.css";
 import DashboardLayout from "../layouts/DashboardLayout";
@@ -10,6 +10,7 @@ import BulkUploadModal from "../components/BulkUploadModal";
 import { FaEye } from "react-icons/fa";
 import TaskDetailsModal from "../components/TaskDetailsModal";
 import { NotificationsContext } from "../context/NotificationsContext";
+import getApiUrl from "../utils/api";
 
 const statusSummary = [
   { label: "All", color: "#7b6ef6" },
@@ -17,26 +18,91 @@ const statusSummary = [
   { label: "Planned", color: "#4fc3f7" },
   { label: "WIP", color: "#ff9800" },
   { label: "Completed", color: "#4caf50" },
-  { label: "Overaging", color: "#f48fb1" },
+  { label: "Revalidate", color: "#f48fb1" },
   { label: "Delegated", color: "#ffb300" },
   { label: "Reopen", color: "#90a4ae" },
 ];
 
-function calculateAgeingDisplay(createdAt) {
-  if (!createdAt) return "";
-  const nowMs = Date.now();
-  let ms;
-  if (createdAt instanceof Date) {
-    ms = nowMs - createdAt.getTime();
-  } else {
-    const raw = String(createdAt);
-    const hasTz = /([zZ])|([+\-]\d\d:?\d\d)/.test(raw);
-    const baseStr = /[T]/.test(raw) ? raw : raw.replace(' ', 'T');
-    let parsed = hasTz ? Date.parse(baseStr) : Date.parse(baseStr + 'Z');
-    if (isNaN(parsed)) return "";
-    ms = nowMs - parsed;
+const priorityFilterOptions = [
+  { value: "important", label: "Important" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
+
+const ageingFilterOptions = [
+  { value: "lt1d", label: "Under 1 day", minMinutes: 0, maxMinutes: 1440 },
+  {
+    value: "1to3d",
+    label: "1 - 3 days",
+    minMinutes: 1440,
+    maxMinutes: 4320,
+  },
+  {
+    value: "3to7d",
+    label: "3 - 7 days",
+    minMinutes: 4320,
+    maxMinutes: 10080,
+  },
+  {
+    value: "7to30d",
+    label: "7 - 30 days",
+    minMinutes: 10080,
+    maxMinutes: 43200,
+  },
+  {
+    value: "gt30d",
+    label: "30+ days",
+    minMinutes: 43200,
+    maxMinutes: Number.POSITIVE_INFINITY,
+  },
+];
+
+const formatFileSize = (bytes) => {
+  if (!bytes || Number.isNaN(Number(bytes)) || Number(bytes) <= 0) {
+    return "";
   }
-  ms += 19800 * 1000;
+  const units = ["B", "KB", "MB", "GB"];
+  let value = Number(bytes);
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  const rounded = value >= 100 || value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
+  return `${rounded} ${units[index]}`;
+};
+
+function normalizeToDate(value) {
+  if (value instanceof Date) return value;
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const date = new Date(isoReady);
+  return isNaN(date.getTime()) ? null : date;
+}
+
+function resolveAgeingAnchor(createdAt, startDate) {
+  const start = normalizeToDate(startDate);
+  if (start) {
+    return start;
+  }
+  return normalizeToDate(createdAt);
+}
+
+function calculateAgeingMinutes(createdAt, startDate) {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return null;
+  const diff = Date.now() - anchor.getTime();
+  const safeDiff = diff < 0 ? 0 : diff;
+  return Math.floor(safeDiff / 60000);
+}
+
+function calculateAgeingDisplay(createdAt, _status, startDate) {
+  const anchor = resolveAgeingAnchor(createdAt, startDate);
+  if (!anchor) return "";
+
+  let ms = Date.now() - anchor.getTime();
   if (ms < 0) ms = 0;
 
   const seconds = Math.floor(ms / 1000);
@@ -78,6 +144,152 @@ function formatDate(dateStr) {
   });
 }
 
+// Combine tasks that share a group_id so multi-assignee entries collapse into one row.
+function aggregateTasksByGroup(tasks) {
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    return [];
+  }
+
+  const groupMap = new Map();
+  const order = [];
+
+  tasks.forEach((task) => {
+    const fallbackId = task?.id ?? `temp-${Math.random().toString(36).slice(2)}`;
+    const hasGroup = task?.group_id !== null && task?.group_id !== undefined;
+    const key = hasGroup ? `group-${task.group_id}` : `task-${fallbackId}`;
+
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        ...task,
+        primaryTaskId: task?.id ?? null,
+        assignees: [],
+        allTaskIds: [],
+        start_date: task?.start_date || null,
+      });
+      order.push(key);
+    }
+
+    const entry = groupMap.get(key);
+    const fullName = `${task?.FirstName || ""} ${task?.LastName || ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+
+    entry.assignees.push({
+      taskId: task?.id ?? null,
+      userId: task?.assigned_to ?? null,
+      name: fullName || "Unassigned",
+      email: task?.email || "",
+      status: task?.status || "",
+      priority: task?.priority || "",
+      due_date: task?.due_date || null,
+      created_at: task?.created_at || null,
+      start_date: task?.start_date || null,
+    });
+
+    entry.allTaskIds.push(task?.id ?? null);
+
+    if (
+      !entry.created_at ||
+      (task?.created_at &&
+        new Date(task.created_at) < new Date(entry.created_at))
+    ) {
+      entry.created_at = task?.created_at || entry.created_at;
+    }
+
+    if (
+      task?.due_date &&
+      (!entry.due_date || new Date(task.due_date) > new Date(entry.due_date))
+    ) {
+      entry.due_date = task.due_date;
+    }
+
+    if (task?.start_date) {
+      if (!entry.start_date) {
+        entry.start_date = task.start_date;
+      } else {
+        const taskStart = normalizeToDate(task.start_date);
+        const entryStart = normalizeToDate(entry.start_date);
+        if (taskStart && entryStart && taskStart < entryStart) {
+          entry.start_date = task.start_date;
+        }
+      }
+    }
+
+    if (!entry.priority) {
+      entry.priority = task?.priority || entry.priority;
+    }
+  });
+
+  const aggregated = order.map((key) => {
+    const entry = groupMap.get(key);
+    const assignees = entry.assignees || [];
+    const total = assignees.length;
+    const uniqueNames = Array.from(
+      new Set(assignees.map((a) => a.name).filter(Boolean))
+    );
+    const uniqueEmails = Array.from(
+      new Set(assignees.map((a) => a.email).filter(Boolean))
+    );
+    const statusBreakdown = assignees.reduce((acc, assignee) => {
+      const label = assignee.status || "Pending";
+      acc[label] = (acc[label] || 0) + 1;
+      return acc;
+    }, {});
+    const statusSet = new Set(
+      assignees
+        .map((a) => (a.status || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const aggregatedStatus =
+      statusSet.size <= 1
+        ? assignees[0]?.status || entry.status || "Pending"
+        : "Mixed";
+
+    const summaryName =
+      total > 1
+        ? `${uniqueNames[0] || "Multiple assignees"} +${total - 1} more`
+        : uniqueNames[0] || "Unassigned";
+
+    const emailPreview = (() => {
+      if (total <= 1) {
+        return uniqueEmails[0] || "";
+      }
+      const previewList = uniqueEmails.filter(Boolean).slice(0, 2);
+      const remaining = uniqueEmails.length - previewList.length;
+      if (remaining > 0) {
+        previewList.push(`+${remaining} more`);
+      }
+      return previewList.join(", ");
+    })();
+
+    const firstName =
+      total === 1
+        ? uniqueNames[0]?.split(/\s+/)[0] || uniqueNames[0] || "Unassigned"
+        : summaryName;
+    const lastName =
+      total === 1
+        ? uniqueNames[0]?.split(/\s+/).slice(1).join(" ")
+        : "";
+
+    return {
+      ...entry,
+      id: entry.primaryTaskId ?? entry.id,
+      representativeTaskId: entry.primaryTaskId ?? entry.id,
+      hasMultipleAssignees: total > 1,
+      status: aggregatedStatus,
+      statusBreakdown,
+      FirstName: firstName,
+      LastName: lastName,
+      email: emailPreview,
+      displayGivenToName:
+        total === 1 ? uniqueNames[0] || "Unassigned" : summaryName,
+      displayGivenToEmail: emailPreview,
+    };
+  });
+
+  return aggregated;
+}
+
 const Task = () => {
   const [showAddTask, setShowAddTask] = useState(false);
   const [showTransferTask, setShowTransferTask] = useState(false);
@@ -106,53 +318,177 @@ const Task = () => {
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [selectedAgeingRange, setSelectedAgeingRange] = useState("");
+  const [selectedPriority, setSelectedPriority] = useState("");
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [filteredTasks, setFilteredTasks] = useState([]);
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportLoading, setExportLoading] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [selectAll, setSelectAll] = useState(false);
+  const [pendingFocusId, setPendingFocusId] = useState(null);
+  const [highlightTaskId, setHighlightTaskId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
-  const [nowTick, setNowTick] = useState(0);
+  const setNowTick = useState(0)[1];
   const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [taskRemarks, setTaskRemarks] = useState([]);
 
+  const statusCounts = useMemo(() => {
+    const counts = { All: 0 };
+    if (!Array.isArray(tasks)) {
+      return counts;
+    }
+
+    tasks.forEach((task) => {
+      if (task?.statusBreakdown && typeof task.statusBreakdown === "object") {
+        Object.entries(task.statusBreakdown).forEach(([status, value]) => {
+          const safeValue = Number(value) || 0;
+          counts[status] = (counts[status] || 0) + safeValue;
+          counts.All = (counts.All || 0) + safeValue;
+        });
+      } else {
+        const status = task?.status || "Pending";
+        counts[status] = (counts[status] || 0) + 1;
+        counts.All = (counts.All || 0) + 1;
+      }
+    });
+
+    return counts;
+  }, [tasks]);
+
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user)
-          setUserId(data.user.userId || data.user.id || data.user.sub);
-      });
+    let cancelled = false;
 
-    // Fetch employees for edit modal
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
-      .then((res) => res.json())
-      .then((data) => {
-        setEmployees(data);
-        setAllEmployees(data);
-        setFilteredEmployees(data);
-      })
-      .catch((err) => {
+    const fetchUser = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/me"), {
+          credentials: "include",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const resolvedId =
+          data.user?.userId ||
+          data.user?.id ||
+          data.userId ||
+          data.id ||
+          data.user?.sub;
+        if (resolvedId && !cancelled) {
+          setUserId(resolvedId);
+        }
+      } catch (err) {
+        console.error("Error fetching user:", err);
+      }
+    };
+
+    const fetchEmployees = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/employees"));
+        if (!res.ok) throw new Error("Failed to load employees");
+        const data = await res.json();
+        if (!cancelled) {
+          setEmployees(data);
+          setAllEmployees(data);
+          setFilteredEmployees(data);
+        }
+      } catch (err) {
         console.error("Error fetching employees:", err);
-        setEmployees([]);
-        setAllEmployees([]);
-        setFilteredEmployees([]);
-      });
+        if (!cancelled) {
+          setEmployees([]);
+          setAllEmployees([]);
+          setFilteredEmployees([]);
+        }
+      }
+    };
 
-    // Fetch departments
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/departments`)
-      .then((res) => res.json())
-      .then((data) => {
-        setDepartments(data);
-      })
-      .catch((err) => {
+    const fetchDepartments = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/auth/departments"));
+        if (!res.ok) throw new Error("Failed to load departments");
+        const data = await res.json();
+        if (!cancelled) {
+          setDepartments(data);
+        }
+      } catch (err) {
         console.error("Error fetching departments:", err);
-        setDepartments([]);
-      });
-  }, [userId, showSuccess]);
+        if (!cancelled) {
+          setDepartments([]);
+        }
+      }
+    };
+
+    fetchUser();
+    fetchEmployees();
+    fetchDepartments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const storedFocusId = sessionStorage.getItem("taskboard:focusTaskId");
+    if (storedFocusId) {
+      setPendingFocusId(storedFocusId);
+      sessionStorage.removeItem("taskboard:focusTaskId");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFocusId || !Array.isArray(tasks) || tasks.length === 0) {
+      return;
+    }
+
+    const targetId = String(pendingFocusId);
+    const match = tasks.find((task) => {
+      if (!task) return false;
+      const idCandidates = [task.id, task.representativeTaskId];
+      if (Array.isArray(task.allTaskIds)) {
+        idCandidates.push(...task.allTaskIds);
+      }
+      return idCandidates.some((candidate) => String(candidate) === targetId);
+    });
+
+    if (match) {
+      const resolvedId = match.id ?? match.representativeTaskId ?? pendingFocusId;
+      setHighlightTaskId(String(resolvedId));
+      setPendingFocusId(null);
+    }
+  }, [pendingFocusId, tasks]);
+
+  useEffect(() => {
+    if (!highlightTaskId) return;
+    if (typeof window === "undefined" || typeof document === "undefined") {
+      return;
+    }
+
+    const attemptFocus = () => {
+      const selector = `[data-task-row="${highlightTaskId}"]`;
+      const row = document.querySelector(selector);
+      if (row && typeof row.scrollIntoView === "function") {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        return true;
+      }
+      return false;
+    };
+
+    const immediateSuccess = attemptFocus();
+    let retryTimer = null;
+
+    if (!immediateSuccess) {
+      retryTimer = window.setTimeout(attemptFocus, 180);
+    }
+
+    const clearHighlightTimer = window.setTimeout(() => {
+      setHighlightTaskId(null);
+    }, 3500);
+
+    return () => {
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+      }
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [highlightTaskId, filteredTasks]);
 
   // Live ageing ticker: re-render every second so seconds/minutes update
   useEffect(() => {
@@ -161,24 +497,53 @@ const Task = () => {
   }, []);
 
   useEffect(() => {
-    if (!userId) return;
-    const base = process.env.REACT_APP_BASE_URL || '';
-    fetch(`${base}api/task/user/${userId}`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(async data => {
+    if (!userId) {
+      setTasks([]);
+      setFilteredTasks([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadTasks = async () => {
+      try {
+        const res = await fetch(getApiUrl(`api/task/user/${userId}`), {
+          credentials: "include",
+        });
+        if (!res.ok) {
+          throw new Error("Failed to fetch tasks");
+        }
+        const data = await res.json();
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // No fallback to assigned tasks here; Deputed page should show only tasks you assigned
-        tasksArr = tasksArr || [];
-        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
-        setTasks(tasksArr);
-        setFilteredTasks(tasksArr);
-      })
-      .catch(() => setTasks([]));
+        const sortedTasks = (tasksArr || []).slice().sort((a, b) => {
+          return new Date(b.due_date) - new Date(a.due_date);
+        });
+
+        const aggregatedTasks = aggregateTasksByGroup(sortedTasks);
+
+        if (!cancelled) {
+          setTasks(aggregatedTasks);
+          setFilteredTasks(aggregatedTasks);
+        }
+      } catch (err) {
+        console.error("Error fetching tasks:", err);
+        if (!cancelled) {
+          setTasks([]);
+          setFilteredTasks([]);
+        }
+      }
+    };
+
+    loadTasks();
+
+    return () => {
+      cancelled = true;
+    };
   }, [userId, showSuccess]);
 
   // Filter employees based on selected department
@@ -201,41 +566,114 @@ const Task = () => {
   useEffect(() => {
     let filtered = [...tasks];
 
+    const norm = (s) => (s || "").toString().trim().toLowerCase();
+
     if (selectedStatus && selectedStatus !== "All") {
-      const norm = (s) => (s || "").toString().trim().toLowerCase();
       const target = norm(selectedStatus);
-      filtered = filtered.filter(t => norm(t.status) === target);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => norm(assignee.status) === target
+          );
+        }
+        return norm(task.status) === target;
+      });
     }
 
     if (selectedDepartment) {
+      const departmentId = parseInt(selectedDepartment, 10);
       filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some((assignee) => {
+            const emp = allEmployees.find((e) => e.id === assignee.userId);
+            return (
+              emp &&
+              emp.department_id !== null &&
+              Number(emp.department_id) === departmentId
+            );
+          });
+        }
         const taskEmployee = allEmployees.find(
           (emp) => emp.id === task.assigned_to
         );
         return (
           taskEmployee &&
-          taskEmployee.department_id === parseInt(selectedDepartment)
+          taskEmployee.department_id !== null &&
+          Number(taskEmployee.department_id) === departmentId
         );
       });
     }
 
     if (selectedEmployee) {
-      filtered = filtered.filter(
-        (task) => task.assigned_to === parseInt(selectedEmployee)
+      const employeeId = parseInt(selectedEmployee, 10);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => Number(assignee.userId) === employeeId
+          );
+        }
+        return Number(task.assigned_to) === employeeId;
+      });
+    }
+
+    if (selectedPriority) {
+      const targetPriority = norm(selectedPriority);
+      filtered = filtered.filter((task) => {
+        if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
+          return task.assignees.some(
+            (assignee) => norm(assignee.priority) === targetPriority
+          );
+        }
+        return norm(task.priority) === targetPriority;
+      });
+    }
+
+    if (selectedAgeingRange) {
+      const range = ageingFilterOptions.find(
+        (option) => option.value === selectedAgeingRange
       );
+      if (range) {
+        filtered = filtered.filter((task) => {
+          const minutes = calculateAgeingMinutes(
+            task.created_at,
+            task.start_date
+          );
+          if (minutes === null) return false;
+          return (
+            minutes >= (range.minMinutes || 0) &&
+            minutes <
+              (Number.isFinite(range.maxMinutes)
+                ? range.maxMinutes
+                : Number.POSITIVE_INFINITY)
+          );
+        });
+      }
     }
 
     setFilteredTasks(filtered);
-  }, [tasks, selectedStatus, selectedDepartment, selectedEmployee, allEmployees]);
+  }, [
+    tasks,
+    selectedStatus,
+    selectedDepartment,
+    selectedEmployee,
+    selectedPriority,
+    selectedAgeingRange,
+    allEmployees,
+  ]);
 
   // Keep selection in sync with filtered view
   useEffect(() => {
     // Remove selections not present in current filteredTasks
-    const filteredIds = new Set(filteredTasks.map(t => t.id));
-    const nextSelected = selectedTasks.filter(id => filteredIds.has(id));
-    if (nextSelected.length !== selectedTasks.length) setSelectedTasks(nextSelected);
-    setSelectAll(nextSelected.length > 0 && nextSelected.length === filteredTasks.length && filteredTasks.length > 0);
-  }, [filteredTasks]);
+    const filteredIds = new Set(filteredTasks.map((t) => t.id));
+    const nextSelected = selectedTasks.filter((id) => filteredIds.has(id));
+    if (nextSelected.length !== selectedTasks.length)
+      setSelectedTasks(nextSelected);
+    setSelectAll(
+      nextSelected.length > 0 &&
+        nextSelected.length === filteredTasks.length &&
+        filteredTasks.length > 0
+    );
+  }, [filteredTasks, selectedTasks]);
 
   // Selection handlers
   const handleSelectAll = () => {
@@ -243,14 +681,14 @@ const Task = () => {
       setSelectedTasks([]);
       setSelectAll(false);
     } else {
-      setSelectedTasks(filteredTasks.map(t => t.id));
+      setSelectedTasks(filteredTasks.map((t) => t.id));
       setSelectAll(true);
     }
   };
 
   const handleTaskSelect = (taskId) => {
     if (selectedTasks.includes(taskId)) {
-      const next = selectedTasks.filter(id => id !== taskId);
+      const next = selectedTasks.filter((id) => id !== taskId);
       setSelectedTasks(next);
       setSelectAll(false);
     } else {
@@ -263,7 +701,7 @@ const Task = () => {
   const getExportData = () => {
     if (selectedTasks.length > 0) {
       const setIds = new Set(selectedTasks);
-      return filteredTasks.filter(t => setIds.has(t.id));
+      return filteredTasks.filter((t) => setIds.has(t.id));
     }
     return filteredTasks;
   };
@@ -276,13 +714,20 @@ const Task = () => {
   const handleReset = () => {
     setSelectedDepartment("");
     setSelectedEmployee("");
+    setSelectedAgeingRange("");
+    setSelectedPriority("");
     setFilteredEmployees(allEmployees);
     setFilteredTasks(tasks);
   };
 
   // Handle action button click
   const handleActionClick = (task) => {
-    setActionTask(task);
+    const normalizedTask = {
+      ...task,
+      canEdit: typeof task?.canEdit === "boolean" ? task.canEdit : true,
+      canDelete: typeof task?.canDelete === "boolean" ? task.canDelete : true,
+    };
+    setActionTask(normalizedTask);
     setShowActionModal(true);
   };
 
@@ -297,41 +742,66 @@ const Task = () => {
   // Handle view remarks
   const handleViewRemarks = async () => {
     if (!actionTask) return;
-    
+
     try {
       // Fetch task details including remarks
-      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
-        credentials: 'include'
+      const response = await fetch(getApiUrl(`api/task/${actionTask.id}`), {
+        credentials: "include",
       });
-      
+
       if (response.ok) {
         const taskData = await response.json();
-        
-        // Create remarks array with current status remark
-        const remarks = [];
-        
-        // Add current status remark if it exists
-        if (taskData.statusRemark && taskData.statusRemark.trim()) {
-          remarks.push({
-            id: 1,
-            status: taskData.status,
-            remark: taskData.statusRemark,
-            createdAt: new Date().toISOString(),
-            createdBy: taskData.FirstName ? `${taskData.FirstName} ${taskData.LastName}` : "System"
-          });
-        }
-        
-        // If no remarks, show a message
+
+        const actions = Array.isArray(taskData.actions)
+          ? taskData.actions
+          : [];
+
+        const remarks = actions.map((action, idx) => {
+          const attachments = Array.isArray(action.attachments)
+            ? action.attachments.map((file, fileIdx) => ({
+                id: file.id || `${action.id || idx}-att-${fileIdx}`,
+                name: file.originalName || file.fileName || `Attachment ${fileIdx + 1}`,
+                size: file.fileSize,
+                url: file.fileName
+                  ? getApiUrl(`uploads/${encodeURIComponent(file.fileName)}`)
+                  : null,
+              }))
+            : [];
+
+          return {
+            id: action.id || idx,
+            status: action.status || taskData.status,
+            remark: action.remark || "",
+            createdAt: action.createdAt || new Date().toISOString(),
+            createdBy: action.createdBy || "System",
+            attachments,
+          };
+        });
+
         if (remarks.length === 0) {
-          remarks.push({
-            id: 1,
-            status: taskData.status,
-            remark: "No remarks available for this task.",
-            createdAt: new Date().toISOString(),
-            createdBy: "System"
-          });
+          if (taskData.statusRemark && taskData.statusRemark.trim()) {
+            remarks.push({
+              id: 1,
+              status: taskData.status,
+              remark: taskData.statusRemark,
+              createdAt: new Date().toISOString(),
+              createdBy: taskData.FirstName
+                ? `${taskData.FirstName} ${taskData.LastName}`
+                : "System",
+              attachments: [],
+            });
+          } else {
+            remarks.push({
+              id: 1,
+              status: taskData.status,
+              remark: "No remarks available for this task.",
+              createdAt: new Date().toISOString(),
+              createdBy: "System",
+              attachments: [],
+            });
+          }
         }
-        
+
         setTaskRemarks(remarks);
         setShowRemarksModal(true);
         setShowActionModal(false);
@@ -341,13 +811,17 @@ const Task = () => {
     } catch (error) {
       console.error("Error fetching remarks:", error);
       // Show error message if fetch fails
-      setTaskRemarks([{
-        id: 1,
-        status: actionTask.status,
-        remark: "Unable to load remarks. Please check your connection and try again.",
-        createdAt: new Date().toISOString(),
-        createdBy: "System"
-      }]);
+      setTaskRemarks([
+        {
+          id: 1,
+          status: actionTask.status,
+          remark:
+            "Unable to load remarks. Please check your connection and try again.",
+          createdAt: new Date().toISOString(),
+            createdBy: "System",
+            attachments: [],
+        },
+      ]);
       setShowRemarksModal(true);
       setShowActionModal(false);
     }
@@ -358,15 +832,24 @@ const Task = () => {
     if (!actionTask) return;
     // Optimistic UI update
     const prevTasks = [...tasks];
+    const prevFilteredTasks = Array.isArray(filteredTasks)
+      ? [...filteredTasks]
+      : [];
     const deletedTaskTitle = actionTask?.title;
     const deletedTaskId = actionTask?.id;
-    setTasks(tasks.filter((task) => task.id !== actionTask.id));
+    const nextTasks = tasks.filter((task) => task.id !== actionTask.id);
+    setTasks(nextTasks);
+    setFilteredTasks((prev) =>
+      Array.isArray(prev)
+        ? prev.filter((task) => task.id !== actionTask.id)
+        : prev
+    );
     setShowActionModal(false);
     setActionTask(null);
     setSuccessMessage("Task deleted successfully!");
     setShowSuccess(true);
     // Do not emit optimistic delete notification; backend now persists it to avoid duplicates
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/${actionTask.id}`, {
+    fetch(getApiUrl(`api/task/${actionTask.id}`), {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -374,25 +857,29 @@ const Task = () => {
       body: JSON.stringify({
         currentUserId: userId,
       }),
-      credentials: 'include',
+      credentials: "include",
     })
       .then((res) => {
         if (!res.ok) {
           setTasks(prevTasks);
+          setFilteredTasks(prevFilteredTasks);
           alert("Failed to delete task.");
           setShowSuccess(false);
         }
       })
       .catch((err) => {
         setTasks(prevTasks);
+        setFilteredTasks(prevFilteredTasks);
         alert("Failed to delete task.");
         setShowSuccess(false);
         try {
           addNotification({
-            type: 'info',
-            title: 'Delete failed',
-            message: deletedTaskTitle ? `Couldn't delete "${deletedTaskTitle}". Restored in the list.` : "Couldn't delete the task. Restored in the list.",
-            meta: { taskId: deletedTaskId }
+            type: "info",
+            title: "Delete failed",
+            message: deletedTaskTitle
+              ? `Couldn't delete "${deletedTaskTitle}". Restored in the list.`
+              : "Couldn't delete the task. Restored in the list.",
+            meta: { taskId: deletedTaskId },
           });
         } catch {}
       });
@@ -403,18 +890,20 @@ const Task = () => {
     setSuccessMessage("Task updated successfully!");
     setShowSuccess(true);
     // Refresh tasks list
-    fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
-      .then(res => res.json())
-      .then(data => {
+    fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
         let tasksArr = [];
         if (Array.isArray(data)) {
           tasksArr = data;
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        // Sort by target_date descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
-        setTasks(tasksArr);
+        // Sort by due_date descending (newest first)
+        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
+        const aggregatedTasks = aggregateTasksByGroup(tasksArr);
+        setTasks(aggregatedTasks);
+        setFilteredTasks(aggregatedTasks);
       })
       .catch((err) => {
         console.error("Error refreshing tasks:", err);
@@ -426,19 +915,20 @@ const Task = () => {
     setShowSuccess(true);
     // Refresh tasks list
     if (userId) {
-      fetch(`${process.env.REACT_APP_BASE_URL}api/task/user/${userId}`, { credentials: 'include' })
-        .then(res => res.json())
-        .then(data => {
+      fetch(getApiUrl(`api/task/user/${userId}`), { credentials: "include" })
+        .then((res) => res.json())
+        .then((data) => {
           let tasksArr = [];
           if (Array.isArray(data)) {
             tasksArr = data;
           } else if (data && Array.isArray(data.tasks)) {
             tasksArr = data.tasks;
           }
-          // Sort by target_date descending (newest first)
-          tasksArr.sort((a, b) => new Date(b.target_date) - new Date(a.target_date));
-          setTasks(tasksArr);
-          setFilteredTasks(tasksArr);
+          // Sort by due_date descending (newest first)
+          tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
+          const aggregatedTasks = aggregateTasksByGroup(tasksArr);
+          setTasks(aggregatedTasks);
+          setFilteredTasks(aggregatedTasks);
         })
         .catch(() => setTasks([]));
     }
@@ -454,7 +944,7 @@ const Task = () => {
       "S. No.",
       "Task Name",
       "Target End Date",
-      "Task Type",
+      "Priority",
       "Ageing",
       "Status",
       "Given To Name",
@@ -464,17 +954,20 @@ const Task = () => {
     const rows = data.map((task, idx) => [
       idx + 1,
       task.title || "",
-      task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-      task.TaskType || "",
-      calculateAgeingDisplay(task.created_at, task.status),
+      task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
+      task.priority || "",
+      calculateAgeingDisplay(task.created_at, task.status, task.start_date),
       task.status || "",
-      `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
-      task.email || "",
+      (task.displayGivenToName ||
+        `${task.FirstName || ""} ${task.LastName || ""}`.trim()),
+      task.displayGivenToEmail || task.email || "",
     ]);
 
     const csv = [
       headers.join(","),
-      ...rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+      ...rows.map((row) =>
+        row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")
+      ),
     ].join("\n");
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -497,17 +990,28 @@ const Task = () => {
       const sheetData = data.map((task, idx) => ({
         "S. No.": idx + 1,
         "Task Name": task.title || "",
-        "Target End Date": task.target_date ? new Date(task.target_date).toLocaleDateString() : "",
-        "Task Type": task.TaskType || "",
-        "Ageing": calculateAgeingDisplay(task.created_at, task.status),
-        "Status": task.status || "",
-        "Given To Name": `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
-        "Given To Email": task.email || "",
+        "Target End Date": task.due_date
+          ? new Date(task.due_date).toLocaleDateString()
+          : "",
+        Priority: task.priority || "",
+        Ageing: calculateAgeingDisplay(
+          task.created_at,
+          task.status,
+          task.start_date
+        ),
+        Status: task.status || "",
+        "Given To Name":
+          task.displayGivenToName ||
+          `${task.FirstName || ""} ${task.LastName || ""}`.trim(),
+        "Given To Email": task.displayGivenToEmail || task.email || "",
       }));
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(sheetData);
       const colWidths = Object.keys(sheetData[0]).map((key) => ({
-        wch: Math.max(key.length, ...sheetData.map((r) => String(r[key]).length)),
+        wch: Math.max(
+          key.length,
+          ...sheetData.map((r) => String(r[key]).length)
+        ),
       }));
       ws["!cols"] = colWidths;
       XLSX.utils.book_append_sheet(wb, ws, "Deputed Tasks");
@@ -526,11 +1030,15 @@ const Task = () => {
         alert("No data to export for current selection/filters!");
         return;
       }
-      let filename = `DeputedTasks_${selectedTasks.length > 0 ? 'Selected' : selectedStatus}_${new Date().toISOString().split('T')[0]}`;
+      let filename = `DeputedTasks_${
+        selectedTasks.length > 0 ? "Selected" : selectedStatus
+      }_${new Date().toISOString().split("T")[0]}`;
       if (format === "csv") exportToCSV(dataToExport, filename);
       if (format === "excel") await exportToExcel(dataToExport, filename);
       setShowExportModal(false);
-      setSuccessMessage(`Exported ${dataToExport.length} task(s) as ${format.toUpperCase()}`);
+      setSuccessMessage(
+        `Exported ${dataToExport.length} task(s) as ${format.toUpperCase()}`
+      );
       setShowSuccess(true);
     } finally {
       setExportLoading(false);
@@ -600,13 +1108,32 @@ const Task = () => {
               </p>
             </div>
             <div className="action-modal-buttons">
-              <button className="action-edit-btn" onClick={handleEditTask}>
+              <button
+                className="action-edit-btn"
+                onClick={handleEditTask}
+                disabled={actionTask?.canEdit === false}
+                title={
+                  actionTask?.canEdit === false ? "Edit permission denied" : ""
+                }
+              >
                 ✏️ Edit Task
               </button>
-              <button className="action-remarks-btn" onClick={handleViewRemarks}>
+              <button
+                className="action-remarks-btn"
+                onClick={handleViewRemarks}
+              >
                 📝 View Remarks
               </button>
-              <button className="action-delete-btn" onClick={handleDeleteTask}>
+              <button
+                className="action-delete-btn"
+                onClick={handleDeleteTask}
+                disabled={actionTask?.canDelete === false}
+                title={
+                  actionTask?.canDelete === false
+                    ? "Delete permission denied"
+                    : ""
+                }
+              >
                 🗑️ Delete Task
               </button>
             </div>
@@ -635,66 +1162,185 @@ const Task = () => {
                 <strong>Current Status:</strong> {actionTask?.status}
               </p>
             </div>
-            <div className="remarks-content" style={{ maxHeight: '400px', overflowY: 'auto', marginBottom: '20px' }}>
+            <div
+              className="remarks-content"
+              style={{
+                maxHeight: "400px",
+                overflowY: "auto",
+                marginBottom: "20px",
+              }}
+            >
               {taskRemarks.length > 0 ? (
                 taskRemarks.map((remark, index) => (
-                  <div key={remark.id || index} style={{
-                    border: '1px solid #e0e0e0',
-                    borderRadius: '8px',
-                    padding: '15px',
-                    marginBottom: '10px',
-                    background: '#f9f9f9'
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <span style={{ 
-                        fontWeight: 'bold', 
-                        color: '#333',
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        background: remark.status === 'Completed' ? '#e8f5e8' : 
-                                   remark.status === 'Hold' ? '#fff3cd' :
-                                   remark.status === 'Overaging' ? '#f8d7da' :
-                                   remark.status === 'WIP' ? '#d1ecf1' : '#e2e3e5'
-                      }}>
+                  <div
+                    key={remark.id || index}
+                    style={{
+                      border: "1px solid #e0e0e0",
+                      borderRadius: "8px",
+                      padding: "15px",
+                      marginBottom: "10px",
+                      background: "#f9f9f9",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: "8px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontWeight: "bold",
+                          color: "#333",
+                          padding: "4px 8px",
+                          borderRadius: "4px",
+                          background:
+                            remark.status === "Completed"
+                              ? "#e8f5e8"
+                              : remark.status === "Hold"
+                              ? "#fff3cd"
+                              : remark.status === "Revalidate"
+                              ? "#f8d7da"
+                              : remark.status === "WIP"
+                              ? "#d1ecf1"
+                              : "#e2e3e5",
+                        }}
+                      >
                         {remark.status}
                       </span>
-                      <span style={{ fontSize: '0.85rem', color: '#666' }}>
+                      <span style={{ fontSize: "0.85rem", color: "#666" }}>
                         {new Date(remark.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <div style={{ 
-                      color: '#555', 
-                      lineHeight: '1.4',
-                      background: '#fff',
-                      padding: '10px',
-                      borderRadius: '4px',
-                      border: '1px solid #e9ecef',
-                      minHeight: '40px'
-                    }}>
+                    <div
+                      style={{
+                        color: "#555",
+                        lineHeight: "1.4",
+                        background: "#fff",
+                        padding: "10px",
+                        borderRadius: "4px",
+                        border: "1px solid #e9ecef",
+                        minHeight: "40px",
+                      }}
+                    >
                       {remark.remark}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#888', marginTop: '8px' }}>
+                    {Array.isArray(remark.attachments) &&
+                      remark.attachments.length > 0 && (
+                        <div
+                          style={{
+                            marginTop: "10px",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: "0.82rem",
+                              fontWeight: 600,
+                              color: "#333",
+                            }}
+                          >
+                            Attachments
+                          </span>
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 6,
+                            }}
+                          >
+                            {remark.attachments.map((file, index) => {
+                              const attachmentKey =
+                                file.id || `${remark.id}-att-${index}`;
+                              const content = (
+                                <>
+                                  <span>{file.name}</span>
+                                  {file.size ? (
+                                    <span
+                                      style={{
+                                        color: "#666",
+                                        fontSize: "0.75rem",
+                                      }}
+                                    >
+                                      {formatFileSize(file.size)}
+                                    </span>
+                                  ) : null}
+                                </>
+                              );
+
+                              return file.url ? (
+                                <a
+                                  key={attachmentKey}
+                                  href={file.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    color: "#1a73e8",
+                                    textDecoration: "none",
+                                    fontSize: "0.85rem",
+                                  }}
+                                >
+                                  {content}
+                                </a>
+                              ) : (
+                                <div
+                                  key={attachmentKey}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    color: "#555",
+                                    fontSize: "0.85rem",
+                                  }}
+                                >
+                                  {content}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    <div
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "#888",
+                        marginTop: "8px",
+                      }}
+                    >
                       <strong>By:</strong> {remark.createdBy}
                     </div>
                   </div>
                 ))
               ) : (
-                <div style={{ textAlign: 'center', color: '#666', padding: '20px' }}>
+                <div
+                  style={{
+                    textAlign: "center",
+                    color: "#666",
+                    padding: "20px",
+                  }}
+                >
                   No remarks available for this task.
                 </div>
               )}
             </div>
             <div className="action-modal-buttons">
-              <button 
-                className="action-close-btn" 
+              <button
+                className="action-close-btn"
                 onClick={() => setShowRemarksModal(false)}
                 style={{
-                  background: '#6c757d',
-                  color: 'white',
-                  border: 'none',
-                  padding: '10px 20px',
-                  borderRadius: '5px',
-                  cursor: 'pointer'
+                  background: "#6c757d",
+                  color: "white",
+                  border: "none",
+                  padding: "10px 20px",
+                  borderRadius: "5px",
+                  cursor: "pointer",
                 }}
               >
                 Close
@@ -732,6 +1378,30 @@ const Task = () => {
                 </option>
               ))}
             </select>
+            <select
+              className="task-filter-select"
+              value={selectedAgeingRange}
+              onChange={(e) => setSelectedAgeingRange(e.target.value)}
+            >
+              <option value="">Ageing (All)</option>
+              {ageingFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className="task-filter-select"
+              value={selectedPriority}
+              onChange={(e) => setSelectedPriority(e.target.value)}
+            >
+              <option value="">Priority (All)</option>
+              {priorityFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
             <button className="task-filter-btn" onClick={handleSearch}>
               <img
                 src={require("../assets/magnifier.png")}
@@ -748,7 +1418,12 @@ const Task = () => {
             </button>
           </div>
           <div className="task-action-buttons">
-            <button className="task-export-btn" onClick={() => setShowExportModal(true)}>Export Data</button>
+            <button
+              className="task-export-btn"
+              onClick={() => setShowExportModal(true)}
+            >
+              Export Data
+            </button>
             <button
               className="task-bulk-btn"
               onClick={() => setShowBulkUpload(true)}
@@ -845,16 +1520,27 @@ const Task = () => {
                   onMouseOver={(e) =>
                     (e.currentTarget.style.background = "#f2f2f2")
                   }
-                  onMouseOut={(e) => (e.currentTarget.style.background = "none")}
+                  onMouseOut={(e) =>
+                    (e.currentTarget.style.background = "none")
+                  }
                   onClick={() => setShowExportModal(false)}
                 >
                   ×
                 </button>
               </div>
               <div style={{ color: "#444", fontSize: "1rem", fontWeight: 500 }}>
-                {selectedTasks.length > 0 ? `Exporting ${selectedTasks.length} selected task(s)` : `Exporting ${filteredTasks.length} task(s) in view`}
+                {selectedTasks.length > 0
+                  ? `Exporting ${selectedTasks.length} selected task(s)`
+                  : `Exporting ${filteredTasks.length} task(s) in view`}
               </div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                }}
+              >
                 <button
                   onClick={() => handleExport("csv")}
                   disabled={exportLoading}
@@ -866,7 +1552,7 @@ const Task = () => {
                     border: "none",
                     cursor: exportLoading ? "not-allowed" : "pointer",
                     fontWeight: 700,
-                    minWidth: 140
+                    minWidth: 140,
                   }}
                 >
                   CSV
@@ -882,14 +1568,21 @@ const Task = () => {
                     border: "none",
                     cursor: exportLoading ? "not-allowed" : "pointer",
                     fontWeight: 700,
-                    minWidth: 140
+                    minWidth: 140,
                   }}
                 >
                   Excel
                 </button>
               </div>
               {exportLoading && (
-                <div style={{ textAlign: "center", marginTop: 20, color: "#666", fontWeight: 500 }}>
+                <div
+                  style={{
+                    textAlign: "center",
+                    marginTop: 20,
+                    color: "#666",
+                    fontWeight: 500,
+                  }}
+                >
                   Preparing export...
                 </div>
               )}
@@ -917,13 +1610,7 @@ const Task = () => {
             >
               <div className="status-label">{card.label}</div>
               <div className="status-count">
-                {card.label === "All"
-                  ? Array.isArray(tasks)
-                    ? tasks.length
-                    : 0
-                  : Array.isArray(tasks)
-                  ? tasks.filter((t) => t.status === card.label).length
-                  : 0}
+                {statusCounts[card.label] || 0}
               </div>
             </div>
           ))}
@@ -931,37 +1618,55 @@ const Task = () => {
 
         {/* Selection Summary */}
         {selectedTasks.length > 0 && (
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "14px 18px",
-            background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
-            border: "1px solid #b7e1c1",
-            borderRadius: "12px",
-            marginTop: "8px",
-            marginBottom: "12px",
-            boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
-          }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#2e7d32", fontWeight: 700 }}>
-              <span style={{
-                display: "inline-flex",
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "14px 18px",
+              background: "linear-gradient(0deg, #eef9f0, #eef9f0)",
+              border: "1px solid #b7e1c1",
+              borderRadius: "12px",
+              marginTop: "8px",
+              marginBottom: "12px",
+              boxShadow: "0 6px 20px rgba(46, 125, 50, 0.08)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
                 alignItems: "center",
-                justifyContent: "center",
-                width: 22,
-                height: 22,
-                borderRadius: "50%",
-                background: "#2e7d32",
-                color: "#fff",
-                fontSize: 14,
-                boxShadow: "0 2px 8px rgba(46,125,50,0.25)"
-              }}>✓</span>
+                gap: 10,
+                color: "#2e7d32",
+                fontWeight: 700,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 22,
+                  height: 22,
+                  borderRadius: "50%",
+                  background: "#2e7d32",
+                  color: "#fff",
+                  fontSize: 14,
+                  boxShadow: "0 2px 8px rgba(46,125,50,0.25)",
+                }}
+              >
+                ✓
+              </span>
               <span style={{ fontSize: "0.98rem" }}>
-                {selectedTasks.length} task{selectedTasks.length !== 1 ? 's' : ''} selected
+                {selectedTasks.length} task
+                {selectedTasks.length !== 1 ? "s" : ""} selected
               </span>
             </div>
             <button
-              onClick={() => { setSelectedTasks([]); setSelectAll(false); }}
+              onClick={() => {
+                setSelectedTasks([]);
+                setSelectAll(false);
+              }}
               style={{
                 background: "transparent",
                 border: "1.5px solid #2e7d32",
@@ -972,10 +1677,18 @@ const Task = () => {
                 fontSize: "0.85rem",
                 fontWeight: 700,
                 transition: "all 0.2s ease",
-                letterSpacing: 0.2
+                letterSpacing: 0.2,
               }}
-              onMouseOver={(e) => { e.target.style.background = "#2e7d32"; e.target.style.color = "#fff"; e.target.style.transform = "translateY(-1px)"; }}
-              onMouseOut={(e) => { e.target.style.background = "transparent"; e.target.style.color = "#2e7d32"; e.target.style.transform = "translateY(0)"; }}
+              onMouseOver={(e) => {
+                e.target.style.background = "#2e7d32";
+                e.target.style.color = "#fff";
+                e.target.style.transform = "translateY(-1px)";
+              }}
+              onMouseOut={(e) => {
+                e.target.style.background = "transparent";
+                e.target.style.color = "#2e7d32";
+                e.target.style.transform = "translateY(0)";
+              }}
             >
               Clear Selection
             </button>
@@ -991,13 +1704,18 @@ const Task = () => {
                     type="checkbox"
                     checked={selectAll}
                     onChange={handleSelectAll}
-                    style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                    style={{
+                      width: "16px",
+                      height: "16px",
+                      cursor: "pointer",
+                      accentColor: "#7b6ef6",
+                    }}
                   />
                 </th>
                 <th>S. No.</th>
                 <th>Task Name</th>
                 <th>Target End Date</th>
-                <th>Task Type</th>
+                <th>Priority</th>
                 <th>Ageing</th>
                 <th>Status</th>
                 <th>Given To</th>
@@ -1014,23 +1732,40 @@ const Task = () => {
                 </tr>
               ) : (
                 filteredTasks.map((task, idx) => (
-                  <tr key={task.id}>
+                  <tr
+                    key={task.id}
+                    data-task-row={task.id}
+                    className={`taskboard-row${
+                      String(task.id) === String(highlightTaskId)
+                        ? " taskboard-row--highlight"
+                        : ""
+                    }`}
+                  >
                     <td style={{ textAlign: "center" }}>
                       <input
                         type="checkbox"
                         checked={selectedTasks.includes(task.id)}
                         onChange={() => handleTaskSelect(task.id)}
-                        style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "#7b6ef6" }}
+                        style={{
+                          width: "16px",
+                          height: "16px",
+                          cursor: "pointer",
+                          accentColor: "#7b6ef6",
+                        }}
                       />
                     </td>
                     <td>{idx + 1}</td>
                     <td>
                       <b>{(task.title || "").toUpperCase()}</b>
                     </td>
-                    <td>{formatDate(task.target_date)}</td>
-                    <td>{task.TaskType}</td>
+                    <td>{formatDate(task.due_date)}</td>
+                    <td>{task.priority || ""}</td>
                     <td>
-                      {calculateAgeingDisplay(task.created_at, task.status)}
+                      {calculateAgeingDisplay(
+                        task.created_at,
+                        task.status,
+                        task.start_date
+                      )}
                     </td>
                     <td>
                       <span className={`taskboard-status-badge ${task.status}`}>
@@ -1039,9 +1774,33 @@ const Task = () => {
                     </td>
                     <td>
                       <div>
-                        {task.FirstName} {task.LastName}
+                        {(task.displayGivenToName &&
+                          task.displayGivenToName.trim()) ||
+                          `${task.FirstName || ""} ${task.LastName || ""}`
+                            .replace(/\s+/g, " ")
+                            .trim() ||
+                          "-"}
                       </div>
-                      <div className="taskboard-email">{task.email}</div>
+                      <div className="taskboard-email">
+                        {task.displayGivenToEmail || task.email || ""}
+                      </div>
+                      {task.hasMultipleAssignees &&
+                        task.assigneeSummary?.names?.length > 1 && (
+                          <div
+                            style={{
+                              color: "#6b7280",
+                              fontSize: "0.75rem",
+                              marginTop: 4,
+                            }}
+                          >
+                            {task.assigneeSummary.names.slice(0, 3).join(", ")}
+                            {task.assigneeSummary.total > 3
+                              ? `, +${
+                                  task.assigneeSummary.total - 3
+                                } more`
+                              : ""}
+                          </div>
+                        )}
                     </td>
                     <td>
                       <button
@@ -1097,4 +1856,3 @@ const Task = () => {
 };
 
 export default Task;
-

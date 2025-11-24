@@ -1,8 +1,44 @@
-import React, { useEffect, useRef, useState, useContext } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { gsap } from "gsap";
 import "./AddTaskModal.css";
+import "./ResponsiveModal.css";
 import Select from "react-select";
-import { NotificationsContext } from "../context/NotificationsContext";
+import getApiUrl from "../utils/api";
+
+const normalizeDateInputValue = (value) => {
+  if (!value) {
+    return "";
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? ""
+      : value.toISOString().split("T")[0];
+  }
+
+  const raw = String(value).trim();
+  if (!raw) {
+    return "";
+  }
+
+  const isoMatch = raw.match(/^\d{4}-\d{2}-\d{2}/);
+  if (isoMatch) {
+    return isoMatch[0];
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return parsed.toISOString().split("T")[0];
+};
 
 const EditTaskModal = ({
   open,
@@ -11,40 +47,99 @@ const EditTaskModal = ({
   task,
   employees = [],
 }) => {
-  const modalRef = useRef(null);
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
-  const [loadingEmployees, setLoadingEmployees] = useState(false);
 
-  // Form state
   const [title, setTitle] = useState("");
-  const [taskType, setTaskType] = useState("");
-  const [project, setProject] = useState("");
+  const [priority, setPriority] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [projectName, setProjectName] = useState("");
   const [targetDate, setTargetDate] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedEmployee, setSelectedEmployee] = useState("");
-  const [status, setStatus] = useState("");
+  const [selectedAssignees, setSelectedAssignees] = useState([]);
+  const [status, setStatus] = useState("Pending");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { addNotification } = useContext(NotificationsContext);
+
+  const [employeeList, setEmployeeList] = useState([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
 
-  // Initialize form with task data when task changes
+  const extractAssigneeIds = useCallback((incomingTask) => {
+    if (!incomingTask) return [];
+    const ids = new Set();
+
+    if (Array.isArray(incomingTask.assignees)) {
+      incomingTask.assignees.forEach((assignee) => {
+        const candidate =
+          assignee?.userId ??
+          assignee?.user_id ??
+          assignee?.assigned_to ??
+          assignee?.id;
+        if (candidate !== null && candidate !== undefined) {
+          ids.add(String(candidate));
+        }
+      });
+    }
+
+    if (
+      incomingTask.assigned_to !== null &&
+      incomingTask.assigned_to !== undefined
+    ) {
+      ids.add(String(incomingTask.assigned_to));
+    }
+
+    return Array.from(ids);
+  }, []);
+
   useEffect(() => {
     if (task) {
       setTitle(task.title || "");
-      setTaskType(task.TaskType || "");
-      setProject(task.project || "");
-      setTargetDate(
-        task.target_date
-          ? new Date(task.target_date).toISOString().split("T")[0]
+      setPriority(task.priority || "");
+
+      const rawProjectId =
+        task.project_id ??
+        task.projectId ??
+        (typeof task.project === "object" && task.project
+          ? task.project.id ?? task.project.project_id
+          : undefined);
+
+      setProjectId(
+        rawProjectId !== null && rawProjectId !== undefined
+          ? String(rawProjectId)
           : ""
       );
+
+      const incomingProjectName =
+        task?.project_name ||
+        (task?.project && typeof task.project === "object"
+          ? task.project.name
+          : undefined) ||
+        (typeof task?.project === "string" ? task.project : "");
+
+      setProjectName(incomingProjectName || "");
+      setTargetDate(normalizeDateInputValue(task.due_date));
+      setStartDate(normalizeDateInputValue(task.start_date));
       setDescription(task.description || "");
-      setSelectedEmployee(task.assigned_to ? task.assigned_to.toString() : "");
+      setSelectedAssignees(extractAssigneeIds(task));
       setStatus(task.status || "Pending");
+      setError("");
+    } else {
+      setTitle("");
+      setPriority("");
+      setProjectId("");
+      setProjectName("");
+      setTargetDate("");
+      setStartDate("");
+      setDescription("");
+      setSelectedAssignees([]);
+      setStatus("Pending");
+      setError("");
     }
-  }, [task]);
+  }, [extractAssigneeIds, task]);
 
   useEffect(() => {
     if (open) {
@@ -74,20 +169,39 @@ const EditTaskModal = ({
       );
 
       setLoadingEmployees(true);
-      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/employees`)
-        .then((res) => res.json())
+      fetch(getApiUrl("api/auth/employees"), { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : []))
         .then((data) => {
+          setEmployeeList(Array.isArray(data) ? data : []);
           setLoadingEmployees(false);
         })
         .catch((err) => {
           console.error("Failed to fetch employees", err);
+          setEmployeeList([]);
           setLoadingEmployees(false);
         });
 
+      setLoadingProjects(true);
+      fetch(getApiUrl("api/project"), { credentials: "include" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          setProjects(Array.isArray(data) ? data : []);
+          setLoadingProjects(false);
+        })
+        .catch((err) => {
+          console.error("Failed to fetch projects", err);
+          setProjects([]);
+          setLoadingProjects(false);
+        });
+
       // Resolve current user for permissions (assignee-only status change)
-      fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, { credentials: 'include' })
-        .then(r => r.ok ? r.json() : null)
-        .then(d => setCurrentUserId(d?.user?.userId || d?.user?.id || d?.user?.sub || null))
+      fetch(getApiUrl("api/auth/me"), { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) =>
+          setCurrentUserId(
+            d?.user?.userId || d?.user?.id || d?.user?.sub || null
+          )
+        )
         .catch(() => {});
     } else {
       // Hide modal with animation
@@ -110,6 +224,12 @@ const EditTaskModal = ({
       });
     }
   }, [open]);
+
+  useEffect(() => {
+    if (Array.isArray(employees)) {
+      setEmployeeList(employees);
+    }
+  }, [employees]);
 
   const handleClose = () => {
     // Animate close before calling onClose
@@ -136,6 +256,12 @@ const EditTaskModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!task?.id) {
+      setError("Task reference is missing.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -143,34 +269,49 @@ const EditTaskModal = ({
       const currentUser = JSON.parse(localStorage.getItem("user")) || {};
       const currentUserIdLocal = currentUser?.userId || currentUser?.id;
       const effectiveUserId = currentUserId || currentUserIdLocal;
-      const isAssignee = task && String(task.assigned_to) === String(effectiveUserId);
-      const currentUserName = (
-        [currentUser?.FirstName, currentUser?.LastName].filter(Boolean).join(" ") ||
-        currentUser?.name ||
-        currentUser?.email ||
-        "User"
-      );
+      const isAssignee =
+        task &&
+        effectiveUserId &&
+        selectedAssignees.some(
+          (assigneeId) => String(assigneeId) === String(effectiveUserId)
+        );
+      const normalizedAssignees = selectedAssignees.filter(Boolean);
+      if (normalizedAssignees.length === 0) {
+        setError("Please select at least one assignee.");
+        setLoading(false);
+        return;
+      }
+
+      const normalizedAssignedTo = normalizedAssignees[0] || null;
+      const normalizedProjectId = projectId || null;
+
+      const sanitizedDueDate = targetDate ? targetDate.trim() : "";
+      const sanitizedStartDate = startDate ? startDate.trim() : "";
+
       const requestBody = {
         title,
-        TaskType: taskType,
-        project,
-        target_date: targetDate,
+        priority: priority,
+        project_id: normalizedProjectId || null,
+        due_date: sanitizedDueDate || null,
+        start_date: sanitizedStartDate || null,
         description,
-        assigned_to: selectedEmployee,
+        assigned_to: normalizedAssignedTo || null,
+        assignees: normalizedAssignees,
+        group_id: task?.group_id || null,
         // Only assignee can change status; editors cannot
         status: isAssignee ? status : previousStatus,
         department_id: null,
         kpi: null,
         currentUserId: effectiveUserId,
       };
-      
-      const response = await fetch(`${process.env.REACT_APP_BASE_URL}api/task/${task.id}`, {
-        method: 'PUT',
+
+      const response = await fetch(getApiUrl(`api/task/${task.id}`), {
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify(requestBody),
-        credentials: 'include',
+        credentials: "include",
       });
 
       if (response.status === 200) {
@@ -181,8 +322,19 @@ const EditTaskModal = ({
       }
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to update task");
+        let message = "Failed to update task";
+        try {
+          const errorData = await response.json();
+          message = errorData.error || errorData.message || message;
+        } catch (parseError) {
+          try {
+            const text = await response.text();
+            if (text) {
+              message = text;
+            }
+          } catch {}
+        }
+        throw new Error(message);
       }
 
       if (onTaskUpdated) onTaskUpdated();
@@ -195,58 +347,114 @@ const EditTaskModal = ({
     }
   };
 
-  const employeeOptions = employees.map((emp) => ({
-    value: emp.id,
-    label: `${emp.FirstName} ${emp.LastName} (${emp.email})`,
-  }));
+  const employeeOptions = useMemo(
+    () =>
+      employeeList.map((emp) => ({
+        value: String(emp.id),
+        label: `${emp.FirstName} ${emp.LastName} (${emp.email})`,
+      })),
+    [employeeList]
+  );
+
+  const fallbackAssigneeLabels = useMemo(() => {
+    const map = new Map();
+    if (Array.isArray(task?.assignees)) {
+      task.assignees.forEach((assignee) => {
+        const id =
+          assignee?.userId ??
+          assignee?.user_id ??
+          assignee?.assigned_to ??
+          assignee?.id;
+        if (id !== null && id !== undefined) {
+          const labelCandidate =
+            assignee?.name ||
+            `${assignee?.FirstName || assignee?.first_name || ""} ${
+              assignee?.LastName || assignee?.last_name || ""
+            }`.trim() ||
+            assignee?.email ||
+            `User ${id}`;
+          map.set(String(id), labelCandidate);
+        }
+      });
+    }
+    if (task?.assigned_to !== null && task?.assigned_to !== undefined) {
+      const fallbackLabel =
+        task?.assignee_name ||
+        `${task?.FirstName || ""} ${task?.LastName || ""}`.trim() ||
+        task?.email ||
+        `User ${task.assigned_to}`;
+      map.set(String(task.assigned_to), fallbackLabel);
+    }
+    return map;
+  }, [task]);
+
+  const selectedAssigneeOptions = useMemo(() => {
+    const optionMap = new Map(
+      employeeOptions.map((option) => [String(option.value), option])
+    );
+
+    return selectedAssignees.map((assigneeId) => {
+      const key = String(assigneeId);
+      if (optionMap.has(key)) {
+        return optionMap.get(key);
+      }
+      const label = fallbackAssigneeLabels.get(key) || `User ${key}`;
+      return { value: key, label };
+    });
+  }, [employeeOptions, fallbackAssigneeLabels, selectedAssignees]);
+
+  const projectOptions = useMemo(() => {
+    const base = Array.isArray(projects)
+      ? projects.map((proj) => ({
+          value: String(proj.id),
+          label: proj.name || `Project #${proj.id}`,
+        }))
+      : [];
+
+    if (projectId && base.every((opt) => opt.value !== projectId)) {
+      base.unshift({
+        value: String(projectId),
+        label: projectName || `Project #${projectId}`,
+      });
+    }
+
+    return base;
+  }, [projects, projectId, projectName]);
 
   const statusOptions = [
     { value: "Pending", label: "Pending" },
     { value: "Planned", label: "Planned" },
     { value: "WIP", label: "WIP" },
     { value: "Completed", label: "Completed" },
-    { value: "Overaging", label: "Overaging" },
+    { value: "Revalidate", label: "Revalidate" },
     { value: "Delegated", label: "Delegated" },
     { value: "Reopen", label: "Reopen" },
   ];
 
   return (
-    <div ref={overlayRef} className="modal-overlay modal-overlay-responsive" style={{ display: "none" }}>
-      <div
-        ref={contentRef}
-        className="modal-content modal-content-responsive"
-        style={{
-          maxHeight: "90vh",
-          width: "min(720px, 95vw)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column"
-        }}
-      >
-        <button className="modal-close" onClick={handleClose}>
+    <div
+      ref={overlayRef}
+      className="modal-overlay modal-overlay-responsive"
+      style={{ display: "none" }}
+    >
+      <div ref={contentRef} className="modal-content modal-content-responsive">
+        <button
+          className="modal-close modal-close-responsive"
+          onClick={handleClose}
+          type="button"
+        >
           &times;
         </button>
-        <div
-          style={{
-            background: "linear-gradient(135deg, #6c757d 0%, #868e96 100%)",
-            padding: "32px 32px 24px 32px",
-            color: "white",
-            textAlign: "center",
-            position: "relative",
-          }}
-        >
-          <h2 className="modal-title">Edit Task</h2>
+        <div className="modal-header-responsive gradient-header">
+          <h2 className="modal-title-responsive">Edit Task</h2>
           <div className="modal-subtitle">Update the task details</div>
         </div>
-        <div
-          style={{
-            padding: "24px 24px 16px 24px",
-            background: "#fafbfc",
-            flex: 1,
-            overflowY: "auto"
-          }}
-        >
-          <form className="add-task-form" onSubmit={handleSubmit}>
+        <div className="modal-body-responsive modal-scrollable-content">
+          <form
+            id="edit-task-form"
+            className="add-task-form modal-form-responsive"
+            onSubmit={handleSubmit}
+          >
             <label>
               <span className="label-row">
                 Task Title<span className="required">*</span>
@@ -259,7 +467,7 @@ const EditTaskModal = ({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            <div className="modal-row">
+            <div className="modal-row modal-form-row-responsive">
               <label>
                 <span className="label-row">
                   Task Type<span className="required">*</span>
@@ -268,17 +476,39 @@ const EditTaskModal = ({
                   type="text"
                   placeholder="Select Task Type"
                   required
-                  value={taskType}
-                  onChange={(e) => setTaskType(e.target.value)}
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
                 />
               </label>
               <label>
                 <span className="label-row">Project</span>
-                <input
-                  type="text"
+                <Select
+                  className="react-select-container"
+                  classNamePrefix="react-select"
+                  options={projectOptions}
+                  value={
+                    projectOptions.find((opt) => opt.value === projectId) ||
+                    null
+                  }
+                  onChange={(option) => {
+                    if (option && option.value != null) {
+                      setProjectId(String(option.value));
+                      setProjectName(option.label || "");
+                    } else {
+                      setProjectId("");
+                      setProjectName("");
+                    }
+                  }}
                   placeholder="Select Project"
-                  value={project}
-                  onChange={(e) => setProject(e.target.value)}
+                  isLoading={loadingProjects}
+                  isSearchable
+                  isClearable
+                  styles={{
+                    container: (base) => ({
+                      ...base,
+                      marginTop: "2px",
+                    }),
+                  }}
                 />
               </label>
               <label>
@@ -290,14 +520,24 @@ const EditTaskModal = ({
                   onChange={(e) => setTargetDate(e.target.value)}
                 />
               </label>
+              <label>
+                <span className="label-row">Start Date</span>
+                <input
+                  type="date"
+                  placeholder="Select a start date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </label>
             </div>
-            <div className="modal-row">
+            <div className="modal-row modal-form-row-responsive">
               <label>
                 <span className="label-row">
                   Status<span className="required">*</span>
                 </span>
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={statusOptions}
                   value={
                     statusOptions.find((opt) => opt.value === status) || null
@@ -309,16 +549,7 @@ const EditTaskModal = ({
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />
@@ -328,36 +559,34 @@ const EditTaskModal = ({
                   Assign Employee<span className="required">*</span>
                 </span>
                 <Select
-                  className="modal-select"
+                  className="react-select-container"
+                  classNamePrefix="react-select"
                   options={employeeOptions}
-                  value={
-                    employeeOptions.find(
-                      (opt) => opt.value.toString() === selectedEmployee
-                    ) || null
-                  }
-                  onChange={(option) =>
-                    setSelectedEmployee(option ? option.value.toString() : "")
-                  }
+                  value={selectedAssigneeOptions}
+                  onChange={(options) => {
+                    if (!options) {
+                      setSelectedAssignees([]);
+                      return;
+                    }
+                    const next = Array.isArray(options)
+                      ? options.map((option) => String(option.value))
+                      : [];
+                    setSelectedAssignees(next);
+                  }}
                   isLoading={loadingEmployees}
                   placeholder={
                     loadingEmployees
                       ? "Loading employees..."
-                      : "Select or search employee..."
+                      : "Select one or more employees..."
                   }
-                  isClearable
+                  isMulti
+                  closeMenuOnSelect={false}
+                  hideSelectedOptions={false}
+                  noOptionsMessage={() => "No employees found"}
                   styles={{
                     container: (base) => ({
                       ...base,
-                      marginTop: "0.3rem",
-                      marginBottom: "0.7rem",
-                    }),
-                    control: (base) => ({
-                      ...base,
-                      borderRadius: "6px",
-                      border: "1px solid #d3d3d3",
-                      fontSize: "1rem",
-                      minHeight: "44px",
-                      boxShadow: "0 2px 8px rgba(60,60,120,0.04)",
+                      marginTop: "2px",
                     }),
                   }}
                 />
@@ -372,20 +601,18 @@ const EditTaskModal = ({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-            <div className="modal-submit-row">
-              <button type="submit" className="modal-submit" disabled={loading}>
-                {loading ? "Updating..." : "Update Task"}
-              </button>
-            </div>
-            {error && (
-              <div
-                className="error"
-                style={{ color: "red", marginTop: "10px" }}
-              >
-                {error}
-              </div>
-            )}
+            {error && <div className="modal-error-responsive">{error}</div>}
           </form>
+        </div>
+        <div className="modal-footer-responsive">
+          <button
+            type="submit"
+            form="edit-task-form"
+            className="modal-btn-primary-responsive"
+            disabled={loading}
+          >
+            {loading ? "Updating..." : "Update Task"}
+          </button>
         </div>
       </div>
     </div>

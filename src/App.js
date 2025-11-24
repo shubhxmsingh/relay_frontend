@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import "./App.css";
+import "./styles/responsive.css";
 import {
   BrowserRouter as Router,
   Routes,
@@ -10,7 +11,7 @@ import {
 import MyTask from "./pages/MyTask";
 import Dashboard from "./pages/Dashboard";
 import Summarize from "./pages/Summarize";
-import Login from "./Login";
+import FlipCard from "./components/FlipCard";
 import Task from "./pages/Task";
 import Groups from "./pages/Groups";
 import Project from "./pages/Project";
@@ -20,12 +21,13 @@ import GoogleCallback from "./components/GoogleCallback";
 import YesNo from "./pages/YesNo";
 import NotFound404 from "./pages/NotFound404";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
-import Signup from "./pages/Signup";
+import getApiUrl from "./utils/api";
+import RolePermission from "./pages/RolePermission";
 
 // Auth check using /me endpoint and cookie
 const isAuthenticated = async () => {
   try {
-    const res = await fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+    const res = await fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
     });
     if (!res.ok) return false;
@@ -52,14 +54,11 @@ function PrivateRoute({ children }) {
 }
 
 function App() {
-  const [loggedIn, setLoggedIn] = useState(false);
-  useEffect(() => {
-    isAuthenticated().then(setLoggedIn);
-  }, []);
+  const [, setLoggedIn] = useState(false);
 
   return (
-      <Router>
-        <Routes>
+    <Router>
+      <Routes>
         <Route path="/" element={<LoginWrapper setLoggedIn={setLoggedIn} />} />
         <Route
           path="/google-callback"
@@ -86,6 +85,14 @@ function App() {
           element={
             <PrivateRoute>
               <Summarize />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/roles"
+          element={
+            <PrivateRoute>
+              <RolePermission />
             </PrivateRoute>
           }
         />
@@ -124,10 +131,9 @@ function App() {
         <Route path="/create-user" element={<CreateUser />} />
         <Route path="/myprofile" element={<MyProfile />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="/signup" element={<Signup />} />
         <Route path="*" element={<NotFound404 />} />
-        </Routes>
-      </Router>
+      </Routes>
+    </Router>
   );
 }
 
@@ -140,7 +146,16 @@ function LoginWrapper({ setLoggedIn }) {
     window.location.replace(from);
   };
 
-  return <Login onLogin={handleLogin} />;
+  React.useEffect(() => {
+    // If already authenticated (cookie present), skip login and go to landing
+    isAuthenticated().then((ok) => {
+      if (ok) {
+        window.location.replace(from);
+      }
+    });
+  }, [from]);
+
+  return <FlipCard onLogin={handleLogin} />;
 }
 
 export default App;

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import "./Sidebar.css";
-import vmartLogo from "../assets/vmart-logo.png";
+import relayLogo from "../assets/relay.png";
 import {
   FaThLarge,
   FaRegFileAlt,
@@ -8,12 +8,13 @@ import {
   FaFolderOpen,
   FaProjectDiagram,
   FaUsers,
-  FaCheckSquare,
+  FaUserShield,
   FaBars,
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 import { gsap } from "gsap";
 import ChangePasswordModal from "./ChangePasswordModal";
+import getApiUrl from "../utils/api";
 
 const sidebarLinks = [
   { icon: <FaThLarge />, label: "Dashboard" },
@@ -22,7 +23,8 @@ const sidebarLinks = [
   { icon: <FaFolderOpen />, label: "Deputed Task" },
   { icon: <FaProjectDiagram />, label: "Project" },
   { icon: <FaUsers />, label: "Groups" },
-  { icon: <FaCheckSquare />, label: "Yes/No" },
+  { icon: <FaUserShield />, label: "Roles" },
+  { icon: <FaRegFileAlt />, label: "Daily Checklist" },
 ];
 
 const getLinkPath = (label) => {
@@ -39,7 +41,9 @@ const getLinkPath = (label) => {
       return "/groups";
     case "Project":
       return "/project";
-    case "Yes/No":
+    case "Roles":
+      return "/roles";
+    case "Daily Checklist":
       return "/yesno";
     default:
       return "";
@@ -48,15 +52,17 @@ const getLinkPath = (label) => {
 
 const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [dailyChecklistSubmenuOpen, setDailyChecklistSubmenuOpen] = useState(false);
   const userMenuRef = useRef(null);
   const dropdownRef = useRef(null);
+  const dailyChecklistDropdownRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [user, setUser] = useState({});
   const [showChangePassword, setShowChangePassword] = useState(false);
 
   useEffect(() => {
-    fetch(`${process.env.REACT_APP_BASE_URL}api/auth/me`, {
+    fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
     })
       .then((res) => res.json())
@@ -66,7 +72,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
         }
       })
       .catch((err) => {
-        console.error('Error fetching user data:', err);
+        console.error("Error fetching user data:", err);
       });
   }, []);
 
@@ -106,14 +112,33 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     }
   }, [userMenuOpen]);
 
-  const handleLogout = () => {
-    setUserMenuOpen(false);
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("user"); // Remove user info on logout
-    // Clear remember me data on logout
-    localStorage.removeItem("rememberMe");
-    localStorage.removeItem("rememberedEmail");
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      setUserMenuOpen(false);
+
+      // Call logout API to clear server-side cookie
+      await fetch(getApiUrl("api/auth/logout"), {
+        method: "POST",
+        credentials: "include",
+      });
+
+      // Clear local storage
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("user");
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("rememberedEmail");
+
+      // Navigate to login page
+      navigate("/");
+    } catch (error) {
+      console.error("Logout error:", error);
+      // Even if API call fails, clear local storage and navigate
+      localStorage.removeItem("isLoggedIn");
+      localStorage.removeItem("user");
+      localStorage.removeItem("rememberMe");
+      localStorage.removeItem("rememberedEmail");
+      navigate("/");
+    }
   };
 
   const handleLinkClick = (label) => {
@@ -129,8 +154,12 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       navigate("/groups");
     } else if (label === "Project") {
       navigate("/project");
-    } else if (label === "Yes/No") {
-      navigate("/yesno");
+    } else if (label === "Roles") {
+      navigate("/roles");
+    } else if (label === "Daily Checklist") {
+      // Toggle the Daily Checklist submenu dropdown
+      setDailyChecklistSubmenuOpen((prev) => !prev);
+      return; // Don't close sidebar yet
     }
     if (isMobile) {
       setSidebarOpen(false);
@@ -146,7 +175,9 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
     try {
       // Use the current user state instead of localStorage
       if (!user || !user.userId) {
-        window.alert("User information not available. Please refresh the page.");
+        window.alert(
+          "User information not available. Please refresh the page."
+        );
         return;
       }
 
@@ -155,7 +186,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: 'include', // Include cookies for authentication
+          credentials: "include", // Include cookies for authentication
           body: JSON.stringify({
             userId: user.userId,
             oldPassword,
@@ -193,12 +224,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
           <div className="sidebar-top-row">
             {sidebarOpen && (
               <div className="sidebar-header">
-                <img
-                  src={vmartLogo}
-                  alt="V Mart Logo"
-                  className="sidebar-logo"
-                />
-                <span className="sidebar-title">Karma</span>
+                <img src={relayLogo} alt="Relay" className="sidebar-logo" />
               </div>
             )}
             {!isMobile && (
@@ -212,17 +238,112 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
           </div>
 
           <nav className="sidebar-nav">
-            {sidebarLinks.map((link, idx) => (
-              <div
-                className={`sidebar-link${
-                  location.pathname === getLinkPath(link.label) ? " active" : ""
-                }`}
-                key={link.label}
-                onClick={() => handleLinkClick(link.label)}
-              >
-                <span className="sidebar-icon">{link.icon}</span>
-                {sidebarOpen && (
-                  <span className="sidebar-label">{link.label}</span>
+            {sidebarLinks.map((link) => (
+              <div key={link.label} style={{ position: "relative" }}>
+                <div
+                  className={`sidebar-link${
+                    location.pathname === getLinkPath(link.label) ? " active" : ""
+                  }`}
+                  onClick={() => handleLinkClick(link.label)}
+                >
+                  <span className="sidebar-icon">{link.icon}</span>
+                  {sidebarOpen && (
+                    <span className="sidebar-label">{link.label}</span>
+                  )}
+                  {link.label === "Daily Checklist" && (
+                    <span
+                      style={{
+                        marginLeft: "auto",
+                        fontSize: "12px",
+                        transition: "transform 0.2s",
+                        transform: dailyChecklistSubmenuOpen ? "rotate(180deg)" : "rotate(0)",
+                      }}
+                    >
+                      ▼
+                    </span>
+                  )}
+                </div>
+
+                {/* Daily Checklist Submenu Dropdown */}
+                {link.label === "Daily Checklist" && dailyChecklistSubmenuOpen && sidebarOpen && (
+                  <div
+                    ref={dailyChecklistDropdownRef}
+                    style={{
+                      position: "relative",
+                      left: "0",
+                      top: "0",
+                      marginLeft: "0",
+                      marginTop: "8px",
+                      background: "#f9fafb",
+                      borderRadius: "8px",
+                      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.05)",
+                      minWidth: "100%",
+                      zIndex: "50",
+                      overflow: "hidden",
+                      border: "1px solid #e0e0e0",
+                      animation: "slideDown 0.3s ease-out"
+                    }}
+                  >
+                    <button
+                      onClick={() => {
+                        navigate("/yesno?tab=planning");
+                        setDailyChecklistSubmenuOpen(false);
+                        if (isMobile) setSidebarOpen(false);
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "12px 16px",
+                        border: "none",
+                        background: "none",
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        color: "#333",
+                        transition: "background 0.2s",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px"
+                      }}
+                      onMouseOver={(e) =>
+                        (e.currentTarget.style.background = "#e3f2fd")
+                      }
+                      onMouseOut={(e) =>
+                        (e.currentTarget.style.background = "none")
+                      }
+                    >
+                      📋 Planning
+                    </button>
+                    <button
+                      onClick={() => {
+                        navigate("/yesno?tab=execution");
+                        setDailyChecklistSubmenuOpen(false);
+                        if (isMobile) setSidebarOpen(false);
+                      }}
+                      style={{
+                        width: "100%",
+                        padding: "12px 16px",
+                        border: "none",
+                        background: "none",
+                        textAlign: "left",
+                        cursor: "pointer",
+                        fontSize: "14px",
+                        color: "#333",
+                        transition: "background 0.2s",
+                        borderTop: "1px solid #e0e0e0",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px"
+                      }}
+                      onMouseOver={(e) =>
+                        (e.currentTarget.style.background = "#e3f2fd")
+                      }
+                      onMouseOut={(e) =>
+                        (e.currentTarget.style.background = "none")
+                      }
+                    >
+                      ✅ Execution
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -234,7 +355,7 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
             onClick={() => setUserMenuOpen((open) => !open)}
             style={{ cursor: "pointer", position: "relative" }}
           >
-            <img src={vmartLogo} alt="User" className="sidebar-user-logo" />
+            <img src={relayLogo} alt="RELAY" className="sidebar-user-logo" />
             {sidebarOpen && (
               <div>
                 <div className="sidebar-user-name">

@@ -1,0 +1,895 @@
+/* ============================================================================
+   COMPREHENSIVE RESPONSIVE DESIGN FOR ALL SCREEN SIZES
+   Production-Ready Responsive Breakpoints
+   ============================================================================ */
+
+/* ============================================================================
+   BASE RESPONSIVE VARIABLES & UTILITIES
+   ============================================================================ */
+
+:root {
+  /* Breakpoints for responsive design */
+  --breakpoint-xs: 320px;    /* Mobile phones */
+  --breakpoint-sm: 640px;    /* Tablet portrait */
+  --breakpoint-md: 1024px;   /* Tablet landscape / Small laptop */
+  --breakpoint-lg: 1280px;   /* Standard laptop */
+  --breakpoint-xl: 1536px;   /* Large laptop / Desktop */
+  --breakpoint-2xl: 1920px;  /* Ultra-wide displays */
+
+  /* Responsive spacing */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+  --spacing-2xl: 3rem;
+
+  /* Responsive font sizes */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+
+  /* Responsive padding */
+  --container-padding-mobile: 12px;
+  --container-padding-tablet: 16px;
+  --container-padding-laptop: 20px;
+  --container-padding-desktop: 24px;
+}
+
+/* ============================================================================
+   GLOBAL RESPONSIVE UTILITIES
+   ============================================================================ */
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ============================================================================
+   RESPONSIVE CONTAINER CLASSES
+   ============================================================================ */
+
+.container-responsive {
+  width: 100%;
+  padding-left: var(--container-padding-mobile);
+  padding-right: var(--container-padding-mobile);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (min-width: 640px) {
+  .container-responsive {
+    padding-left: var(--container-padding-tablet);
+    padding-right: var(--container-padding-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .container-responsive {
+    padding-left: var(--container-padding-laptop);
+    padding-right: var(--container-padding-laptop);
+  }
+}
+
+@media (min-width: 1280px) {
+  .container-responsive {
+    padding-left: var(--container-padding-desktop);
+    padding-right: var(--container-padding-desktop);
+    max-width: 1280px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .container-responsive {
+    max-width: 1536px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .container-responsive {
+    max-width: 1920px;
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE FLEX UTILITIES
+   ============================================================================ */
+
+.flex-responsive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+}
+
+@media (max-width: 639px) {
+  .flex-responsive {
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .flex-responsive {
+    gap: var(--spacing-md);
+  }
+}
+
+@media (min-width: 1024px) {
+  .flex-responsive {
+    gap: var(--spacing-lg);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE GRID UTILITIES
+   ============================================================================ */
+
+.grid-responsive {
+  display: grid;
+  gap: var(--spacing-md);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .grid-responsive {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid-responsive {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1280px) {
+  .grid-responsive {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE TABLE STYLES
+   ============================================================================ */
+
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+}
+
+.table-responsive table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 639px) {
+  .table-responsive {
+    border: 0;
+  }
+
+  .table-responsive table,
+  .table-responsive thead,
+  .table-responsive tbody,
+  .table-responsive th,
+  .table-responsive td,
+  .table-responsive tr {
+    display: block;
+    width: 100%;
+  }
+
+  .table-responsive thead tr {
+    position: absolute;
+    top: -9999px;
+    left: -9999px;
+  }
+
+  .table-responsive tr {
+    margin-bottom: 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .table-responsive td {
+    position: relative;
+    padding-left: 50%;
+    text-align: right;
+  }
+
+  .table-responsive td:before {
+    content: attr(data-label);
+    position: absolute;
+    left: 6px;
+    font-weight: bold;
+    text-align: left;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .table-responsive table {
+    font-size: var(--font-size-sm);
+  }
+
+  .table-responsive th,
+  .table-responsive td {
+    padding: 8px 12px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .table-responsive table {
+    font-size: var(--font-size-base);
+  }
+
+  .table-responsive th,
+  .table-responsive td {
+    padding: 12px 16px;
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE MODAL STYLES
+   ============================================================================ */
+
+.modal-responsive {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-overlay-responsive {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+
+.modal-content-responsive {
+  background: white;
+  border-radius: 12px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 639px) {
+  .modal-content-responsive {
+    width: 100%;
+    max-height: 95vh;
+    margin: 0 auto;
+    border-radius: 8px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .modal-content-responsive {
+    width: 90%;
+    max-width: 600px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .modal-content-responsive {
+    width: 85%;
+    max-width: 700px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .modal-content-responsive {
+    width: 80%;
+    max-width: 800px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .modal-content-responsive {
+    width: 75%;
+    max-width: 900px;
+  }
+}
+
+/* Responsive modal header */
+.modal-header-responsive {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  gap: 12px;
+}
+
+@media (max-width: 639px) {
+  .modal-header-responsive {
+    padding: 12px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 640px) {
+  .modal-header-responsive {
+    padding: 20px;
+  }
+}
+
+/* Responsive modal title */
+.modal-title-responsive {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  margin: 0;
+  color: #1f2937;
+}
+
+@media (max-width: 639px) {
+  .modal-title-responsive {
+    font-size: var(--font-size-base);
+  }
+}
+
+/* Responsive modal body */
+.modal-body-responsive {
+  padding: 16px;
+  overflow-y: auto;
+}
+
+@media (max-width: 639px) {
+  .modal-body-responsive {
+    padding: 12px;
+  }
+}
+
+@media (min-width: 640px) {
+  .modal-body-responsive {
+    padding: 20px;
+  }
+}
+
+.modal-scrollable-content {
+  max-height: calc(90vh - 120px);
+  overflow-y: auto;
+}
+
+@media (max-width: 639px) {
+  .modal-scrollable-content {
+    max-height: calc(95vh - 100px);
+  }
+}
+
+/* Responsive modal footer */
+.modal-footer-responsive {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 639px) {
+  .modal-footer-responsive {
+    padding: 12px;
+    gap: 8px;
+    flex-direction: column-reverse;
+  }
+}
+
+@media (min-width: 640px) {
+  .modal-footer-responsive {
+    padding: 20px;
+    gap: 12px;
+  }
+}
+
+/* Responsive modal close button */
+.modal-close-responsive {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+  transition: color 0.2s ease;
+}
+
+.modal-close-responsive:hover {
+  color: #1f2937;
+}
+
+/* ============================================================================
+   RESPONSIVE BUTTON STYLES
+   ============================================================================ */
+
+.btn-responsive {
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .btn-responsive {
+    padding: 8px 12px;
+    font-size: var(--font-size-xs);
+    width: 100%;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .btn-responsive {
+    padding: 9px 14px;
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (min-width: 1024px) {
+  .btn-responsive {
+    padding: 10px 16px;
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE INPUT & FORM STYLES
+   ============================================================================ */
+
+.input-responsive,
+.select-responsive,
+.textarea-responsive {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: var(--font-size-sm);
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 639px) {
+  .input-responsive,
+  .select-responsive,
+  .textarea-responsive {
+    padding: 8px 10px;
+    font-size: var(--font-size-xs);
+  }
+}
+
+.input-responsive:focus,
+.select-responsive:focus,
+.textarea-responsive:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* ============================================================================
+   RESPONSIVE PAGINATION STYLES
+   ============================================================================ */
+
+.pagination-responsive {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+@media (max-width: 639px) {
+  .pagination-responsive {
+    gap: 2px;
+    margin-top: 12px;
+  }
+}
+
+.pagination-responsive button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  background: white;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 639px) {
+  .pagination-responsive button {
+    min-width: 32px;
+    height: 32px;
+    font-size: var(--font-size-xs);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE TEXT & TYPOGRAPHY
+   ============================================================================ */
+
+.text-responsive-title {
+  font-size: var(--font-size-2xl);
+  font-weight: bold;
+  line-height: 1.2;
+}
+
+@media (max-width: 639px) {
+  .text-responsive-title {
+    font-size: var(--font-size-xl);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .text-responsive-title {
+    font-size: var(--font-size-2xl);
+  }
+}
+
+@media (min-width: 1024px) {
+  .text-responsive-title {
+    font-size: var(--font-size-3xl);
+  }
+}
+
+.text-responsive-subtitle {
+  font-size: var(--font-size-base);
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+@media (max-width: 639px) {
+  .text-responsive-subtitle {
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE SPACING UTILITIES
+   ============================================================================ */
+
+.padding-responsive {
+  padding: var(--container-padding-mobile);
+}
+
+@media (min-width: 640px) {
+  .padding-responsive {
+    padding: var(--container-padding-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .padding-responsive {
+    padding: var(--container-padding-laptop);
+  }
+}
+
+@media (min-width: 1280px) {
+  .padding-responsive {
+    padding: var(--container-padding-desktop);
+  }
+}
+
+.margin-responsive {
+  margin: var(--container-padding-mobile);
+}
+
+@media (min-width: 640px) {
+  .margin-responsive {
+    margin: var(--container-padding-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .margin-responsive {
+    margin: var(--container-padding-laptop);
+  }
+}
+
+@media (min-width: 1280px) {
+  .margin-responsive {
+    margin: var(--container-padding-desktop);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE SIDEBAR LAYOUT
+   ============================================================================ */
+
+.layout-with-sidebar {
+  display: flex;
+  gap: var(--spacing-lg);
+}
+
+@media (max-width: 1023px) {
+  .layout-with-sidebar {
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+}
+
+.sidebar-responsive {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1023px) {
+  .sidebar-responsive {
+    order: 2;
+    margin-top: var(--spacing-lg);
+  }
+}
+
+.main-content-responsive {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+  .main-content-responsive {
+    order: 1;
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE CARD LAYOUT
+   ============================================================================ */
+
+.card-responsive {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 639px) {
+  .card-responsive {
+    padding: 12px;
+    border-radius: 6px;
+  }
+}
+
+@media (min-width: 640px) {
+  .card-responsive {
+    padding: 20px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .card-responsive {
+    padding: 24px;
+  }
+}
+
+.card-responsive:hover {
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+/* ============================================================================
+   RESPONSIVE HEADER LAYOUT
+   ============================================================================ */
+
+.header-responsive {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+@media (max-width: 639px) {
+  .header-responsive {
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .header-responsive {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE NAVIGATION
+   ============================================================================ */
+
+.nav-responsive {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 639px) {
+  .nav-responsive {
+    gap: 8px;
+    width: 100%;
+  }
+}
+
+.nav-item-responsive {
+  padding: 8px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 639px) {
+  .nav-item-responsive {
+    padding: 6px 10px;
+    font-size: var(--font-size-xs);
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE DISPLAY UTILITIES
+   ============================================================================ */
+
+.hide-mobile {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .hide-mobile {
+    display: block;
+  }
+}
+
+.show-mobile {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .show-mobile {
+    display: none;
+  }
+}
+
+.hide-tablet {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .hide-tablet {
+    display: block;
+  }
+}
+
+.show-tablet {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .show-tablet {
+    display: none;
+  }
+}
+
+/* ============================================================================
+   RESPONSIVE SCROLLBAR
+   ============================================================================ */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* ============================================================================
+   RESPONSIVE OVERLAY & BACKDROP
+   ============================================================================ */
+
+.overlay-responsive {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 999;
+}
+
+/* ============================================================================
+   PRINT RESPONSIVE STYLES
+   ============================================================================ */
+
+@media print {
+  .no-print {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  body {
+    background: white;
+    color: black;
+  }
+}
+
+/* ============================================================================
+   PERFORMANCE OPTIMIZATIONS
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================================
+   HIGH RESOLUTION DISPLAYS (Retina/4K)
+   ============================================================================ */
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .icon-responsive {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* ============================================================================
+   TOUCHSCREEN OPTIMIZATIONS
+   ============================================================================ */
+
+@media (hover: none) and (pointer: coarse) {
+  button,
+  a,
+  input[type="button"],
+  input[type="submit"] {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 12px 16px;
+  }
+
+  .btn-responsive {
+    min-height: 44px;
+  }
+}

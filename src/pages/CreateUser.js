@@ -40,7 +40,7 @@ const CreateUser = () => {
     setMessage("");
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_BASE_URL}api/users/create`,
+        `${process.env.REACT_APP_BASE_URL}api/auth/create`,
         {
           method: "POST",
           headers: {
@@ -141,6 +141,14 @@ const CreateUser = () => {
             value={form.department_id}
             onChange={handleChange}
             required
+            style={{
+              width: "100%",
+              padding: "8px 12px",
+              borderRadius: "4px",
+              border: "1px solid #ccc",
+              fontSize: "16px",
+              backgroundColor: "white"
+            }}
           >
             <option value="">Select Department</option>
             {departments.map((dept) => (

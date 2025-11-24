@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import vmartLogo from "../assets/vmart-logo.png";
+import relayLogo from "../assets/relay.png";
 
 const ForgotPasswordModal = ({ show, onClose, onEmailSubmitted }) => {
   const [email, setEmail] = useState("");
@@ -64,8 +64,8 @@ const ForgotPasswordModal = ({ show, onClose, onEmailSubmitted }) => {
           }}
         >
           <img
-            src={vmartLogo}
-            alt="V Mart Logo"
+            src={relayLogo}
+            alt="RELAY logo"
             style={{
               width: "60px",
               height: "60px",

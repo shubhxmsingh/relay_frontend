@@ -1,15 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { gsap } from "gsap";
 
-const projectTypes = [
-  { value: "", label: "Select Project Type" },
-  { value: "type1", label: "Type 1" },
-  { value: "type2", label: "Type 2" },
-];
-
 const EditProjectModal = ({ open, onClose, onUpdateProject, project }) => {
   const [projectName, setProjectName] = useState("");
-  const [projectType, setProjectType] = useState("");
   const [department_id, setDepartmentId] = useState("");
   const [description, setDescription] = useState("");
   const [departments, setDepartments] = useState([]);
@@ -19,7 +12,6 @@ const EditProjectModal = ({ open, onClose, onUpdateProject, project }) => {
   useEffect(() => {
     if (project) {
       setProjectName(project.name || "");
-      setProjectType(project.type || "");
       setDepartmentId(project.department_id || "");
       setDescription(project.description || "");
     }
@@ -68,13 +60,12 @@ const EditProjectModal = ({ open, onClose, onUpdateProject, project }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!projectName || !projectType || !department_id || !description) return;
+    if (!projectName || !department_id || !description) return;
     if (onUpdateProject)
-      onUpdateProject(project.id, { 
-        name: projectName, 
-        type: projectType, 
-        department_id: department_id, 
-        description: description 
+      onUpdateProject(project.id, {
+        name: projectName,
+        department_id: department_id,
+        description: description,
       });
     handleClose();
   };
@@ -204,60 +195,30 @@ const EditProjectModal = ({ open, onClose, onUpdateProject, project }) => {
                 required
               />
             </div>
-            <div style={{ display: "flex", gap: 16, marginBottom: 18 }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontWeight: 500 }}>
-                  Project Type <span style={{ color: "red" }}>*</span>
-                </label>
-                <select
-                  value={projectType}
-                  onChange={(e) => setProjectType(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    marginTop: 6,
-                    fontSize: 16,
-                  }}
-                  required
-                >
-                  {projectTypes.map((opt) => (
-                    <option
-                      key={opt.value}
-                      value={opt.value}
-                      disabled={opt.value === ""}
-                    >
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontWeight: 500 }}>
-                  Department <span style={{ color: "red" }}>*</span>
-                </label>
-                <select
-                  value={department_id}
-                  onChange={(e) => setDepartmentId(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "10px 12px",
-                    borderRadius: 6,
-                    border: "1px solid #ccc",
-                    marginTop: 6,
-                    fontSize: 16,
-                  }}
-                  required
-                >
-                  <option value="">Select Department</option>
-                  {departments.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div style={{ marginBottom: 18 }}>
+              <label style={{ fontWeight: 500 }}>
+                Department <span style={{ color: "red" }}>*</span>
+              </label>
+              <select
+                value={department_id}
+                onChange={(e) => setDepartmentId(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: 6,
+                  border: "1px solid #ccc",
+                  marginTop: 6,
+                  fontSize: 16,
+                }}
+                required
+              >
+                <option value="">Select Department</option>
+                {departments.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div style={{ marginBottom: 24 }}>
               <label style={{ fontWeight: 500 }}>

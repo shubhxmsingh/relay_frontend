@@ -1,0 +1,491 @@
+/* Create Daily Checklist Modal Styles */
+
+.create-yesno-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.create-yesno-modal {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+  animation: modal-slide-up 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  max-height: calc(100vh - clamp(16px, 3vw, 32px));
+  width: 100%;
+  max-width: clamp(300px, 90vw, 900px);
+  transition: max-width 0.3s ease;
+}
+
+@media (max-width: 1280px) {
+  .create-yesno-modal {
+    max-width: 85vw;
+  }
+}
+
+@media (max-width: 1024px) {
+  .create-yesno-modal {
+    max-width: 90vw;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-modal {
+    max-width: 95vw;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-modal {
+    max-width: 100vw;
+    border-radius: 8px;
+    max-height: 90vh;
+  }
+}
+
+@keyframes modal-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(80px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Modal Header */
+.create-yesno-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: clamp(16px, 2.5vw, 32px) clamp(20px, 3vw, 32px);
+  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .create-yesno-header {
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-header {
+    padding: 16px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-header {
+    padding: 12px 16px;
+  }
+}
+
+.create-yesno-title-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.create-yesno-title {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  font-weight: 700;
+  color: #1f2937;
+}
+
+@media (max-width: 480px) {
+  .create-yesno-title {
+    font-size: 1.1rem;
+  }
+}
+
+.create-yesno-subtitle {
+  margin: 0;
+  font-size: clamp(0.75rem, 1vw, 0.9rem);
+  color: #6b7280;
+}
+
+@media (max-width: 480px) {
+  .create-yesno-subtitle {
+    font-size: 0.8rem;
+  }
+}
+
+/* Modal Form */
+.create-yesno-form {
+  padding: clamp(16px, 2.5vw, 32px);
+  overflow-y: auto;
+  overflow-x: visible;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.5vw, 20px);
+}
+
+@media (max-width: 1024px) {
+  .create-yesno-form {
+    padding: 24px;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-form {
+    padding: 20px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-form {
+    padding: 16px;
+    gap: 12px;
+  }
+}
+
+/* Form Groups */
+.create-yesno-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.create-yesno-label {
+  font-size: clamp(0.8rem, 1vw, 0.95rem);
+  font-weight: 600;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 480px) {
+  .create-yesno-label {
+    font-size: 0.85rem;
+  }
+}
+
+.req {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+/* Inputs and Selects */
+.create-yesno-input,
+.create-yesno-textarea,
+.create-yesno-file-input {
+  padding: clamp(8px, 1.2vw, 14px) clamp(10px, 1.5vw, 14px);
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: clamp(0.8rem, 1vw, 0.95rem);
+  background: #fff;
+  color: #1f2937;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+  transition: all 0.2s ease;
+}
+
+@media (max-width: 768px) {
+  .create-yesno-input,
+  .create-yesno-textarea,
+  .create-yesno-file-input {
+    padding: 9px 12px;
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-input,
+  .create-yesno-textarea {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+}
+
+.create-yesno-input::placeholder,
+.create-yesno-textarea::placeholder {
+  color: #9ca3af;
+}
+
+.create-yesno-input:focus,
+.create-yesno-textarea:focus,
+.create-yesno-file-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  background: #f8fbff;
+}
+
+.create-yesno-input.error {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.create-yesno-input.error:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.create-yesno-textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.create-yesno-file-input {
+  padding: 10px 14px;
+}
+
+/* Grid Layouts */
+.create-yesno-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(12px, 1.5vw, 16px);
+}
+
+@media (max-width: 1280px) {
+  .create-yesno-grid-4 {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .create-yesno-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-grid-4 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.create-yesno-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(12px, 1.5vw, 16px);
+}
+
+@media (max-width: 1024px) {
+  .create-yesno-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-grid-3 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+.create-yesno-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(12px, 1.5vw, 16px);
+}
+
+@media (max-width: 768px) {
+  .create-yesno-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* Error Text */
+.create-yesno-error-text {
+  font-size: 0.8rem;
+  color: #dc2626;
+  margin-top: 2px;
+}
+
+.create-yesno-error-banner {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
+/* Form Actions */
+.create-yesno-actions {
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 1.5vw, 16px);
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .create-yesno-actions {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-actions {
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+}
+
+.create-yesno-btn-submit {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  border: none;
+  padding: clamp(8px, 1.2vw, 12px) clamp(20px, 3vw, 32px);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: clamp(0.8rem, 1vw, 0.95rem);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .create-yesno-btn-submit {
+    padding: 10px 24px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-btn-submit {
+    padding: 10px 20px;
+    font-size: 0.85rem;
+    width: 100%;
+  }
+}
+
+.create-yesno-btn-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.create-yesno-btn-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+  .create-yesno-modal {
+    max-width: 95vw;
+  }
+
+  .create-yesno-grid-4,
+  .create-yesno-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .create-yesno-form {
+    padding: 24px;
+    gap: 16px;
+  }
+
+  .create-yesno-header {
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .create-yesno-modal {
+    max-width: 100vw;
+  }
+
+  .create-yesno-grid-4,
+  .create-yesno-grid-3,
+  .create-yesno-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .create-yesno-form {
+    padding: 20px;
+    gap: 14px;
+  }
+
+  .create-yesno-header {
+    padding: 16px 20px;
+  }
+
+  .create-yesno-title {
+    font-size: 1.2rem;
+  }
+
+  .create-yesno-close {
+    top: 16px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-yesno-modal {
+    max-width: 100vw;
+    border-radius: 8px;
+    max-height: 90vh;
+  }
+
+  .create-yesno-form {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .create-yesno-header {
+    padding: 12px 16px;
+  }
+
+  .create-yesno-title {
+    font-size: 1.1rem;
+  }
+
+  .create-yesno-subtitle {
+    font-size: 0.8rem;
+  }
+
+  .create-yesno-label {
+    font-size: 0.85rem;
+  }
+
+  .create-yesno-input,
+  .create-yesno-textarea {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .create-yesno-btn-submit {
+    padding: 10px 24px;
+    font-size: 0.9rem;
+  }
+}
