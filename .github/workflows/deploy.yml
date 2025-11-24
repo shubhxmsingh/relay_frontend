@@ -24,7 +24,7 @@ jobs:
             # -----------------------------
             # Configuration
             # -----------------------------
-            APP_DIR=~/tasks_mgmt_app/backend/Vmart_Taskboard
+            APP_DIR=~/tasks_mgmt_app/frontend/Vmart_Taskboard
             BRANCH=main
 
             echo "$secrets.EC2_USER"
