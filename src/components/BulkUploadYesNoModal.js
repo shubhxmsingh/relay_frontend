@@ -173,7 +173,7 @@ const BulkUploadYesNoModal = ({ open, onClose, onBulkUploadSuccess }) => {
       item.type &&
       item.location &&
       item.frequency &&
-      ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly", "Once"].includes(
+      ["Daily", "Alternate", "Weekly", "Monthly", "Quarterly", "Yearly", "Once", "Custom"].includes(
         item.frequency
       )
     );
@@ -188,7 +188,7 @@ const BulkUploadYesNoModal = ({ open, onClose, onBulkUploadSuccess }) => {
     const validItems = previewData.filter((item) => item.isValid);
     if (validItems.length === 0) {
       setError(
-        "No valid items found. Please check: name, type, location, and frequency (Daily/Weekly/Monthly/Quarterly/Yearly/Once)"
+        "No valid items found. Please check: name, type, location, and frequency (Daily/Alternate/Weekly/Monthly/Quarterly/Yearly/Once/Custom)"
       );
       return;
     }
@@ -393,7 +393,7 @@ const BulkUploadYesNoModal = ({ open, onClose, onBulkUploadSuccess }) => {
               <h4>Instructions:</h4>
               <ul>
                 <li><strong>Required Fields:</strong> Name, Type, Location, Frequency</li>
-                <li><strong>Frequency Values:</strong> Daily, Weekly, Monthly, Quarterly, Yearly, Once</li>
+                <li><strong>Frequency Values:</strong> Daily, Alternate, Weekly, Monthly, Quarterly, Yearly, Once, Custom</li>
                 <li><strong>Date Format:</strong> YYYY-MM-DD (e.g., 2025-01-15)</li>
                 <li><strong>Optional Fields:</strong> KRA, Description, Budget_Qty, Occurrence_Date, Recurrence_Group_ID</li>
               </ul>

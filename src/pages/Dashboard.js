@@ -152,16 +152,20 @@ const FilterBar = React.memo(
         {employees.map((emp) => {
           const first = emp.FirstName ?? emp.first_name ?? "";
           const last = emp.LastName ?? emp.last_name ?? "";
-          const label = `${first} ${last}`.trim() || emp.email || "Unnamed";
+          const baseLabel = `${first} ${last}`.trim() || emp.email || "Unnamed";
+          const isSelf = Boolean(emp.isSelf);
+          const displayLabel = isSelf
+            ? `Me${baseLabel ? ` (${baseLabel})` : ""}`
+            : baseLabel;
           const level =
-            emp.hierarchyLevel === 1
+            !isSelf && emp.hierarchyLevel === 1
               ? " (L1 report)"
-              : emp.hierarchyLevel === 2
+              : !isSelf && emp.hierarchyLevel === 2
               ? " (L2 report)"
               : "";
           return (
             <option key={emp.id} value={String(emp.id)}>
-              {label}
+              {displayLabel}
               {level}
             </option>
           );
@@ -199,12 +203,38 @@ const DeptChartContainer = React.memo(({ title, children }) => (
   </div>
 ));
 
+const normalizeTaskRecord = (task, { isSelfTask = false } = {}) => {
+  if (!task) return null;
+
+  const departmentId =
+    task.department_id ||
+    task.departmentId ||
+    task.project?.department_id ||
+    task.assignee?.department_id ||
+    null;
+
+  const normalizedDepartmentId = departmentId ? String(departmentId) : null;
+  const normalizedAssigneeId = task.assigned_to
+    ? String(task.assigned_to)
+    : task.assignee_id
+    ? String(task.assignee_id)
+    : null;
+
+  return {
+    ...task,
+    normalizedDepartmentId,
+    normalizedAssigneeId,
+    isSelfTask,
+  };
+};
+
 const Dashboard = () => {
   // State for data and filters
   const [tasks, setTasks] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [allDepartments, setAllDepartments] = useState([]);
   const [managedEmployees, setManagedEmployees] = useState([]);
+  const [currentUserInfo, setCurrentUserInfo] = useState(null);
   const [showLoader, setShowLoader] = useState(true);
   const [showCharts, setShowCharts] = useState(false);
 
@@ -215,6 +245,52 @@ const Dashboard = () => {
     department: "",
     employee: "",
   });
+
+  const currentUserId = currentUserInfo?.id || null;
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (!stored) return;
+      const parsed = JSON.parse(stored);
+      const id =
+        parsed?.id ||
+        parsed?.userId ||
+        parsed?.user_id ||
+        parsed?.user?.id ||
+        null;
+      if (!id) return;
+
+      const firstName =
+        parsed?.FirstName ??
+        parsed?.first_name ??
+        parsed?.user?.FirstName ??
+        "";
+      const lastName =
+        parsed?.LastName ??
+        parsed?.last_name ??
+        parsed?.user?.LastName ??
+        "";
+      const email = parsed?.email ?? parsed?.user?.email ?? "";
+      const departmentId =
+        parsed?.department_id ??
+        parsed?.departmentId ??
+        parsed?.department?.id ??
+        null;
+
+      setCurrentUserInfo({
+        id: String(id),
+        FirstName: firstName,
+        LastName: lastName,
+        email,
+        department_id: departmentId ? String(departmentId) : null,
+        hierarchyLevel: 0,
+        isSelf: true,
+      });
+    } catch (err) {
+      console.error("Error reading current user info:", err);
+    }
+  }, []);
 
   // Fetch direct and indirect reports for dropdown filters
   useEffect(() => {
@@ -258,11 +334,43 @@ const Dashboard = () => {
           return left.localeCompare(right);
         });
 
-        setManagedEmployees(normalized);
+        let withSelf = normalized;
+        if (currentUserInfo) {
+          const exists = normalized.some(
+            (emp) => String(emp.id) === currentUserInfo.id
+          );
+
+          if (exists) {
+            withSelf = normalized.map((emp) =>
+              String(emp.id) === currentUserInfo.id
+                ? { ...emp, isSelf: true, hierarchyLevel: emp.hierarchyLevel ?? 0 }
+                : emp
+            );
+          } else {
+            withSelf = [
+              {
+                id: currentUserInfo.id,
+                FirstName: currentUserInfo.FirstName,
+                LastName: currentUserInfo.LastName,
+                email: currentUserInfo.email,
+                department_id: currentUserInfo.department_id,
+                hierarchyLevel: 0,
+                isSelf: true,
+              },
+              ...normalized,
+            ];
+          }
+        }
+
+        setManagedEmployees(withSelf);
       } catch (err) {
         console.error("Error fetching managed users:", err);
         if (!cancelled) {
-          setManagedEmployees([]);
+          if (currentUserInfo) {
+            setManagedEmployees([currentUserInfo]);
+          } else {
+            setManagedEmployees([]);
+          }
         }
       }
     };
@@ -272,7 +380,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentUserInfo]);
 
   // Fetch all departments once
   useEffect(() => {
@@ -344,9 +452,39 @@ const Dashboard = () => {
     });
   }, [managedEmployees]);
 
-  // Fetch subordinate tasks for L1/L2 reports
+  // Fetch subordinate tasks and merge with current user's own tasks
   useEffect(() => {
     let cancelled = false;
+
+    const fetchOwnTasks = async () => {
+      if (!currentUserId) return [];
+      try {
+        const myRes = await fetch(
+          getApiUrl(`api/task/myTask/${currentUserId}`),
+          { credentials: "include" }
+        );
+        if (!myRes.ok) {
+          return [];
+        }
+        const myPayload = await myRes.json();
+        const myList = Array.isArray(myPayload) ? myPayload : [];
+        return myList
+          .filter(Boolean)
+          .map((task) =>
+            normalizeTaskRecord(
+              {
+                ...task,
+                hierarchyLevel: task.hierarchyLevel ?? 0,
+              },
+              { isSelfTask: true }
+            )
+          )
+          .filter(Boolean);
+      } catch (selfErr) {
+        console.error("Error fetching own tasks:", selfErr);
+        return [];
+      }
+    };
 
     const loadTasks = async () => {
       try {
@@ -365,34 +503,32 @@ const Dashboard = () => {
           ? payload.tasks
           : [];
 
-        const normalized = list
+        const subordinateTasks = list
           .filter((task) => task && (task.hierarchyLevel === 1 || task.hierarchyLevel === 2))
-          .map((task) => {
-            const departmentId =
-              task.department_id ||
-              task.departmentId ||
-              task.project?.department_id ||
-              task.assignee?.department_id ||
-              null;
-            const normalizedDepartmentId = departmentId
-              ? String(departmentId)
-              : null;
-            const normalizedAssigneeId = task.assigned_to
-              ? String(task.assigned_to)
-              : null;
+          .map((task) => normalizeTaskRecord(task))
+          .filter(Boolean);
 
-            return {
-              ...task,
-              normalizedDepartmentId,
-              normalizedAssigneeId,
-            };
-          });
+        const selfTasks = await fetchOwnTasks();
 
-        setTasks(normalized);
+        const merged = [...subordinateTasks, ...selfTasks];
+        const dedup = new Map();
+        merged.forEach((task) => {
+          const key = task?.id
+            ? String(task.id)
+            : `${task?.normalizedAssigneeId || ""}-${task?.title || ""}-${task?.created_at || Math.random()}`;
+          if (!dedup.has(key)) {
+            dedup.set(key, task);
+          }
+        });
+
+        if (!cancelled) {
+          setTasks(Array.from(dedup.values()));
+        }
       } catch (err) {
         console.error("Error fetching subordinate tasks:", err);
         if (!cancelled) {
-          setTasks([]);
+          const fallbackSelfTasks = await fetchOwnTasks();
+          setTasks(fallbackSelfTasks);
         }
       }
     };
@@ -401,7 +537,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentUserId]);
 
   const filteredTasks = useMemo(
     () => filterTasks(tasks, filters),

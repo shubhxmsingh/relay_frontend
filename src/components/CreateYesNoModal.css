@@ -1,4 +1,4 @@
-/* Create Daily Checklist Modal Styles */
+/* Create Yes/No Modal Styles */
 
 .create-yesno-overlay {
   position: fixed;
@@ -167,6 +167,36 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.create-yesno-weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  gap: 8px;
+}
+
+.create-yesno-weekday-button {
+  border: 1px solid #cbd5f5;
+  background: #f8fafc;
+  color: #1f2937;
+  padding: 10px 0;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.create-yesno-weekday-button:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.create-yesno-weekday-button.selected {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
 }
 
 .create-yesno-label {
