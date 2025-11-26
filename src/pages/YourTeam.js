@@ -24,23 +24,42 @@ const normalizeToDate = (value) => {
   return isNaN(date.getTime()) ? null : date;
 };
 
-const resolveAgeingAnchor = (createdAt, startDate) => {
-  const start = normalizeToDate(startDate);
-  if (start) {
-    return start;
-  }
-  return normalizeToDate(createdAt);
-};
+const resolveTaskTargetDate = (task) =>
+  task?.target_date ||
+  task?.targetDate ||
+  task?.target_end_date ||
+  task?.targetEndDate ||
+  task?.due_date ||
+  task?.dueDate ||
+  task?.end_date ||
+  task?.endDate ||
+  null;
 
-const calculateAgeingDisplay = (createdAt, startDate) => {
-  const anchor = resolveAgeingAnchor(createdAt, startDate);
+const calculateAgeingDisplay = (targetDateValue) => {
+  const anchor = normalizeToDate(targetDateValue);
   if (!anchor) return "";
-  const diff = Math.max(0, Date.now() - anchor.getTime());
+  const diff = Date.now() - anchor.getTime();
+  if (diff <= 0) return "0d";
   const mins = Math.floor(diff / 60000);
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
+  if (hrs < 24) {
+    const remM = mins % 60;
+    return remM > 0 ? `${hrs}h ${remM}m` : `${hrs}h`;
+  }
+  const days = Math.floor(hrs / 24);
+  if (days < 30) {
+    const remH = hrs % 24;
+    return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+  }
+  const months = Math.floor(days / 30);
+  if (months < 12) {
+    const remD = days % 30;
+    return remD > 0 ? `${months}mo ${remD}d` : `${months}mo`;
+  }
+  const years = Math.floor(months / 12);
+  const remMo = months % 12;
+  return remMo > 0 ? `${years}y ${remMo}mo` : `${years}y`;
 };
 
 const YourTeam = () => {
@@ -359,7 +378,7 @@ const YourTeam = () => {
                       </td>
                       <td>{t.title || "—"}</td>
                       <td>
-                        {calculateAgeingDisplay(t.created_at, t.start_date) ||
+                        {calculateAgeingDisplay(resolveTaskTargetDate(t)) ||
                           "—"}
                       </td>
                       <td>

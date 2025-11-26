@@ -18,7 +18,6 @@ const statusCards = [
   { label: "Planned", color: "#4fc3f7" },
   { label: "WIP", color: "#ff9800" },
   { label: "Completed", color: "#4caf50" },
-  { label: "Hold", color: "#b0bec5" },
   { label: "Revalidate", color: "#f48fb1" },
   { label: "Delegated", color: "#ffb300" },
   { label: "Reopen", color: "#90a4ae" },
@@ -50,22 +49,30 @@ function toDate(value) {
   return isNaN(date.getTime()) ? null : date;
 }
 
-function resolveAgeingAnchor(createdAt, startDate) {
-  const start = toDate(startDate);
-  if (start) {
-    return start;
-  }
-  return toDate(createdAt);
+const resolveTaskTargetDate = (task) =>
+  task?.target_date ||
+  task?.targetDate ||
+  task?.target_end_date ||
+  task?.targetEndDate ||
+  task?.due_date ||
+  task?.dueDate ||
+  task?.end_date ||
+  task?.endDate ||
+  null;
+
+function calculateDelayMs(targetDateValue) {
+  const anchor = toDate(targetDateValue);
+  if (!anchor) return null;
+  const diff = Date.now() - anchor.getTime();
+  return diff <= 0 ? 0 : diff;
 }
 
-function calculateAgeingDisplay(createdAt, startDate) {
-  const anchor = resolveAgeingAnchor(createdAt, startDate);
-  if (!anchor) return "";
+function calculateAgeingDisplay(targetDateValue) {
+  const delayMs = calculateDelayMs(targetDateValue);
+  if (delayMs === null) return "";
+  if (delayMs <= 0) return "0d";
 
-  let ms = Date.now() - anchor.getTime();
-  if (ms < 0) ms = 0;
-
-  const seconds = Math.floor(ms / 1000);
+  const seconds = Math.floor(delayMs / 1000);
   if (seconds < 60) return `${seconds}s`;
 
   const minutes = Math.floor(seconds / 60);
@@ -104,6 +111,132 @@ function formatDate(dateStr) {
   });
 }
 
+const statusPriorityOrder = [
+  "pending",
+  "planned",
+  "wip",
+  "hold",
+  "revalidate",
+  "delegated",
+  "reopen",
+  "other",
+];
+
+const badgeClassLookup = {
+  pending: "Pending",
+  planned: "Planned",
+  wip: "WIP",
+  hold: "Pending",
+  revalidate: "Revalidate",
+  delegated: "Delegated",
+  reopen: "Reopen",
+  completed: "Completed",
+};
+
+function statusPriorityIndex(status) {
+  const idx = statusPriorityOrder.indexOf(status);
+  return idx === -1 ? statusPriorityOrder.length : idx;
+}
+
+function resolveAggregatedDisplayStatus(task, resolveStatusLabel) {
+  const fallbackLabel = resolveStatusLabel(task?.status);
+  const fallbackNormalized = fallbackLabel.toLowerCase();
+
+  if (
+    !task?.statusBreakdown ||
+    typeof task.statusBreakdown !== "object" ||
+    Object.keys(task.statusBreakdown).length === 0
+  ) {
+    return {
+      label: fallbackLabel,
+      normalized: fallbackNormalized,
+    };
+  }
+
+  const entries = Object.entries(task.statusBreakdown)
+    .map(([status, value]) => {
+      const label = resolveStatusLabel(status);
+      const normalized = (status || "")
+        .toString()
+        .trim()
+        .toLowerCase();
+      return {
+        label,
+        normalized,
+        value: Number(value) || 0,
+      };
+    })
+    .filter((entry) => entry.value > 0);
+
+  if (entries.length === 0) {
+    return {
+      label: fallbackLabel,
+      normalized: fallbackNormalized,
+    };
+  }
+
+  const totalAssignees = entries.reduce((sum, entry) => sum + entry.value, 0);
+  const distinctStatuses = new Set(entries.map((entry) => entry.normalized));
+
+  if (distinctStatuses.size === 1) {
+    const [onlyEntry] = entries;
+    if (onlyEntry.normalized === "completed") {
+      return { label: "Completed", normalized: "completed" };
+    }
+    return {
+      label: onlyEntry.label,
+      normalized: onlyEntry.normalized || fallbackNormalized,
+    };
+  }
+
+  const outstanding = entries.filter(
+    (entry) => entry.normalized !== "completed"
+  );
+
+  if (outstanding.length === 0) {
+    return { label: "Completed", normalized: "completed" };
+  }
+
+  outstanding.sort(
+    (a, b) => statusPriorityIndex(a.normalized) - statusPriorityIndex(b.normalized)
+  );
+
+  const outstandingTotal = outstanding.reduce(
+    (sum, entry) => sum + entry.value,
+    0
+  );
+
+  const primary = outstanding[0];
+  const label =
+    outstanding.length > 1
+      ? `${primary.label} (${outstandingTotal}/${totalAssignees})`
+      : primary.label;
+
+  return {
+    label,
+    normalized: primary.normalized || fallbackNormalized,
+  };
+}
+
+function formatStatusBreakdownTooltip(task, resolveStatusLabel) {
+  if (
+    !task?.statusBreakdown ||
+    typeof task.statusBreakdown !== "object" ||
+    Object.keys(task.statusBreakdown).length === 0
+  ) {
+    return "";
+  }
+
+  const parts = Object.entries(task.statusBreakdown)
+    .map(([status, count]) => {
+      const label = resolveStatusLabel(status);
+      return `${label}: ${count}`;
+    })
+    .filter(Boolean);
+
+  return parts.join(", ");
+}
+
 const TaskBoard = () => {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [tasks, setTasks] = useState([]);
@@ -138,6 +271,37 @@ const TaskBoard = () => {
   const [bulkCompleteLoading, setBulkCompleteLoading] = useState(false);
   const [showBulkCompleteModal, setShowBulkCompleteModal] = useState(false);
   const [bulkCompleteTasks, setBulkCompleteTasks] = useState([]);
+
+  const statusLabelLookup = React.useMemo(() => {
+    const map = new Map();
+    statusCards.forEach((card) => map.set(card.label.toLowerCase(), card.label));
+    return map;
+  }, []);
+
+  const resolveStatusLabel = React.useCallback(
+    (value) => {
+      const fallback = (value || "Pending").toString().trim();
+      if (!fallback) return "Pending";
+      const match = statusLabelLookup.get(fallback.toLowerCase());
+      return match || fallback;
+    },
+    [statusLabelLookup]
+  );
+
+  const statusCounts = React.useMemo(() => {
+    const counts = { All: 0 };
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+      return counts;
+    }
+
+    tasks.forEach((task) => {
+      counts.All += 1;
+      const label = resolveStatusLabel(task?.status);
+      counts[label] = (counts[label] || 0) + 1;
+    });
+
+    return counts;
+  }, [tasks, resolveStatusLabel]);
 
   useEffect(() => {
     fetch(getApiUrl("api/auth/me"), {
@@ -200,8 +364,7 @@ const TaskBoard = () => {
       selectedStatus === "All"
         ? tasks
         : tasks.filter(
-            (task) =>
-              (task.status || "").toLowerCase() === selectedStatus.toLowerCase()
+            (task) => resolveStatusLabel(task?.status) === selectedStatus
           );
 
     // Apply search filter
@@ -226,7 +389,7 @@ const TaskBoard = () => {
     }
 
     return filtered;
-  }, [tasks, selectedStatus, searchQuery]);
+  }, [tasks, selectedStatus, searchQuery, resolveStatusLabel]);
 
   useEffect(() => {
     if (!highlightTaskId) return;
@@ -354,7 +517,7 @@ const TaskBoard = () => {
       task.priority || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
-      calculateAgeingDisplay(task.created_at, task.start_date),
+      calculateAgeingDisplay(resolveTaskTargetDate(task)),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
         task.givenBy ||
@@ -408,7 +571,7 @@ const TaskBoard = () => {
         "Created Date": task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        Ageing: calculateAgeingDisplay(task.created_at, task.start_date),
+        Ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
         "Given By":
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -477,7 +640,7 @@ const TaskBoard = () => {
         createdDate: task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        ageing: calculateAgeingDisplay(task.created_at, task.start_date),
+        ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
         givenBy:
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -1228,7 +1391,6 @@ const TaskBoard = () => {
                     { value: "Planned", label: "Planned" },
                     { value: "WIP", label: "WIP" },
                     { value: "Completed", label: "Completed" },
-                    { value: "Hold", label: "Hold" },
                     { value: "Revalidate", label: "Revalidate" },
                     { value: "Delegated", label: "Delegated" },
                     { value: "Reopen", label: "Reopen" },
@@ -1713,13 +1875,7 @@ const TaskBoard = () => {
           >
             <div className="status-label">{card.label}</div>
             <div className="status-count">
-              {card.label === "All"
-                ? Array.isArray(tasks)
-                  ? tasks.length
-                  : 0
-                : Array.isArray(tasks)
-                ? tasks.filter((task) => task.status === card.label).length
-                : 0}
+              {statusCounts[card.label] || 0}
             </div>
           </div>
         ))}
@@ -1852,6 +2008,7 @@ const TaskBoard = () => {
               <th>Task Name</th>
               <th>TGT</th>
               <th>Ageing</th>
+              <th>Status</th>
               <th>Given By</th>
               <th>View</th>
               <th>Action</th>
@@ -1869,6 +2026,13 @@ const TaskBoard = () => {
                 const rowId = task.id ?? idx;
                 const isHighlighted =
                   highlightTaskId && String(rowId) === String(highlightTaskId);
+                const { label: displayStatus, normalized } =
+                  resolveAggregatedDisplayStatus(task, resolveStatusLabel);
+                const statusBadgeKey = badgeClassLookup[normalized] || "Pending";
+                const statusTooltip = formatStatusBreakdownTooltip(
+                  task,
+                  resolveStatusLabel
+                );
 
                 return (
                   <tr
@@ -1897,7 +2061,15 @@ const TaskBoard = () => {
                     </td>
                     <td>{formatDate(task.due_date)}</td>
                     <td>
-                      {calculateAgeingDisplay(task.created_at, task.start_date)}
+                      {calculateAgeingDisplay(resolveTaskTargetDate(task))}
+                    </td>
+                    <td>
+                      <span
+                        className={`taskboard-status-badge ${statusBadgeKey}`}
+                        title={statusTooltip || undefined}
+                      >
+                        {displayStatus}
+                      </span>
                     </td>
                     <td>
                       <div>
