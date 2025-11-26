@@ -23,6 +23,7 @@ import NotFound404 from "./pages/NotFound404";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import getApiUrl from "./utils/api";
 import RolePermission from "./pages/RolePermission";
+import AdminDashboard from "./pages/AdminDashboard";
 
 // Auth check using /me endpoint and cookie
 const isAuthenticated = async () => {
@@ -101,6 +102,14 @@ function App() {
           element={
             <PrivateRoute>
               <Task />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <PrivateRoute>
+              <AdminDashboard />
             </PrivateRoute>
           }
         />
