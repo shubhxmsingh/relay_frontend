@@ -267,14 +267,15 @@ const RolePermission = () => {
     [departments]
   );
 
-  const projectOptions = useMemo(
-    () =>
-      projects.map((project) => ({
-        value: String(project.id),
-        label: project.name || `Project ${project.id}`,
-      })),
-    [projects]
-  );
+  const projectOptions = useMemo(() => {
+    if (!Array.isArray(projects)) {
+      return [];
+    }
+    return projects.map((project) => ({
+      value: String(project.id),
+      label: project.name || `Project ${project.id}`,
+    }));
+  }, [projects]);
 
   const selectedDepartmentOption = useMemo(() => {
     if (roleType !== "department") return null;
