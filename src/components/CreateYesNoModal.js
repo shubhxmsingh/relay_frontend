@@ -8,11 +8,21 @@ const initialForm = {
   kra: '',
   description: '',
   frequency: '',
+  selectedDays: [],
   file: null,
 };
 
 const DEFAULT_CHECKLIST_TYPE = 'Checklist';
 const DEFAULT_LOCATION = 'HEAD OFFICE';
+const WEEKDAYS = [
+  { label: 'Mon', value: 1 },
+  { label: 'Tue', value: 2 },
+  { label: 'Wed', value: 3 },
+  { label: 'Thu', value: 4 },
+  { label: 'Fri', value: 5 },
+  { label: 'Sat', value: 6 },
+  { label: 'Sun', value: 0 },
+];
 
 export default function CreateYesNoModal({ open, onClose, onSubmit, departments = [] }) {
   const [form, setForm] = useState(initialForm);
@@ -26,12 +36,54 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
     }
   }, [open]);
 
+  const clearSelectedDaysError = () => {
+    setErrors((prev) => {
+      if (!prev.selectedDays) return prev;
+      const { selectedDays: _omit, ...rest } = prev;
+      return rest;
+    });
+  };
+
   const handleChange = (e) => {
     const { name, value, files } = e.target;
+
+    if (name === 'frequency') {
+      setForm((prevForm) => {
+        const nextSelectedDays = value === 'Custom' ? prevForm.selectedDays : [];
+        return {
+          ...prevForm,
+          frequency: value,
+          selectedDays: nextSelectedDays,
+        };
+      });
+
+      if (value !== 'Custom') {
+        clearSelectedDaysError();
+      }
+
+      return;
+    }
+
     setForm((prevForm) => ({
       ...prevForm,
       [name]: files ? files[0] : value,
     }));
+  };
+
+  const handleDayToggle = (dayIndex) => {
+    setForm((prevForm) => {
+      const exists = prevForm.selectedDays.includes(dayIndex);
+      const updated = exists
+        ? prevForm.selectedDays.filter((value) => value !== dayIndex)
+        : [...prevForm.selectedDays, dayIndex];
+      updated.sort((a, b) => a - b);
+      return {
+        ...prevForm,
+        selectedDays: updated,
+      };
+    });
+
+    clearSelectedDaysError();
   };
 
   const validate = () => {
@@ -39,6 +91,9 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
     if (!form.name.trim()) newErrors.name = 'Daily Checklist Name is required';
     if (!form.department.trim()) newErrors.department = 'Department is required';
     if (!form.frequency.trim()) newErrors.frequency = 'Frequency is required';
+    if (form.frequency === 'Custom' && form.selectedDays.length === 0) {
+      newErrors.selectedDays = 'Select at least one weekday';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -61,6 +116,10 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
         budgetQty: null,
         frequency: form.frequency,
       };
+
+      if (form.frequency === 'Custom') {
+        payload.selectedDays = form.selectedDays;
+      }
 
       const response = await fetch(getApiUrl('api/yesno/create'), {
         method: 'POST',
@@ -184,13 +243,42 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
             >
               <option value="">Select Frequency</option>
               <option value="Daily">Daily</option>
+              <option value="Alternate">Alternate</option>
               <option value="Weekly">Weekly</option>
               <option value="Monthly">Monthly</option>
               <option value="Quarterly">Quarterly</option>
               <option value="Yearly">Yearly</option>
+              <option value="Custom">Custom</option>
             </select>
             {errors.frequency && <div className="create-yesno-error-text">{errors.frequency}</div>}
           </div>
+
+          {form.frequency === 'Custom' && (
+            <div className="create-yesno-form-group">
+              <label className="create-yesno-label">
+                Select Weekdays <span className="req">*</span>
+              </label>
+              <div className="create-yesno-weekday-grid">
+                {WEEKDAYS.map((day) => {
+                  const isSelected = form.selectedDays.includes(day.value);
+                  return (
+                    <button
+                      type="button"
+                      key={day.value}
+                      className={`create-yesno-weekday-button ${isSelected ? 'selected' : ''}`}
+                      onClick={() => handleDayToggle(day.value)}
+                      aria-pressed={isSelected}
+                    >
+                      {day.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.selectedDays && (
+                <div className="create-yesno-error-text">{errors.selectedDays}</div>
+              )}
+            </div>
+          )}
 
           {/* Choose File - Full Width */}
           <div className="create-yesno-form-group">

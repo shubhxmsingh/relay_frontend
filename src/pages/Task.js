@@ -74,12 +74,34 @@ const formatFileSize = (bytes) => {
 };
 
 function normalizeToDate(value) {
-  if (value instanceof Date) return value;
+  if (value instanceof Date) {
+    return new Date(value.getTime());
+  }
+
   const raw = String(value || "").trim();
   if (!raw) return null;
+
   const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
   const date = new Date(isoReady);
-  return isNaN(date.getTime()) ? null : date;
+  if (isNaN(date.getTime())) {
+    return null;
+  }
+
+  const dayOnlyPattern = /^(\d{4}-\d{2}-\d{2})$/;
+  const altDayPattern = /^(\d{2}[-/]\d{2}[-/]\d{4})$/;
+  const midnightPattern = /[T\s]00:00(?::00)?(?:\.000)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
+
+  const isDayOnly =
+    dayOnlyPattern.test(raw) ||
+    altDayPattern.test(raw) ||
+    (!/[T\s]\d{2}:\d{2}/.test(raw) && raw.length <= 10) ||
+    midnightPattern.test(raw);
+
+  if (isDayOnly) {
+    date.setHours(23, 59, 59, 999);
+  }
+
+  return date;
 }
 
 const resolveTaskTargetDate = (task) =>
