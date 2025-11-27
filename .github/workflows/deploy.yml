@@ -18,8 +18,20 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            echo "✅ SSH connection successful!"
+            echo "SSH connection successful!"
             whoami
+
+            # -----------------------------
+            # Load NVM (required for npm, npx, pm2)
+            # -----------------------------
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+            [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+
+            echo "Node version:"
+            node -v
+            echo "NPM version:"
+            npm -v
 
             # -----------------------------
             # Configuration
@@ -29,27 +41,27 @@ jobs:
 
             echo "$secrets.EC2_USER"
 
-            echo "🟢 Starting deployment to production..."
-            echo "📂 Navigating to app directory: $APP_DIR"
-            cd $APP_DIR || { echo "❌ Directory not found: $APP_DIR"; exit 1; }
+            echo "Starting deployment to production..."
+            echo "Navigating to app directory: $APP_DIR"
+            cd $APP_DIR || { echo "Directory not found: $APP_DIR"; exit 1; }
 
             # -----------------------------
             # Pull latest code
             # -----------------------------
-            echo "🔄 Pulling latest changes from branch '$BRANCH'..."
+            echo "Pulling latest changes from branch '$BRANCH'..."
             git fetch origin $BRANCH
             git reset --hard origin/$BRANCH
 
             # -----------------------------
             # Install dependencies
             # -----------------------------
-            echo "📦 Installing production dependencies..."
+            echo "Installing production dependencies..."
             npm ci --omit=dev
 
             # -----------------------------
             # Build the application
             # -----------------------------
-            echo "📦 Building the application..."
+            echo "Building the application..."
             npm run build
             sudo cp -r build/* /var/www/html/
 
@@ -57,8 +69,8 @@ jobs:
             # -----------------------------
             # Restart the application using PM2
             # -----------------------------
-            echo "🔄 Restarting application with PM2..."
+            echo "Restarting application with PM2..."
 
             sudo systemctl restart nginx.service
 
-            echo "✅ Deployment completed successfully!"
+            echo "Deployment completed successfully!"
