@@ -724,7 +724,21 @@ const Task = () => {
         } else if (data && Array.isArray(data.tasks)) {
           tasksArr = data.tasks;
         }
-        const sortedTasks = (tasksArr || []).slice().sort((a, b) => {
+        const sanitizedTasks = (tasksArr || []).filter((task) => {
+          const normalizedStatus = (task?.status || "")
+            .toString()
+            .trim()
+            .toLowerCase();
+          if (normalizedStatus === "delegated") {
+            return false;
+          }
+          if (task?.isDelegatedByMe) {
+            return false;
+          }
+          return true;
+        });
+
+        const sortedTasks = sanitizedTasks.slice().sort((a, b) => {
           return new Date(b.due_date) - new Date(a.due_date);
         });
 

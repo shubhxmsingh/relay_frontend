@@ -123,7 +123,9 @@ const EditTaskModal = ({
       setProjectName(incomingProjectName || "");
       setTargetDate(normalizeDateInputValue(task.due_date));
       setStartDate(normalizeDateInputValue(task.start_date));
-      setDescription(task.description || "");
+      setDescription(
+        task.originalDescription ?? task.description ?? ""
+      );
       setSelectedAssignees(extractAssigneeIds(task));
       setStatus(task.status || "Pending");
       setError("");
