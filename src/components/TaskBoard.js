@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   FaEye,
   FaDownload,
@@ -258,6 +258,7 @@ const TaskBoard = () => {
     setShowSuccess(true);
   };
   const [userId, setUserId] = useState(null);
+  const [currentUserInfo, setCurrentUserInfo] = useState(null);
   const [selectedStatusOption, setSelectedStatusOption] = useState(null);
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState("");
@@ -271,6 +272,9 @@ const TaskBoard = () => {
   const [bulkCompleteLoading, setBulkCompleteLoading] = useState(false);
   const [showBulkCompleteModal, setShowBulkCompleteModal] = useState(false);
   const [bulkCompleteTasks, setBulkCompleteTasks] = useState([]);
+  const [delegateOptions, setDelegateOptions] = useState([]);
+  const [delegateOptionsLoading, setDelegateOptionsLoading] = useState(false);
+  const [delegatedAssignee, setDelegatedAssignee] = useState(null);
 
   const statusLabelLookup = React.useMemo(() => {
     const map = new Map();
@@ -311,6 +315,9 @@ const TaskBoard = () => {
       .then((data) => {
         if (data.user)
           setUserId(data.user.userId || data.user.id || data.user.sub);
+        if (data.user) {
+          setCurrentUserInfo(data.user);
+        }
       });
 
     if (!userId) return;
@@ -329,6 +336,209 @@ const TaskBoard = () => {
       })
       .catch(() => setTasks([]));
   }, [userId]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchDelegationTargets = async () => {
+      setDelegateOptionsLoading(true);
+      try {
+        const response = await fetch(getApiUrl("api/auth/employees"), {
+          credentials: "include",
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to load employees (${response.status})`);
+        }
+        const data = await response.json();
+        if (cancelled) return;
+
+        const items = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.employees)
+          ? data.employees
+          : Array.isArray(data?.data)
+          ? data.data
+          : [];
+
+        const options = items
+          .map((item) => {
+            if (!item) return null;
+            const idCandidate =
+              item.userId || item.user_id || item.id || item.EmployeeID;
+            if (idCandidate === undefined || idCandidate === null) {
+              return null;
+            }
+
+            const firstName =
+              item.first_name || item.FirstName || item.firstName || "";
+            const lastName =
+              item.last_name || item.LastName || item.lastName || "";
+            const rawEmail = item.email || item.Email || item.email_id || "";
+            const email = typeof rawEmail === "string" ? rawEmail.trim() : "";
+
+            const namePart = `${firstName} ${lastName}`
+              .replace(/\s+/g, " ")
+              .trim();
+            const label = namePart || email || String(idCandidate);
+
+            const searchText = [label, email, String(idCandidate)]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+
+            return {
+              value: String(idCandidate),
+              label,
+              meta: {
+                email,
+              },
+              searchText,
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.label.localeCompare(b.label));
+
+        setDelegateOptions(options);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Error loading employees for delegation:", error);
+          setDelegateOptions([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setDelegateOptionsLoading(false);
+        }
+      }
+    };
+
+    fetchDelegationTargets();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    const stringUserId = String(userId);
+    const firstName =
+      currentUserInfo?.FirstName || currentUserInfo?.first_name || "";
+    const lastName =
+      currentUserInfo?.LastName || currentUserInfo?.last_name || "";
+    const email = currentUserInfo?.email || currentUserInfo?.Email || "";
+    const displayName = `${firstName} ${lastName}`
+      .replace(/\s+/g, " ")
+      .trim();
+    const label = displayName || email || stringUserId;
+    const searchText = [label, email, stringUserId]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    const existing = delegateOptions.find(
+      (option) => String(option.value) === stringUserId
+    );
+
+    if (existing) {
+      const needsUpdate =
+        (label && existing.label !== label) ||
+        (email && existing.meta?.email !== email) ||
+        (!email && existing.meta?.email);
+      if (!needsUpdate) {
+        return;
+      }
+      const updated = delegateOptions
+        .map((option) => {
+          if (String(option.value) !== stringUserId) {
+            return option;
+          }
+          return {
+            ...option,
+            label,
+            meta: { ...(option.meta || {}), email },
+            searchText,
+          };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label));
+      setDelegateOptions(updated);
+      return;
+    }
+
+    const selfOption = {
+      value: stringUserId,
+      label,
+      meta: { email },
+      searchText,
+    };
+
+    const next = [...delegateOptions, selfOption].sort((a, b) =>
+      a.label.localeCompare(b.label)
+    );
+    setDelegateOptions(next);
+  }, [userId, currentUserInfo, delegateOptions]);
+
+  const formatDelegateOption = useCallback((option, { context }) => {
+    if (!option) {
+      return null;
+    }
+    const email = option.meta?.email || "";
+    const name = option.label || "";
+    const isValueContext = context === "value";
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          maxWidth: "100%",
+          lineHeight: 1.25,
+        }}
+      >
+        <span
+          style={{
+            fontSize: isValueContext ? "0.88rem" : "0.9rem",
+            fontWeight: 600,
+            color: "#1f2937",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+          title={name}
+        >
+          {name}
+        </span>
+        {email ? (
+          <span
+            style={{
+              fontSize: isValueContext ? "0.74rem" : "0.78rem",
+              color: "#5f6b7d",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={email}
+          >
+            {email}
+          </span>
+        ) : null}
+      </div>
+    );
+  }, []);
+
+  const delegateFilterOption = useCallback((candidate, rawInput) => {
+    if (!rawInput) {
+      return true;
+    }
+    const input = rawInput.trim().toLowerCase();
+    if (!input) {
+      return true;
+    }
+    const haystack = candidate?.data?.searchText || "";
+    return haystack.includes(input);
+  }, []);
 
   useEffect(() => {
     const storedFocusId = sessionStorage.getItem("mytask:focusTaskId");
@@ -357,6 +567,44 @@ const TaskBoard = () => {
     const id = setInterval(() => setNowTick((t) => (t + 1) % 1_000_000), 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!selectedStatusOption) {
+      setDelegatedAssignee(null);
+      return;
+    }
+
+    if (selectedStatusOption.value !== "Delegated") {
+      setDelegatedAssignee(null);
+    }
+  }, [selectedStatusOption]);
+
+  useEffect(() => {
+    if (!actionTask) return;
+    if (selectedStatusOption?.value !== "Delegated") return;
+    if (!delegateOptions || delegateOptions.length === 0) return;
+    setDelegatedAssignee((prev) => {
+      if (prev) {
+        return prev;
+      }
+      const candidateId =
+        actionTask.assigned_to ||
+        actionTask.assignedTo ||
+        actionTask.assignee_id ||
+        actionTask.assigneeId ||
+        actionTask.assignee?.id ||
+        actionTask.assignee?.userId ||
+        actionTask.assignee?.user_id ||
+        null;
+      if (candidateId === null || candidateId === undefined) {
+        return prev;
+      }
+      const match = delegateOptions.find(
+        (option) => String(option.value) === String(candidateId)
+      );
+      return match || prev;
+    });
+  }, [selectedStatusOption?.value, delegateOptions, actionTask]);
 
   // Enhanced filtering with search
   const filteredTasks = React.useMemo(() => {
@@ -434,6 +682,7 @@ const TaskBoard = () => {
     setUpdateError("");
     setStatusRemark("");
     setStatusAttachments([]);
+    setDelegatedAssignee(null);
     setShowActionModal(true);
   };
 
@@ -444,6 +693,7 @@ const TaskBoard = () => {
     setStatusRemark("");
     setUpdateError("");
     setStatusAttachments([]);
+    setDelegatedAssignee(null);
   };
 
   const handleStatusAttachmentInput = (event) => {
@@ -1431,6 +1681,98 @@ const TaskBoard = () => {
                 />
                 {selectedStatusOption?.value && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    {selectedStatusOption.value === "Delegated" && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        <label
+                          style={{
+                            fontSize: "0.95rem",
+                            fontWeight: 600,
+                            color: "#444",
+                          }}
+                        >
+                          Choose Employee <span style={{ color: "#d32f2f" }}>*</span>
+                        </label>
+                        <Select
+                          value={delegatedAssignee}
+                          onChange={(option) => {
+                            setDelegatedAssignee(option);
+                            setUpdateError("");
+                          }}
+                          options={delegateOptions}
+                          isLoading={delegateOptionsLoading}
+                          isClearable
+                          formatOptionLabel={formatDelegateOption}
+                          filterOption={delegateFilterOption}
+                          placeholder={
+                            delegateOptionsLoading
+                              ? "Loading employees..."
+                              : "Select employee"
+                          }
+                          noOptionsMessage={() =>
+                            delegateOptionsLoading
+                              ? "Loading..."
+                              : "No employees found"
+                          }
+                          styles={{
+                            control: (base, state) => ({
+                              ...base,
+                              borderRadius: 8,
+                              borderColor: state.isFocused ? "#7b6ef6" : "#d3d3e7",
+                              boxShadow: state.isFocused ? "0 0 0 2px #e0e7ff" : "none",
+                              minHeight: 40,
+                              background: "#f8f8fa",
+                              cursor: "pointer",
+                              fontSize: "0.9rem",
+                            }),
+                            valueContainer: (base) => ({
+                              ...base,
+                              padding: "0 8px",
+                              gap: 2,
+                            }),
+                            singleValue: (base) => ({
+                              ...base,
+                              fontSize: "0.88rem",
+                              fontWeight: 600,
+                              maxWidth: "100%",
+                              display: "flex",
+                              alignItems: "center",
+                              lineHeight: 1.2,
+                            }),
+                            placeholder: (base) => ({
+                              ...base,
+                              fontSize: "0.88rem",
+                            }),
+                            option: (base, state) => ({
+                              ...base,
+                              background: state.isSelected
+                                ? "#7b6ef6"
+                                : state.isFocused
+                                ? "#ede9fe"
+                                : "#fff",
+                              color: state.isSelected ? "#fff" : "#22223b",
+                              fontWeight: state.isSelected ? 600 : 500,
+                              fontSize: "0.9rem",
+                              paddingTop: 8,
+                              paddingBottom: 8,
+                              lineHeight: 1.2,
+                            }),
+                            menu: (base) => ({
+                              ...base,
+                              borderRadius: 8,
+                              boxShadow: "0 8px 32px rgba(60,60,120,0.18)",
+                              zIndex: 9999,
+                              overflow: "hidden",
+                            }),
+                            menuList: (base) => ({
+                              ...base,
+                              paddingTop: 4,
+                              paddingBottom: 4,
+                              maxHeight: 220,
+                            }),
+                          }}
+                        />
+                      </div>
+                    )}
                     <div>
                       <textarea
                         value={statusRemark}
@@ -1588,17 +1930,31 @@ const TaskBoard = () => {
                       updateLoading
                     )
                       return;
-                    setUpdateLoading(true);
-                    setUpdateError("");
                     const newStatus = selectedStatusOption.value;
                     const trimmedRemark = statusRemark.trim();
+                    if (newStatus === "Delegated" && !delegatedAssignee) {
+                      setUpdateError("Please choose a delegate before updating.");
+                      return;
+                    }
+                    setUpdateLoading(true);
+                    setUpdateError("");
 
                     // Optimistically update UI
                     const prevTasks = [...tasks];
                     setTasks(
-                      tasks.map((t) =>
-                        t.id === actionTask.id ? { ...t, status: newStatus } : t
-                      )
+                      tasks.map((t) => {
+                        if (t.id !== actionTask.id) {
+                          return t;
+                        }
+                        const nextTask = { ...t, status: newStatus };
+                        if (newStatus === "Delegated" && delegatedAssignee) {
+                          nextTask.delegated_to = delegatedAssignee.value;
+                          nextTask.delegatedTo = delegatedAssignee.value;
+                          nextTask.isDelegatedToMe =
+                            String(delegatedAssignee.value) === String(userId);
+                        }
+                        return nextTask;
+                      })
                     );
                     setShowActionModal(false);
                     setActionTask(null);
@@ -1608,6 +1964,9 @@ const TaskBoard = () => {
                       formData.append("status", newStatus);
                       if (userId) {
                         formData.append("currentUserId", userId);
+                      }
+                      if (newStatus === "Delegated" && delegatedAssignee) {
+                        formData.append("delegate_to", delegatedAssignee.value);
                       }
                       if (trimmedRemark) {
                         formData.append("statusRemark", trimmedRemark);
