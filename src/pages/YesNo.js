@@ -220,6 +220,129 @@ const YesNo = () => {
     return formatDateForDisplay(dateKey);
   };
 
+  const getRecurrenceGroupingKey = (item) => {
+    if (!item) {
+      return null;
+    }
+
+    if (item.recurrenceGroupId) {
+      return item.recurrenceGroupId;
+    }
+
+    const isRecurring = Boolean(item.isRecurring) || ['Daily', 'Alternate', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Custom'].includes((item.frequency || '').trim());
+    if (!isRecurring) {
+      return null;
+    }
+
+    const slugParts = [item.name, item.department, item.location, item.frequency]
+      .map((part) => (part || '').toString().trim().toLowerCase())
+      .filter(Boolean);
+
+    if (!slugParts.length) {
+      return null;
+    }
+
+    return `fallback::${slugParts.join('|')}`;
+  };
+
+  const pickPreferredOccurrence = (existingItem, candidateItem) => {
+    if (!existingItem) {
+      return candidateItem;
+    }
+    if (!candidateItem) {
+      return existingItem;
+    }
+
+    const existingDateKey = toLocalDateKey(existingItem.occurrenceDate);
+    const candidateDateKey = toLocalDateKey(candidateItem.occurrenceDate);
+
+    if (existingDateKey && candidateDateKey) {
+      if (candidateDateKey < existingDateKey) {
+        return candidateItem;
+      }
+      if (candidateDateKey > existingDateKey) {
+        return existingItem;
+      }
+      const existingId = existingItem.id ?? Number.MAX_SAFE_INTEGER;
+      const candidateId = candidateItem.id ?? Number.MAX_SAFE_INTEGER;
+      return candidateId < existingId ? candidateItem : existingItem;
+    }
+
+    if (!existingDateKey && candidateDateKey) {
+      return candidateItem;
+    }
+
+    if (existingDateKey && !candidateDateKey) {
+      return existingItem;
+    }
+
+    const existingId = existingItem.id ?? Number.MAX_SAFE_INTEGER;
+    const candidateId = candidateItem.id ?? Number.MAX_SAFE_INTEGER;
+    return candidateId < existingId ? candidateItem : existingItem;
+  };
+
+  const dedupeByRecurrenceGroup = (items) => {
+    const indexByGroup = new Map();
+    const result = [];
+
+    items.forEach((item) => {
+      if (!item) {
+        return;
+      }
+
+      const groupKey = getRecurrenceGroupingKey(item);
+
+      if (!groupKey) {
+        result.push(item);
+        return;
+      }
+
+      const existingIndex = indexByGroup.get(groupKey);
+      if (existingIndex === undefined) {
+        indexByGroup.set(groupKey, result.length);
+        result.push(item);
+        return;
+      }
+
+      const preferred = pickPreferredOccurrence(result[existingIndex], item);
+      result[existingIndex] = preferred;
+    });
+
+    return result;
+  };
+
+  const dedupeByRecurrenceGroupAndDate = (items) => {
+    const indexByComposite = new Map();
+    const result = [];
+
+    items.forEach((item) => {
+      if (!item) {
+        return;
+      }
+
+      const groupKey = getRecurrenceGroupingKey(item);
+      if (!groupKey) {
+        result.push(item);
+        return;
+      }
+
+      const dateKey = toLocalDateKey(item.occurrenceDate) || 'no-date';
+      const compositeKey = `${groupKey}::${dateKey}`;
+
+      if (!indexByComposite.has(compositeKey)) {
+        indexByComposite.set(compositeKey, result.length);
+        result.push(item);
+        return;
+      }
+
+      const existingIndex = indexByComposite.get(compositeKey);
+      const preferred = pickPreferredOccurrence(result[existingIndex], item);
+      result[existingIndex] = preferred;
+    });
+
+    return result;
+  };
+
   // Filter Daily Checklist items for today (or specific date for recurring items)
   const filterForToday = (items) => {
     return items.filter((item) => {
@@ -435,12 +558,15 @@ const YesNo = () => {
     })
     .sort((a, b) => new Date(a.occurrenceDate) - new Date(b.occurrenceDate));
 
-  const frequencySourceItems = [...currentDateItems, ...upcomingCustomItems];
-  const uniqueFrequencyItems = Array.from(
-    new Map(frequencySourceItems.map((item) => [item.id, item])).values()
-  );
+  const uniqueCurrentDateItems = dedupeByRecurrenceGroup(currentDateItems);
+  const uniqueUpcomingCustomItems = dedupeByRecurrenceGroup(upcomingCustomItems);
 
-  const frequencyMap = uniqueFrequencyItems.reduce(
+  const frequencySourceItems = dedupeByRecurrenceGroup([
+    ...uniqueCurrentDateItems,
+    ...uniqueUpcomingCustomItems,
+  ]);
+
+  const frequencyMap = frequencySourceItems.reduce(
     (acc, item) => {
       const freq = (item.frequency || '').trim();
       if (freq) {
@@ -473,9 +599,11 @@ const YesNo = () => {
     return itemDate < todayDateObj;
   });
 
+  const dedupedPastItems = dedupeByRecurrenceGroupAndDate(pastItems);
+
   const pastMonthOptions = React.useMemo(() => {
     const monthSet = new Set();
-    pastItems.forEach((item) => {
+    dedupedPastItems.forEach((item) => {
       const key = toLocalDateKey(item.occurrenceDate);
       if (key) {
         monthSet.add(key.slice(0, 7));
@@ -496,7 +624,7 @@ const YesNo = () => {
     });
 
     return [{ value: 'All', label: 'All Months' }, ...options];
-  }, [pastItems]);
+  }, [dedupedPastItems]);
 
   useEffect(() => {
     if (pastMonthFilter === 'All') {
@@ -509,21 +637,21 @@ const YesNo = () => {
     }
   }, [pastMonthFilter, pastMonthOptions]);
 
-  const filteredList = currentDateItems.filter((item) => {
+  const filteredList = uniqueCurrentDateItems.filter((item) => {
     const frequencyValue = (item.frequency || '').trim();
     if (filterFreq !== 'All' && frequencyValue !== filterFreq) return false;
     if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
-  const filteredUpcomingCustomList = upcomingCustomItems.filter((item) => {
+  const filteredUpcomingCustomList = uniqueUpcomingCustomItems.filter((item) => {
     const frequencyValue = (item.frequency || '').trim();
     if (filterFreq !== 'All' && frequencyValue !== filterFreq) return false;
     if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
-  const filteredPastList = pastItems.filter((item) => {
+  const filteredPastList = dedupedPastItems.filter((item) => {
     const frequencyValue = (item.frequency || '').trim();
     if (filterFreq !== 'All' && frequencyValue !== filterFreq) return false;
     if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -534,7 +662,10 @@ const YesNo = () => {
     return true;
   });
 
-  const planningItems = [...filteredList, ...filteredUpcomingCustomList];
+  const planningItems = dedupeByRecurrenceGroup([
+    ...filteredList,
+    ...filteredUpcomingCustomList,
+  ]);
 
   const executionColumnSpan = 10 + (showDepartment ? 1 : 0) + (showLocation ? 1 : 0);
 
