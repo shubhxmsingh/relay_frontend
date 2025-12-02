@@ -193,6 +193,38 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   }, [assignees, selectedAssigneeTaskId]);
 
   const timelineEvents = selectedAssignee?.timeline || [];
+  const delegationChildren = useMemo(() => {
+    const source = details?.delegationChildren ?? rawTask?.delegationChildren;
+    if (!Array.isArray(source)) {
+      return [];
+    }
+    return source.map((child) => {
+      const title =
+        typeof child?.title === "string" && child.title.trim()
+          ? child.title.trim()
+          : "Delegated task";
+      const statusRaw =
+        typeof child?.status === "string" && child.status.trim()
+          ? child.status.trim()
+          : "Pending";
+      const statusKey = statusRaw.toLowerCase();
+      const assigneeFirst = child?.assignee?.first_name || child?.assignee?.FirstName || "";
+      const assigneeLast = child?.assignee?.last_name || child?.assignee?.LastName || "";
+      const assigneeName = [assigneeFirst, assigneeLast]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      return {
+        id: child?.id ?? child?.task_id ?? title,
+        title,
+        status: statusRaw,
+        statusKey,
+        assigneeName: assigneeName || "Unassigned",
+        dueDate: child?.due_date || null,
+        createdAt: child?.created_at || null,
+      };
+    });
+  }, [details?.delegationChildren, rawTask?.delegationChildren]);
 
   if (!open || !task) {
     return null;
@@ -639,6 +671,48 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
             </div>
           )}
 
+            {delegationChildren.length > 0 && (
+              <div style={{ marginTop: 32 }}>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: "1.05rem",
+                    color: "#1f2937",
+                    fontWeight: 700,
+                  }}
+                >
+                  Delegated Tasks
+                </h3>
+                <div className="delegation-children-grid">
+                  {delegationChildren.map((child) => (
+                    <div key={child.id} className="delegation-children-card">
+                      <div className="delegation-children-header">
+                        <div className="delegation-children-title">{child.title}</div>
+                        <span className={`delegation-children-badge status-${child.statusKey}`}>
+                          {child.status}
+                        </span>
+                      </div>
+                      <div className="delegation-children-meta">
+                        <div>
+                          <span className="delegation-children-label">Owner:</span>
+                          <span>{child.assigneeName}</span>
+                        </div>
+                        <div>
+                          <span className="delegation-children-label">Due:</span>
+                          <span>{child.dueDate ? formatDate(child.dueDate) : "-"}</span>
+                        </div>
+                      </div>
+                      {child.createdAt && (
+                        <div className="delegation-children-created">
+                          Created {formatDate(child.createdAt)}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
           <div style={{ marginTop: 32 }}>
             <h3
               style={{
@@ -738,6 +812,89 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
           gap: 12px;
+        }
+
+        .delegation-children-grid {
+          margin-top: 16px;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 16px;
+        }
+
+        .delegation-children-card {
+          background: #fff;
+          border-radius: 16px;
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          padding: 18px 20px;
+          box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+
+        .delegation-children-header {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          align-items: flex-start;
+        }
+
+        .delegation-children-title {
+          font-weight: 600;
+          color: #1f2937;
+          font-size: 0.96rem;
+          line-height: 1.35;
+        }
+
+        .delegation-children-badge {
+          font-size: 0.72rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          padding: 4px 10px;
+          border-radius: 999px;
+          background: rgba(99, 102, 241, 0.1);
+          color: #4f46e5;
+          border: 1px solid rgba(99, 102, 241, 0.25);
+          white-space: nowrap;
+        }
+
+        .delegation-children-badge.status-completed {
+          background: rgba(39, 174, 96, 0.12);
+          color: #1b9c5a;
+          border-color: rgba(39, 174, 96, 0.28);
+        }
+
+        .delegation-children-badge.status-pending {
+          background: rgba(227, 6, 19, 0.1);
+          color: #c81e1e;
+          border-color: rgba(227, 6, 19, 0.26);
+        }
+
+        .delegation-children-badge.status-wip {
+          background: rgba(255, 152, 0, 0.15);
+          color: #b45309;
+          border-color: rgba(255, 152, 0, 0.25);
+        }
+
+        .delegation-children-meta {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          color: #4b5563;
+          font-size: 0.88rem;
+        }
+
+        .delegation-children-label {
+          font-weight: 600;
+          margin-right: 6px;
+          color: #1f2937;
+        }
+
+        .delegation-children-created {
+          font-size: 0.78rem;
+          color: #9ca3af;
+          margin-top: 6px;
         }
 
         .task-assignee-chip {

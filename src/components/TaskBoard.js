@@ -5,6 +5,7 @@ import {
   FaFileCsv,
   FaFileExcel,
   FaFileCode,
+  FaPlus,
 } from "react-icons/fa";
 import "./TaskBoard.css";
 import TaskDetailsModal from "./TaskDetailsModal";
@@ -41,7 +42,11 @@ const formatFileSize = (bytes) => {
 };
 
 function toDate(value) {
-  if (value instanceof Date) return value;
+  if (value instanceof Date) return new Date(value.getTime());
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const numericDate = new Date(value);
+    return Number.isNaN(numericDate.getTime()) ? null : numericDate;
+  }
   const raw = String(value || "").trim();
   if (!raw) return null;
   const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
@@ -60,15 +65,104 @@ const resolveTaskTargetDate = (task) =>
   task?.endDate ||
   null;
 
-function calculateDelayMs(targetDateValue) {
+function resolveTaskCompletionDate(task) {
+  if (!task) return null;
+
+  const normalizedStatus = (task?.status || task?.statusForCurrentUser || task?.originalStatus || "")
+    .toString()
+    .trim()
+    .toLowerCase();
+
+  const candidates = [
+    task?.completed_at,
+    task?.completedAt,
+    task?.completion_at,
+    task?.completionAt,
+    task?.completed_on,
+    task?.completedOn,
+    task?.status_completed_at,
+    task?.statusCompletedAt,
+    task?.last_completed_at,
+    task?.lastCompletedAt,
+    task?.ageingCompletionAt,
+    task?.ageing_completion_at,
+  ];
+
+  for (const value of candidates) {
+    const parsed = toDate(value);
+    if (parsed) {
+      return parsed;
+    }
+  }
+
+  if (typeof task?.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    const timestampDate = toDate(task.ageingCompletionTimestamp);
+    if (timestampDate) {
+      return timestampDate;
+    }
+  }
+
+  if (normalizedStatus === "completed") {
+    const fallback = [
+      task?.status_updated_at,
+      task?.statusUpdatedAt,
+      task?.completed_timestamp,
+      task?.completedTimestamp,
+      task?.updated_at,
+      task?.updatedAt,
+    ];
+
+    for (const value of fallback) {
+      const parsed = toDate(value);
+      if (parsed) {
+        return parsed;
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveTaskCompletionTimestamp(task) {
+  if (!task) return null;
+
+  if (typeof task.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    return task.ageingCompletionTimestamp;
+  }
+
+  const parsed = toDate(task?.ageingCompletionTimestamp);
+  if (parsed) {
+    return parsed.getTime();
+  }
+
+  const completionDate = resolveTaskCompletionDate(task);
+  return completionDate ? completionDate.getTime() : null;
+}
+
+function calculateDelayMs(targetDateValue, cutoffDateValue = null) {
   const anchor = toDate(targetDateValue);
   if (!anchor) return null;
-  const diff = Date.now() - anchor.getTime();
+
+  let comparisonTimestamp = Date.now();
+  if (cutoffDateValue !== null && cutoffDateValue !== undefined) {
+    const cutoffDate = toDate(cutoffDateValue);
+    if (cutoffDate) {
+      comparisonTimestamp = Math.min(comparisonTimestamp, cutoffDate.getTime());
+    }
+  }
+
+  const diff = comparisonTimestamp - anchor.getTime();
   return diff <= 0 ? 0 : diff;
 }
 
-function calculateAgeingDisplay(targetDateValue) {
-  const delayMs = calculateDelayMs(targetDateValue);
+function calculateAgeingMinutes(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
+  if (delayMs === null) return null;
+  return Math.floor(delayMs / 60000);
+}
+
+function calculateAgeingDisplay(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
   if (delayMs === null) return "";
   if (delayMs <= 0) return "0d";
 
@@ -290,6 +384,44 @@ const TaskBoard = () => {
       return match || fallback;
     },
     [statusLabelLookup]
+  );
+
+  const resolveAgeingMinutes = React.useCallback(
+    (task) => {
+      if (!task) return null;
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingMinutes(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
+  );
+
+  const resolveAgeingDisplayString = React.useCallback(
+    (task) => {
+      if (!task) return "";
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingDisplay(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
   );
 
   const statusCounts = React.useMemo(() => {
@@ -728,6 +860,60 @@ const TaskBoard = () => {
     }
   };
 
+  const handleToggleDelegationComposer = () => {
+    setShowDelegationComposer((prev) => {
+      const next = !prev;
+      if (!next) {
+        setDelegationDraft({ employee: null, taskName: "", description: "" });
+        setDelegationDraftError("");
+      } else {
+        setDelegationDraftError("");
+      }
+      return next;
+    });
+  };
+
+  const handleDelegationDraftEmployeeChange = (option) => {
+    setDelegationDraft((prev) => ({ ...prev, employee: option }));
+    setDelegationDraftError("");
+  };
+
+  const handleDelegationDraftFieldChange = (field) => (event) => {
+    const value = event?.target?.value || "";
+    setDelegationDraft((prev) => ({ ...prev, [field]: value }));
+    setDelegationDraftError("");
+  };
+
+  const handleAddDelegationEntry = () => {
+    const employeeOption = delegationDraft.employee;
+    const taskName = (delegationDraft.taskName || "").trim();
+    const description = (delegationDraft.description || "").trim();
+
+    if (!employeeOption) {
+      setDelegationDraftError("Please select an employee to delegate to.");
+      return;
+    }
+    if (!taskName) {
+      setDelegationDraftError("Please enter a task name for this delegation.");
+      return;
+    }
+
+    const newEntry = {
+      id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      employee: employeeOption,
+      taskName,
+      description,
+    };
+
+    setDelegationEntries((prev) => [...prev, newEntry]);
+    setDelegationDraft({ employee: null, taskName: "", description: "" });
+    setDelegationDraftError("");
+  };
+
+  const handleRemoveDelegationEntry = (entryId) => {
+    setDelegationEntries((prev) => prev.filter((entry) => entry.id !== entryId));
+  };
+
   const handleRemoveStatusAttachment = (index) => {
     setStatusAttachments((prev) => prev.filter((_, idx) => idx !== index));
     setUpdateError("");
@@ -767,7 +953,7 @@ const TaskBoard = () => {
       task.priority || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
-      calculateAgeingDisplay(resolveTaskTargetDate(task)),
+      resolveAgeingDisplayString(task),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
         task.givenBy ||
@@ -821,7 +1007,7 @@ const TaskBoard = () => {
         "Created Date": task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        Ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
+        Ageing: resolveAgeingDisplayString(task),
         "Given By":
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -890,7 +1076,7 @@ const TaskBoard = () => {
         createdDate: task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
+        ageing: resolveAgeingDisplayString(task),
         givenBy:
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -1554,9 +1740,9 @@ const TaskBoard = () => {
               background: "#fff",
               borderRadius: 18,
               boxShadow: "0 8px 32px rgba(60,60,120,0.18)",
-              minWidth: 340,
-              maxWidth: 400,
-              width: "90%",
+              minWidth: 420,
+              maxWidth: 540,
+              width: "95%",
               padding: "32px 28px 28px 28px",
               position: "relative",
               animation: "fadeInModal 0.3s cubic-bezier(.4,2,.6,1)",
@@ -1971,6 +2157,24 @@ const TaskBoard = () => {
                       if (trimmedRemark) {
                         formData.append("statusRemark", trimmedRemark);
                       }
+                      if (delegationEntries.length > 0) {
+                        const queuedDelegations = delegationEntries
+                          .filter((entry) => entry.employee?.value)
+                          .map((entry) => ({
+                            delegate_to: entry.employee.value,
+                            taskName: entry.taskName,
+                            description: entry.description,
+                            delegateLabel: entry.employee.label,
+                            delegateEmail:
+                              entry.employee.meta?.email || null,
+                          }));
+                        if (queuedDelegations.length > 0) {
+                          formData.append(
+                            "delegationQueue",
+                            JSON.stringify(queuedDelegations)
+                          );
+                        }
+                      }
                       statusAttachments.forEach((file) => {
                         formData.append("statusAttachments", file);
                       });
@@ -1998,6 +2202,14 @@ const TaskBoard = () => {
                       setUpdateLoading(false);
                       setStatusRemark("");
                       setStatusAttachments([]);
+                      setDelegationEntries([]);
+                      setDelegationDraft({
+                        employee: null,
+                        taskName: "",
+                        description: "",
+                      });
+                      setShowDelegationComposer(false);
+                      setDelegationDraftError("");
                     }
                   }}
                 >
@@ -2419,9 +2631,7 @@ const TaskBoard = () => {
                       <b>{(task.title || task.name || "").toUpperCase()}</b>
                     </td>
                     <td>{formatDate(task.due_date)}</td>
-                    <td>
-                      {calculateAgeingDisplay(resolveTaskTargetDate(task))}
-                    </td>
+                    <td>{resolveAgeingDisplayString(task)}</td>
                     <td>
                       <span
                         className={`taskboard-status-badge ${statusBadgeKey}`}

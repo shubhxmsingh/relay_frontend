@@ -78,6 +78,11 @@ function normalizeToDate(value) {
     return new Date(value.getTime());
   }
 
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const numericDate = new Date(value);
+    return Number.isNaN(numericDate.getTime()) ? null : numericDate;
+  }
+
   const raw = String(value || "").trim();
   if (!raw) return null;
 
@@ -114,6 +119,80 @@ const resolveTaskTargetDate = (task) =>
   task?.end_date ||
   task?.endDate ||
   null;
+
+function resolveTaskCompletionDate(task) {
+  if (!task) return null;
+
+  const normalizedStatus = (task?.status || task?.statusForCurrentUser || task?.originalStatus || "")
+    .toString()
+    .trim()
+    .toLowerCase();
+
+  const candidates = [
+    task?.completed_at,
+    task?.completedAt,
+    task?.completion_at,
+    task?.completionAt,
+    task?.completed_on,
+    task?.completedOn,
+    task?.status_completed_at,
+    task?.statusCompletedAt,
+    task?.last_completed_at,
+    task?.lastCompletedAt,
+    task?.ageingCompletionAt,
+    task?.ageing_completion_at,
+  ];
+
+  for (const value of candidates) {
+    const parsed = normalizeToDate(value);
+    if (parsed) {
+      return parsed;
+    }
+  }
+
+  if (typeof task?.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    const timestampDate = normalizeToDate(task.ageingCompletionTimestamp);
+    if (timestampDate) {
+      return timestampDate;
+    }
+  }
+
+  if (normalizedStatus === "completed") {
+    const fallback = [
+      task?.status_updated_at,
+      task?.statusUpdatedAt,
+      task?.completed_timestamp,
+      task?.completedTimestamp,
+      task?.updated_at,
+      task?.updatedAt,
+    ];
+
+    for (const value of fallback) {
+      const parsed = normalizeToDate(value);
+      if (parsed) {
+        return parsed;
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveTaskCompletionTimestamp(task) {
+  if (!task) return null;
+
+  if (typeof task.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    return task.ageingCompletionTimestamp;
+  }
+
+  const parsed = normalizeToDate(task?.ageingCompletionTimestamp);
+  if (parsed) {
+    return parsed.getTime();
+  }
+
+  const completionDate = resolveTaskCompletionDate(task);
+  return completionDate ? completionDate.getTime() : null;
+}
 
 const statusPriorityOrder = [
   "pending",
@@ -241,21 +320,30 @@ function formatStatusBreakdownTooltip(task, resolveStatusLabel) {
   return parts.join(", ");
 }
 
-function calculateDelayMs(targetDateValue) {
+function calculateDelayMs(targetDateValue, cutoffDateValue = null) {
   const anchor = normalizeToDate(targetDateValue);
   if (!anchor) return null;
-  const diff = Date.now() - anchor.getTime();
+
+  let comparisonTimestamp = Date.now();
+  if (cutoffDateValue !== null && cutoffDateValue !== undefined) {
+    const cutoffDate = normalizeToDate(cutoffDateValue);
+    if (cutoffDate) {
+      comparisonTimestamp = Math.min(comparisonTimestamp, cutoffDate.getTime());
+    }
+  }
+
+  const diff = comparisonTimestamp - anchor.getTime();
   return diff <= 0 ? 0 : diff;
 }
 
-function calculateAgeingMinutes(targetDateValue) {
-  const delayMs = calculateDelayMs(targetDateValue);
+function calculateAgeingMinutes(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
   if (delayMs === null) return null;
   return Math.floor(delayMs / 60000);
 }
 
-function calculateAgeingDisplay(targetDateValue) {
-  const delayMs = calculateDelayMs(targetDateValue);
+function calculateAgeingDisplay(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
   if (delayMs === null) return "";
   if (delayMs <= 0) return "0d";
 
@@ -319,11 +407,14 @@ function aggregateTasksByGroup(tasks) {
         assignees: [],
         allTaskIds: [],
         start_date: task?.start_date || null,
+        ageingCompletionTimestamp: null,
       });
       order.push(key);
     }
 
     const entry = groupMap.get(key);
+    const completionDate = resolveTaskCompletionDate(task);
+    const completionTimestamp = completionDate ? completionDate.getTime() : null;
     const fullName = `${task?.FirstName || ""} ${task?.LastName || ""}`
       .replace(/\s+/g, " ")
       .trim();
@@ -338,9 +429,16 @@ function aggregateTasksByGroup(tasks) {
       due_date: task?.due_date || null,
       created_at: task?.created_at || null,
       start_date: task?.start_date || null,
+      ageingCompletionTimestamp: completionTimestamp,
     });
 
     entry.allTaskIds.push(task?.id ?? null);
+
+    if (completionTimestamp !== null) {
+      entry.ageingCompletionTimestamp = entry.ageingCompletionTimestamp !== null
+        ? Math.max(entry.ageingCompletionTimestamp, completionTimestamp)
+        : completionTimestamp;
+    }
 
     if (
       !entry.created_at ||
@@ -425,6 +523,14 @@ function aggregateTasksByGroup(tasks) {
         ? uniqueNames[0]?.split(/\s+/).slice(1).join(" ")
         : "";
 
+    const completionTimestamp = assignees.reduce((max, assignee) => {
+      const candidate = assignee?.ageingCompletionTimestamp;
+      if (typeof candidate === "number" && !Number.isNaN(candidate)) {
+        return max === null ? candidate : Math.max(max, candidate);
+      }
+      return max;
+    }, entry.ageingCompletionTimestamp ?? null);
+
     return {
       ...entry,
       id: entry.primaryTaskId ?? entry.id,
@@ -438,6 +544,7 @@ function aggregateTasksByGroup(tasks) {
       displayGivenToName:
         total === 1 ? uniqueNames[0] || "Unassigned" : summaryName,
       displayGivenToEmail: emailPreview,
+      ageingCompletionTimestamp: completionTimestamp,
     };
   });
 
@@ -505,6 +612,44 @@ const Task = () => {
       return match || fallback;
     },
     [statusLabelLookup]
+  );
+
+  const resolveAgeingMinutes = useCallback(
+    (task) => {
+      if (!task) return null;
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingMinutes(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
+  );
+
+  const resolveAgeingDisplayString = useCallback(
+    (task) => {
+      if (!task) return "";
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingDisplay(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
   );
 
   const statusCounts = useMemo(() => {
@@ -868,7 +1013,7 @@ const Task = () => {
       );
       if (range) {
         filtered = filtered.filter((task) => {
-          const minutes = calculateAgeingMinutes(resolveTaskTargetDate(task));
+          const minutes = resolveAgeingMinutes(task);
           if (minutes === null) return false;
           return (
             minutes >= (range.minMinutes || 0) &&
@@ -890,6 +1035,7 @@ const Task = () => {
     selectedPriority,
     selectedAgeingRange,
     allEmployees,
+    resolveAgeingMinutes,
   ]);
 
   // Keep selection in sync with filtered view
@@ -1187,7 +1333,7 @@ const Task = () => {
       task.title || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.priority || "",
-      calculateAgeingDisplay(resolveTaskTargetDate(task)),
+      resolveAgeingDisplayString(task),
       task.status || "",
       (task.displayGivenToName ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim()),
@@ -1225,7 +1371,7 @@ const Task = () => {
           ? new Date(task.due_date).toLocaleDateString()
           : "",
         Priority: task.priority || "",
-        Ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
+        Ageing: resolveAgeingDisplayString(task),
         Status: task.status || "",
         "Given To Name":
           task.displayGivenToName ||
@@ -1966,6 +2112,7 @@ const Task = () => {
                     task,
                     resolveStatusLabel
                   );
+                  const ageingDisplay = resolveAgeingDisplayString(task);
 
                   return (
                     <tr
@@ -1997,7 +2144,7 @@ const Task = () => {
                     <td>{formatDate(task.due_date)}</td>
                     <td>{task.priority || ""}</td>
                     <td>
-                      {calculateAgeingDisplay(resolveTaskTargetDate(task))}
+                      {ageingDisplay}
                     </td>
                     <td>
                         <span
