@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   FaEye,
   FaDownload,
   FaFileCsv,
   FaFileExcel,
   FaFileCode,
+  FaPlus,
 } from "react-icons/fa";
 import "./TaskBoard.css";
 import TaskDetailsModal from "./TaskDetailsModal";
@@ -41,7 +42,11 @@ const formatFileSize = (bytes) => {
 };
 
 function toDate(value) {
-  if (value instanceof Date) return value;
+  if (value instanceof Date) return new Date(value.getTime());
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const numericDate = new Date(value);
+    return Number.isNaN(numericDate.getTime()) ? null : numericDate;
+  }
   const raw = String(value || "").trim();
   if (!raw) return null;
   const isoReady = raw.includes("T") ? raw : raw.replace(" ", "T");
@@ -60,15 +65,104 @@ const resolveTaskTargetDate = (task) =>
   task?.endDate ||
   null;
 
-function calculateDelayMs(targetDateValue) {
+function resolveTaskCompletionDate(task) {
+  if (!task) return null;
+
+  const normalizedStatus = (task?.status || task?.statusForCurrentUser || task?.originalStatus || "")
+    .toString()
+    .trim()
+    .toLowerCase();
+
+  const candidates = [
+    task?.completed_at,
+    task?.completedAt,
+    task?.completion_at,
+    task?.completionAt,
+    task?.completed_on,
+    task?.completedOn,
+    task?.status_completed_at,
+    task?.statusCompletedAt,
+    task?.last_completed_at,
+    task?.lastCompletedAt,
+    task?.ageingCompletionAt,
+    task?.ageing_completion_at,
+  ];
+
+  for (const value of candidates) {
+    const parsed = toDate(value);
+    if (parsed) {
+      return parsed;
+    }
+  }
+
+  if (typeof task?.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    const timestampDate = toDate(task.ageingCompletionTimestamp);
+    if (timestampDate) {
+      return timestampDate;
+    }
+  }
+
+  if (normalizedStatus === "completed") {
+    const fallback = [
+      task?.status_updated_at,
+      task?.statusUpdatedAt,
+      task?.completed_timestamp,
+      task?.completedTimestamp,
+      task?.updated_at,
+      task?.updatedAt,
+    ];
+
+    for (const value of fallback) {
+      const parsed = toDate(value);
+      if (parsed) {
+        return parsed;
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveTaskCompletionTimestamp(task) {
+  if (!task) return null;
+
+  if (typeof task.ageingCompletionTimestamp === "number" && !Number.isNaN(task.ageingCompletionTimestamp)) {
+    return task.ageingCompletionTimestamp;
+  }
+
+  const parsed = toDate(task?.ageingCompletionTimestamp);
+  if (parsed) {
+    return parsed.getTime();
+  }
+
+  const completionDate = resolveTaskCompletionDate(task);
+  return completionDate ? completionDate.getTime() : null;
+}
+
+function calculateDelayMs(targetDateValue, cutoffDateValue = null) {
   const anchor = toDate(targetDateValue);
   if (!anchor) return null;
-  const diff = Date.now() - anchor.getTime();
+
+  let comparisonTimestamp = Date.now();
+  if (cutoffDateValue !== null && cutoffDateValue !== undefined) {
+    const cutoffDate = toDate(cutoffDateValue);
+    if (cutoffDate) {
+      comparisonTimestamp = Math.min(comparisonTimestamp, cutoffDate.getTime());
+    }
+  }
+
+  const diff = comparisonTimestamp - anchor.getTime();
   return diff <= 0 ? 0 : diff;
 }
 
-function calculateAgeingDisplay(targetDateValue) {
-  const delayMs = calculateDelayMs(targetDateValue);
+function calculateAgeingMinutes(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
+  if (delayMs === null) return null;
+  return Math.floor(delayMs / 60000);
+}
+
+function calculateAgeingDisplay(targetDateValue, cutoffDateValue = null) {
+  const delayMs = calculateDelayMs(targetDateValue, cutoffDateValue);
   if (delayMs === null) return "";
   if (delayMs <= 0) return "0d";
 
@@ -258,6 +352,7 @@ const TaskBoard = () => {
     setShowSuccess(true);
   };
   const [userId, setUserId] = useState(null);
+  const [currentUserInfo, setCurrentUserInfo] = useState(null);
   const [selectedStatusOption, setSelectedStatusOption] = useState(null);
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateError, setUpdateError] = useState("");
@@ -271,6 +366,16 @@ const TaskBoard = () => {
   const [bulkCompleteLoading, setBulkCompleteLoading] = useState(false);
   const [showBulkCompleteModal, setShowBulkCompleteModal] = useState(false);
   const [bulkCompleteTasks, setBulkCompleteTasks] = useState([]);
+  const [delegateOptions, setDelegateOptions] = useState([]);
+  const [delegateOptionsLoading, setDelegateOptionsLoading] = useState(false);
+  const [showDelegationComposer, setShowDelegationComposer] = useState(false);
+  const [delegationDraft, setDelegationDraft] = useState({
+    employee: null,
+    taskName: "",
+    description: "",
+  });
+  const [delegationEntries, setDelegationEntries] = useState([]);
+  const [delegationDraftError, setDelegationDraftError] = useState("");
 
   const statusLabelLookup = React.useMemo(() => {
     const map = new Map();
@@ -286,6 +391,44 @@ const TaskBoard = () => {
       return match || fallback;
     },
     [statusLabelLookup]
+  );
+
+  const resolveAgeingMinutes = React.useCallback(
+    (task) => {
+      if (!task) return null;
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingMinutes(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
+  );
+
+  const resolveAgeingDisplayString = React.useCallback(
+    (task) => {
+      if (!task) return "";
+      const { normalized } = resolveAggregatedDisplayStatus(
+        task,
+        resolveStatusLabel
+      );
+      const completionTimestamp =
+        normalized === "completed"
+          ? resolveTaskCompletionTimestamp(task)
+          : null;
+      return calculateAgeingDisplay(
+        resolveTaskTargetDate(task),
+        completionTimestamp
+      );
+    },
+    [resolveStatusLabel]
   );
 
   const statusCounts = React.useMemo(() => {
@@ -311,6 +454,9 @@ const TaskBoard = () => {
       .then((data) => {
         if (data.user)
           setUserId(data.user.userId || data.user.id || data.user.sub);
+        if (data.user) {
+          setCurrentUserInfo(data.user);
+        }
       });
 
     if (!userId) return;
@@ -329,6 +475,218 @@ const TaskBoard = () => {
       })
       .catch(() => setTasks([]));
   }, [userId]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchDelegationTargets = async () => {
+      setDelegateOptionsLoading(true);
+      try {
+        const response = await fetch(getApiUrl("api/auth/employees"), {
+          credentials: "include",
+        });
+        if (!response.ok) {
+          throw new Error(`Failed to load employees (${response.status})`);
+        }
+        const data = await response.json();
+        if (cancelled) return;
+
+        const items = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.employees)
+          ? data.employees
+          : Array.isArray(data?.data)
+          ? data.data
+          : [];
+
+        const options = items
+          .map((item) => {
+            if (!item) return null;
+            const idCandidate =
+              item.userId || item.user_id || item.id || item.EmployeeID;
+            if (idCandidate === undefined || idCandidate === null) {
+              return null;
+            }
+
+            const firstName =
+              item.first_name || item.FirstName || item.firstName || "";
+            const lastName =
+              item.last_name || item.LastName || item.lastName || "";
+            const rawEmail = item.email || item.Email || item.email_id || "";
+            const email = typeof rawEmail === "string" ? rawEmail.trim() : "";
+
+            const namePart = `${firstName} ${lastName}`
+              .replace(/\s+/g, " ")
+              .trim();
+            const label = namePart || email || String(idCandidate);
+
+            const searchText = [label, email, String(idCandidate)]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+
+            return {
+              value: String(idCandidate),
+              label,
+              meta: {
+                email,
+              },
+              searchText,
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.label.localeCompare(b.label));
+
+        setDelegateOptions(options);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Error loading employees for delegation:", error);
+          setDelegateOptions([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setDelegateOptionsLoading(false);
+        }
+      }
+    };
+
+    fetchDelegationTargets();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  
+  useEffect(() => {
+    if (!selectedStatusOption || selectedStatusOption.value !== "Delegated") {
+      setShowDelegationComposer(false);
+      setDelegationEntries([]);
+      setDelegationDraft({ employee: null, taskName: "", description: "" });
+      setDelegationDraftError("");
+    }
+  }, [selectedStatusOption]);
+
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+
+    const stringUserId = String(userId);
+    const firstName =
+      currentUserInfo?.FirstName || currentUserInfo?.first_name || "";
+    const lastName =
+      currentUserInfo?.LastName || currentUserInfo?.last_name || "";
+    const email = currentUserInfo?.email || currentUserInfo?.Email || "";
+    const displayName = `${firstName} ${lastName}`
+      .replace(/\s+/g, " ")
+      .trim();
+    const label = displayName || email || stringUserId;
+    const searchText = [label, email, stringUserId]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    const existing = delegateOptions.find(
+      (option) => String(option.value) === stringUserId
+    );
+
+    if (existing) {
+      const needsUpdate =
+        (label && existing.label !== label) ||
+        (email && existing.meta?.email !== email) ||
+        (!email && existing.meta?.email);
+      if (!needsUpdate) {
+        return;
+      }
+      const updated = delegateOptions
+        .map((option) => {
+          if (String(option.value) !== stringUserId) {
+            return option;
+          }
+          return {
+            ...option,
+            label,
+            meta: { ...(option.meta || {}), email },
+            searchText,
+          };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label));
+      setDelegateOptions(updated);
+      return;
+    }
+
+    const selfOption = {
+      value: stringUserId,
+      label,
+      meta: { email },
+      searchText,
+    };
+
+    const next = [...delegateOptions, selfOption].sort((a, b) =>
+      a.label.localeCompare(b.label)
+    );
+    setDelegateOptions(next);
+  }, [userId, currentUserInfo, delegateOptions]);
+
+  const formatDelegateOption = useCallback((option, { context }) => {
+    if (!option) {
+      return null;
+    }
+    const email = option.meta?.email || "";
+    const name = option.label || "";
+    const isValueContext = context === "value";
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          maxWidth: "100%",
+          lineHeight: 1.25,
+        }}
+      >
+        <span
+          style={{
+            fontSize: isValueContext ? "0.88rem" : "0.9rem",
+            fontWeight: 600,
+            color: "#1f2937",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+          title={name}
+        >
+          {name}
+        </span>
+        {email ? (
+          <span
+            style={{
+              fontSize: isValueContext ? "0.74rem" : "0.78rem",
+              color: "#5f6b7d",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={email}
+          >
+            {email}
+          </span>
+        ) : null}
+      </div>
+    );
+  }, []);
+
+  const delegateFilterOption = useCallback((candidate, rawInput) => {
+    if (!rawInput) {
+      return true;
+    }
+    const input = rawInput.trim().toLowerCase();
+    if (!input) {
+      return true;
+    }
+    const haystack = candidate?.data?.searchText || "";
+    return haystack.includes(input);
+  }, []);
 
   useEffect(() => {
     const storedFocusId = sessionStorage.getItem("mytask:focusTaskId");
@@ -434,6 +792,10 @@ const TaskBoard = () => {
     setUpdateError("");
     setStatusRemark("");
     setStatusAttachments([]);
+    setShowDelegationComposer(false);
+    setDelegationDraft({ employee: null, taskName: "", description: "" });
+    setDelegationEntries([]);
+    setDelegationDraftError("");
     setShowActionModal(true);
   };
 
@@ -444,6 +806,10 @@ const TaskBoard = () => {
     setStatusRemark("");
     setUpdateError("");
     setStatusAttachments([]);
+    setShowDelegationComposer(false);
+    setDelegationDraft({ employee: null, taskName: "", description: "" });
+    setDelegationEntries([]);
+    setDelegationDraftError("");
   };
 
   const handleStatusAttachmentInput = (event) => {
@@ -476,6 +842,60 @@ const TaskBoard = () => {
     if (event.target) {
       event.target.value = "";
     }
+  };
+
+  const handleToggleDelegationComposer = () => {
+    setShowDelegationComposer((prev) => {
+      const next = !prev;
+      if (!next) {
+        setDelegationDraft({ employee: null, taskName: "", description: "" });
+        setDelegationDraftError("");
+      } else {
+        setDelegationDraftError("");
+      }
+      return next;
+    });
+  };
+
+  const handleDelegationDraftEmployeeChange = (option) => {
+    setDelegationDraft((prev) => ({ ...prev, employee: option }));
+    setDelegationDraftError("");
+  };
+
+  const handleDelegationDraftFieldChange = (field) => (event) => {
+    const value = event?.target?.value || "";
+    setDelegationDraft((prev) => ({ ...prev, [field]: value }));
+    setDelegationDraftError("");
+  };
+
+  const handleAddDelegationEntry = () => {
+    const employeeOption = delegationDraft.employee;
+    const taskName = (delegationDraft.taskName || "").trim();
+    const description = (delegationDraft.description || "").trim();
+
+    if (!employeeOption) {
+      setDelegationDraftError("Please select an employee to delegate to.");
+      return;
+    }
+    if (!taskName) {
+      setDelegationDraftError("Please enter a task name for this delegation.");
+      return;
+    }
+
+    const newEntry = {
+      id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      employee: employeeOption,
+      taskName,
+      description,
+    };
+
+    setDelegationEntries((prev) => [...prev, newEntry]);
+    setDelegationDraft({ employee: null, taskName: "", description: "" });
+    setDelegationDraftError("");
+  };
+
+  const handleRemoveDelegationEntry = (entryId) => {
+    setDelegationEntries((prev) => prev.filter((entry) => entry.id !== entryId));
   };
 
   const handleRemoveStatusAttachment = (index) => {
@@ -517,7 +937,7 @@ const TaskBoard = () => {
       task.priority || "",
       task.due_date ? new Date(task.due_date).toLocaleDateString() : "",
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
-      calculateAgeingDisplay(resolveTaskTargetDate(task)),
+      resolveAgeingDisplayString(task),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
         `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
         task.givenBy ||
@@ -571,7 +991,7 @@ const TaskBoard = () => {
         "Created Date": task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        Ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
+        Ageing: resolveAgeingDisplayString(task),
         "Given By":
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -640,7 +1060,7 @@ const TaskBoard = () => {
         createdDate: task.created_at
           ? new Date(task.created_at).toLocaleDateString()
           : "",
-        ageing: calculateAgeingDisplay(resolveTaskTargetDate(task)),
+        ageing: resolveAgeingDisplayString(task),
         givenBy:
           `${task.GivenByFirstName || ""} ${
             task.GivenByLastName || ""
@@ -1304,9 +1724,9 @@ const TaskBoard = () => {
               background: "#fff",
               borderRadius: 18,
               boxShadow: "0 8px 32px rgba(60,60,120,0.18)",
-              minWidth: 340,
-              maxWidth: 400,
-              width: "90%",
+              minWidth: 420,
+              maxWidth: 540,
+              width: "95%",
               padding: "32px 28px 28px 28px",
               position: "relative",
               animation: "fadeInModal 0.3s cubic-bezier(.4,2,.6,1)",
@@ -1431,6 +1851,320 @@ const TaskBoard = () => {
                 />
                 {selectedStatusOption?.value && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    {selectedStatusOption.value === "Delegated" && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 10,
+                          }}
+                        >
+                          <label
+                            style={{
+                              fontSize: "0.95rem",
+                              fontWeight: 600,
+                              color: "#444",
+                              margin: 0,
+                            }}
+                          >
+                            Delegation Tasks
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleToggleDelegationComposer}
+                            style={{
+                              border: "1px solid #d3d3e7",
+                              background: "#ffffff",
+                              color: "#7b6ef6",
+                              borderRadius: "50%",
+                              width: 30,
+                              height: 30,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease",
+                              boxShadow: showDelegationComposer
+                                ? "0 0 0 3px rgba(123, 110, 246, 0.18)"
+                                : "none",
+                            }}
+                            title="Add delegation task"
+                            onMouseOver={(e) => {
+                              e.currentTarget.style.background = "#7b6ef6";
+                              e.currentTarget.style.color = "#ffffff";
+                            }}
+                            onMouseOut={(e) => {
+                              e.currentTarget.style.background = "#ffffff";
+                              e.currentTarget.style.color = "#7b6ef6";
+                            }}
+                          >
+                            <FaPlus size={14} />
+                          </button>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: "0.82rem",
+                            color: "#6b7280",
+                            fontWeight: 500,
+                          }}
+                        >
+                          Use the plus button to add each employee and task to delegate.
+                        </span>
+                        {showDelegationComposer && (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 10,
+                              border: "1px solid #e0e7ff",
+                              borderRadius: 12,
+                              padding: "14px 16px",
+                              background: "#f9f9ff",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 8,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: "0.82rem",
+                                  fontWeight: 600,
+                                  color: "#6366f1",
+                                  textTransform: "uppercase",
+                                  letterSpacing: "0.04em",
+                                }}
+                              >
+                                Additional Delegation Tasks
+                              </span>
+                              <Select
+                                value={delegationDraft.employee}
+                                onChange={handleDelegationDraftEmployeeChange}
+                                options={delegateOptions}
+                                isLoading={delegateOptionsLoading}
+                                isClearable
+                                placeholder={
+                                  delegateOptionsLoading
+                                    ? "Loading employees..."
+                                    : "Choose employee"
+                                }
+                                noOptionsMessage={() =>
+                                  delegateOptionsLoading
+                                    ? "Loading..."
+                                    : "No employees found"
+                                }
+                                formatOptionLabel={formatDelegateOption}
+                                filterOption={delegateFilterOption}
+                                styles={{
+                                  control: (base, state) => ({
+                                    ...base,
+                                    borderRadius: 8,
+                                    borderColor: state.isFocused
+                                      ? "#7b6ef6"
+                                      : "#d3d3e7",
+                                    boxShadow: state.isFocused
+                                      ? "0 0 0 2px #e0e7ff"
+                                      : "none",
+                                    minHeight: 40,
+                                    background: "#fff",
+                                    cursor: "pointer",
+                                    fontSize: "0.88rem",
+                                  }),
+                                  placeholder: (base) => ({
+                                    ...base,
+                                    fontSize: "0.86rem",
+                                  }),
+                                }}
+                              />
+                              <input
+                                type="text"
+                                value={delegationDraft.taskName}
+                                onChange={handleDelegationDraftFieldChange("taskName")}
+                                placeholder="Task name"
+                                style={{
+                                  borderRadius: 8,
+                                  border: "1px solid #d3d3e7",
+                                  padding: "10px 12px",
+                                  fontSize: "0.9rem",
+                                  background: "#ffffff",
+                                }}
+                              />
+                              <textarea
+                                value={delegationDraft.description}
+                                onChange={handleDelegationDraftFieldChange("description")}
+                                placeholder="Task description"
+                                rows={3}
+                                style={{
+                                  borderRadius: 8,
+                                  border: "1px solid #d3d3e7",
+                                  padding: "10px 12px",
+                                  fontSize: "0.9rem",
+                                  background: "#ffffff",
+                                  resize: "vertical",
+                                }}
+                              />
+                            </div>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: "0.8rem",
+                                  color: "#6b7280",
+                                }}
+                              >
+                                Use this composer to queue multiple delegation tasks.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleAddDelegationEntry}
+                                style={{
+                                  border: "none",
+                                  background: "#7b6ef6",
+                                  color: "#fff",
+                                  fontWeight: 600,
+                                  padding: "8px 16px",
+                                  borderRadius: 999,
+                                  cursor: "pointer",
+                                  fontSize: "0.86rem",
+                                  boxShadow: "0 6px 20px rgba(123, 110, 246, 0.18)",
+                                }}
+                              >
+                                Add
+                              </button>
+                            </div>
+                            {delegationDraftError && (
+                              <div
+                                style={{
+                                  color: "#dc2626",
+                                  fontSize: "0.82rem",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {delegationDraftError}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {delegationEntries.length > 0 && (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 8,
+                              border: "1px solid #e4e4ef",
+                              borderRadius: 10,
+                              padding: "10px 12px",
+                              background: "#f5f5fb",
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: "0.82rem",
+                                fontWeight: 700,
+                                color: "#4c51bf",
+                                letterSpacing: "0.04em",
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              Delegation Queue
+                            </div>
+                            {delegationEntries.map((entry) => (
+                              <div
+                                key={entry.id}
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 6,
+                                  background: "#ffffff",
+                                  borderRadius: 8,
+                                  padding: "10px 12px",
+                                  boxShadow: "0 4px 14px rgba(76, 81, 191, 0.08)",
+                                  border: "1px solid #e0e7ff",
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    gap: 10,
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      gap: 2,
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontWeight: 600,
+                                        fontSize: "0.92rem",
+                                        color: "#1f2937",
+                                      }}
+                                    >
+                                      {entry.employee?.label || "Unnamed"}
+                                    </span>
+                                    {entry.employee?.meta?.email ? (
+                                      <span
+                                        style={{
+                                          fontSize: "0.78rem",
+                                          color: "#6b7280",
+                                        }}
+                                      >
+                                        {entry.employee.meta.email}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveDelegationEntry(entry.id)}
+                                    style={{
+                                      border: "none",
+                                      background: "transparent",
+                                      color: "#dc2626",
+                                      fontWeight: 600,
+                                      cursor: "pointer",
+                                      fontSize: "0.85rem",
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: "0.86rem",
+                                    color: "#334155",
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {entry.taskName}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: "0.82rem",
+                                    color: "#4b5563",
+                                  }}
+                                >
+                                  {entry.description || "No description provided."}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <textarea
                         value={statusRemark}
@@ -1588,10 +2322,16 @@ const TaskBoard = () => {
                       updateLoading
                     )
                       return;
-                    setUpdateLoading(true);
-                    setUpdateError("");
                     const newStatus = selectedStatusOption.value;
                     const trimmedRemark = statusRemark.trim();
+                    const primaryDelegation =
+                      delegationEntries.find((entry) => entry.employee?.value) || null;
+                    if (newStatus === "Delegated" && !primaryDelegation) {
+                      setUpdateError("Add at least one delegation task before updating.");
+                      return;
+                    }
+                    setUpdateLoading(true);
+                    setUpdateError("");
 
                     // Optimistically update UI
                     const prevTasks = [...tasks];
@@ -1611,6 +2351,24 @@ const TaskBoard = () => {
                       }
                       if (trimmedRemark) {
                         formData.append("statusRemark", trimmedRemark);
+                      }
+                      if (delegationEntries.length > 0) {
+                        const queuedDelegations = delegationEntries
+                          .filter((entry) => entry.employee?.value)
+                          .map((entry) => ({
+                            delegate_to: entry.employee.value,
+                            taskName: entry.taskName,
+                            description: entry.description,
+                            delegateLabel: entry.employee.label,
+                            delegateEmail:
+                              entry.employee.meta?.email || null,
+                          }));
+                        if (queuedDelegations.length > 0) {
+                          formData.append(
+                            "delegationQueue",
+                            JSON.stringify(queuedDelegations)
+                          );
+                        }
                       }
                       statusAttachments.forEach((file) => {
                         formData.append("statusAttachments", file);
@@ -1639,6 +2397,14 @@ const TaskBoard = () => {
                       setUpdateLoading(false);
                       setStatusRemark("");
                       setStatusAttachments([]);
+                      setDelegationEntries([]);
+                      setDelegationDraft({
+                        employee: null,
+                        taskName: "",
+                        description: "",
+                      });
+                      setShowDelegationComposer(false);
+                      setDelegationDraftError("");
                     }
                   }}
                 >
@@ -2060,9 +2826,7 @@ const TaskBoard = () => {
                       <b>{(task.title || task.name || "").toUpperCase()}</b>
                     </td>
                     <td>{formatDate(task.due_date)}</td>
-                    <td>
-                      {calculateAgeingDisplay(resolveTaskTargetDate(task))}
-                    </td>
+                    <td>{resolveAgeingDisplayString(task)}</td>
                     <td>
                       <span
                         className={`taskboard-status-badge ${statusBadgeKey}`}
