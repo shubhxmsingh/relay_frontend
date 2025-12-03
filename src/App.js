@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import "./App.css";
 import "./styles/responsive.css";
+// App version: 0.1.1 - Delegation & Timeline fixes
 import {
   BrowserRouter as Router,
   Routes,
