@@ -884,7 +884,7 @@ const Task = () => {
         });
 
         const sortedTasks = sanitizedTasks.slice().sort((a, b) => {
-          return new Date(b.due_date) - new Date(a.due_date);
+          return new Date(b.created_at) - new Date(a.created_at);
         });
 
         const aggregatedTasks = aggregateTasksByGroup(sortedTasks);
@@ -1018,9 +1018,9 @@ const Task = () => {
           return (
             minutes >= (range.minMinutes || 0) &&
             minutes <
-              (Number.isFinite(range.maxMinutes)
-                ? range.maxMinutes
-                : Number.POSITIVE_INFINITY)
+            (Number.isFinite(range.maxMinutes)
+              ? range.maxMinutes
+              : Number.POSITIVE_INFINITY)
           );
         });
       }
@@ -1047,8 +1047,8 @@ const Task = () => {
       setSelectedTasks(nextSelected);
     setSelectAll(
       nextSelected.length > 0 &&
-        nextSelected.length === filteredTasks.length &&
-        filteredTasks.length > 0
+      nextSelected.length === filteredTasks.length &&
+      filteredTasks.length > 0
     );
   }, [filteredTasks, selectedTasks]);
 
@@ -1136,13 +1136,13 @@ const Task = () => {
         const remarks = actions.map((action, idx) => {
           const attachments = Array.isArray(action.attachments)
             ? action.attachments.map((file, fileIdx) => ({
-                id: file.id || `${action.id || idx}-att-${fileIdx}`,
-                name: file.originalName || file.fileName || `Attachment ${fileIdx + 1}`,
-                size: file.fileSize,
-                url: file.fileName
-                  ? getApiUrl(`uploads/${encodeURIComponent(file.fileName)}`)
-                  : null,
-              }))
+              id: file.id || `${action.id || idx}-att-${fileIdx}`,
+              name: file.originalName || file.fileName || `Attachment ${fileIdx + 1}`,
+              size: file.fileSize,
+              url: file.fileName
+                ? getApiUrl(`uploads/${encodeURIComponent(file.fileName)}`)
+                : null,
+            }))
             : [];
 
           return {
@@ -1195,8 +1195,8 @@ const Task = () => {
           remark:
             "Unable to load remarks. Please check your connection and try again.",
           createdAt: new Date().toISOString(),
-            createdBy: "System",
-            attachments: [],
+          createdBy: "System",
+          attachments: [],
         },
       ]);
       setShowRemarksModal(true);
@@ -1258,7 +1258,7 @@ const Task = () => {
               : "Couldn't delete the task. Restored in the list.",
             meta: { taskId: deletedTaskId },
           });
-        } catch {}
+        } catch { }
       });
   };
 
@@ -1403,9 +1403,8 @@ const Task = () => {
         alert("No data to export for current selection/filters!");
         return;
       }
-      let filename = `DeputedTasks_${
-        selectedTasks.length > 0 ? "Selected" : selectedStatus
-      }_${new Date().toISOString().split("T")[0]}`;
+      let filename = `DeputedTasks_${selectedTasks.length > 0 ? "Selected" : selectedStatus
+        }_${new Date().toISOString().split("T")[0]}`;
       if (format === "csv") exportToCSV(dataToExport, filename);
       if (format === "excel") await exportToExcel(dataToExport, filename);
       setShowExportModal(false);
@@ -1573,12 +1572,12 @@ const Task = () => {
                             remark.status === "Completed"
                               ? "#e8f5e8"
                               : remark.status === "Hold"
-                              ? "#fff3cd"
-                              : remark.status === "Revalidate"
-                              ? "#f8d7da"
-                              : remark.status === "WIP"
-                              ? "#d1ecf1"
-                              : "#e2e3e5",
+                                ? "#fff3cd"
+                                : remark.status === "Revalidate"
+                                  ? "#f8d7da"
+                                  : remark.status === "WIP"
+                                    ? "#d1ecf1"
+                                    : "#e2e3e5",
                         }}
                       >
                         {remark.status}
@@ -1969,9 +1968,8 @@ const Task = () => {
           {statusSummary.map((card) => (
             <div
               key={card.label}
-              className={`status-card${
-                selectedStatus === card.label ? " selected" : ""
-              }`}
+              className={`status-card${selectedStatus === card.label ? " selected" : ""
+                }`}
               style={{
                 background: card.color,
                 cursor: "pointer",
@@ -2118,114 +2116,112 @@ const Task = () => {
                     <tr
                       key={task.id}
                       data-task-row={task.id}
-                      className={`taskboard-row${
-                        String(task.id) === String(highlightTaskId)
+                      className={`taskboard-row${String(task.id) === String(highlightTaskId)
                           ? " taskboard-row--highlight"
                           : ""
-                      }`}
+                        }`}
                     >
-                    <td style={{ textAlign: "center" }}>
-                      <input
-                        type="checkbox"
-                        checked={selectedTasks.includes(task.id)}
-                        onChange={() => handleTaskSelect(task.id)}
-                        style={{
-                          width: "16px",
-                          height: "16px",
-                          cursor: "pointer",
-                          accentColor: "#7b6ef6",
-                        }}
-                      />
-                    </td>
-                    <td>{idx + 1}</td>
-                    <td>
-                      <b>{(task.title || "").toUpperCase()}</b>
-                    </td>
-                    <td>{formatDate(task.due_date)}</td>
-                    <td>{task.priority || ""}</td>
-                    <td>
-                      {ageingDisplay}
-                    </td>
-                    <td>
+                      <td style={{ textAlign: "center" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedTasks.includes(task.id)}
+                          onChange={() => handleTaskSelect(task.id)}
+                          style={{
+                            width: "16px",
+                            height: "16px",
+                            cursor: "pointer",
+                            accentColor: "#7b6ef6",
+                          }}
+                        />
+                      </td>
+                      <td>{idx + 1}</td>
+                      <td>
+                        <b>{(task.title || "").toUpperCase()}</b>
+                      </td>
+                      <td>{formatDate(task.due_date)}</td>
+                      <td>{task.priority || ""}</td>
+                      <td>
+                        {ageingDisplay}
+                      </td>
+                      <td>
                         <span
                           className={`taskboard-status-badge ${statusBadgeKey}`}
                           title={statusTooltip || undefined}
                         >
                           {displayStatus}
-                      </span>
-                    </td>
-                    <td>
-                      <div>
-                        {(task.displayGivenToName &&
-                          task.displayGivenToName.trim()) ||
-                          `${task.FirstName || ""} ${task.LastName || ""}`
-                            .replace(/\s+/g, " ")
-                            .trim() ||
-                          "-"}
-                      </div>
-                      <div className="taskboard-email">
-                        {task.displayGivenToEmail || task.email || ""}
-                      </div>
-                      {task.hasMultipleAssignees &&
-                        task.assigneeSummary?.names?.length > 1 && (
-                          <div
-                            style={{
-                              color: "#6b7280",
-                              fontSize: "0.75rem",
-                              marginTop: 4,
-                            }}
-                          >
-                            {task.assigneeSummary.names.slice(0, 3).join(", ")}
-                            {task.assigneeSummary.total > 3
-                              ? `, +${
-                                  task.assigneeSummary.total - 3
+                        </span>
+                      </td>
+                      <td>
+                        <div>
+                          {(task.displayGivenToName &&
+                            task.displayGivenToName.trim()) ||
+                            `${task.FirstName || ""} ${task.LastName || ""}`
+                              .replace(/\s+/g, " ")
+                              .trim() ||
+                            "-"}
+                        </div>
+                        <div className="taskboard-email">
+                          {task.displayGivenToEmail || task.email || ""}
+                        </div>
+                        {task.hasMultipleAssignees &&
+                          task.assigneeSummary?.names?.length > 1 && (
+                            <div
+                              style={{
+                                color: "#6b7280",
+                                fontSize: "0.75rem",
+                                marginTop: 4,
+                              }}
+                            >
+                              {task.assigneeSummary.names.slice(0, 3).join(", ")}
+                              {task.assigneeSummary.total > 3
+                                ? `, +${task.assigneeSummary.total - 3
                                 } more`
-                              : ""}
-                          </div>
-                        )}
-                    </td>
-                    <td>
-                      <button
-                        className="taskboard-view-btn"
-                        onClick={() => {
-                          setSelectedTask(task);
-                          setShowDetails(true);
-                        }}
-                      >
-                        <FaEye />
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        className="taskboard-action-btn"
-                        style={{
-                          background: "#fff",
-                          border: "1px solid #e0e0e0",
-                          borderRadius: "12px",
-                          width: 42,
-                          height: 37,
-                          padding: 0,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                          transition: "background 0.18s",
-                        }}
-                        onMouseOver={(e) =>
-                          (e.currentTarget.style.background = "#f5f5f5")
-                        }
-                        onMouseOut={(e) =>
-                          (e.currentTarget.style.background = "#fff")
-                        }
-                        onClick={() => handleActionClick(task)}
-                      >
-                        <img
-                          src={require("../assets/action.png")}
-                          alt="Action"
-                          style={{ width: 17, height: 17 }}
-                        />
-                      </button>
-                    </td>
+                                : ""}
+                            </div>
+                          )}
+                      </td>
+                      <td>
+                        <button
+                          className="taskboard-view-btn"
+                          onClick={() => {
+                            setSelectedTask(task);
+                            setShowDetails(true);
+                          }}
+                        >
+                          <FaEye />
+                        </button>
+                      </td>
+                      <td>
+                        <button
+                          className="taskboard-action-btn"
+                          style={{
+                            background: "#fff",
+                            border: "1px solid #e0e0e0",
+                            borderRadius: "12px",
+                            width: 42,
+                            height: 37,
+                            padding: 0,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: "pointer",
+                            transition: "background 0.18s",
+                          }}
+                          onMouseOver={(e) =>
+                            (e.currentTarget.style.background = "#f5f5f5")
+                          }
+                          onMouseOut={(e) =>
+                            (e.currentTarget.style.background = "#fff")
+                          }
+                          onClick={() => handleActionClick(task)}
+                        >
+                          <img
+                            src={require("../assets/action.png")}
+                            alt="Action"
+                            style={{ width: 17, height: 17 }}
+                          />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
