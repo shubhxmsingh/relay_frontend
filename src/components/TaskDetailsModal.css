@@ -769,7 +769,7 @@
   flex: 1;
   min-width: 0;
 }
- 
+
 .task-modal-delegated-name {
   font-size: 0.9rem;
   font-weight: 600;
@@ -826,11 +826,11 @@
   .task-modal-info-grid {
     grid-template-columns: repeat(5, 1fr);
   }
-  
+
   .task-modal-info-item:nth-child(5) {
     border-right: none;
   }
-  
+
   .task-modal-info-item:nth-child(n+6) {
     border-top: 1px solid #e9ecef;
   }
@@ -840,34 +840,49 @@
   .task-modal-container {
     max-height: 95vh;
   }
-  
+
   .task-modal-info-grid {
     grid-template-columns: repeat(3, 1fr);
   }
-  
+
   .task-modal-info-item:nth-child(3),
   .task-modal-info-item:nth-child(6) {
     border-right: none;
   }
-  
+
   .task-modal-member-row {
     grid-template-columns: 1fr 100px 100px;
     gap: 8px;
   }
-  
+
   .task-modal-member-date,
   .task-modal-member-created-by,
   .task-modal-member-actions {
     display: none;
   }
-  
+
   .task-modal-members-header {
     flex-direction: column;
     gap: 12px;
     align-items: flex-start;
   }
-  
+
   .task-modal-search {
     width: 100%;
   }
+}
+
+.task-modal-description {
+  font-size: 1rem;
+  color: #374151;
+  margin-top: 10px;
+  padding: 0 20px;
+  font-size: 13px;
+}
+
+.task-modal-description .heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 8px;
 }

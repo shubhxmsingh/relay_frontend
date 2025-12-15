@@ -153,7 +153,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
         const firstName = assignee.first_name || assignee.FirstName || "";
         const lastName = assignee.last_name || assignee.LastName || "";
         const name = assignee.name || [firstName, lastName].filter(Boolean).join(" ").trim() || "Unassigned";
-        
+
         // Build delegated tasks for this assignee
         const delegatedTasks = delegationChildren.map((child, idx) => {
           const assigneeFirst = child?.assignee?.first_name || child?.assignee?.FirstName || "";
@@ -178,8 +178,8 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
           email: assignee.email || null,
           status: assignee.status || rawTask?.status || "Pending",
           createdAt: assignee.createdAt || rawTask?.created_at,
-          createdBy: rawTask?.given_by_name || rawTask?.GivenByFirstName ? 
-            `${rawTask.GivenByFirstName || ""} ${rawTask.GivenByLastName || ""}`.trim() : 
+          createdBy: rawTask?.given_by_name || rawTask?.GivenByFirstName ?
+            `${rawTask.GivenByFirstName || ""} ${rawTask.GivenByLastName || ""}`.trim() :
             "N/A",
           dueDate: assignee.dueDate || rawTask?.due_date,
           startDate: rawTask?.start_date,
@@ -242,7 +242,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
         email: rawTask.email || rawTask.assignee_email || null,
         status: rawTask.status || "Pending",
         createdAt: rawTask.created_at,
-        createdBy: rawTask.given_by_name || 
+        createdBy: rawTask.given_by_name ||
           (rawTask.GivenByFirstName ? `${rawTask.GivenByFirstName || ""} ${rawTask.GivenByLastName || ""}`.trim() : "N/A"),
         dueDate: rawTask.due_date,
         startDate: rawTask.start_date,
@@ -261,8 +261,8 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   const filteredMembers = useMemo(() => {
     if (!searchQuery.trim()) return members;
     const q = searchQuery.toLowerCase();
-    return members.filter((m) => 
-      m.name?.toLowerCase().includes(q) || 
+    return members.filter((m) =>
+      m.name?.toLowerCase().includes(q) ||
       m.email?.toLowerCase().includes(q) ||
       m.status?.toLowerCase().includes(q)
     );
@@ -276,13 +276,15 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   const taskType = rawTask?.task_type || rawTask?.taskType || "Regular";
   const department = rawTask?.department?.name || rawTask?.department_name || "Management";
   const taskStatus = rawTask?.status || "Pending";
-  const referredBy = rawTask?.given_by_name || 
+  const referredBy = rawTask?.given_by_name ||
     (rawTask?.GivenByFirstName ? `${rawTask.GivenByFirstName || ""} ${rawTask.GivenByLastName || ""}`.trim() : "N/A");
   const createdOn = formatDate(rawTask?.created_at);
   const startDate = rawTask?.start_date ? formatDate(rawTask.start_date) : "N/A";
   const endDate = rawTask?.due_date ? formatDate(rawTask.due_date) : "N/A";
   const hasAttachments = rawTask?.file_attachment ? "Yes" : "No Attachments";
   const targetEndDate = rawTask?.due_date ? formatDate(rawTask.due_date) : "N/A";
+  const description = rawTask?.description || "No description available";
+  const project_name = rawTask?.project?.name || "N/A";
 
   return (
     <div className="task-modal-overlay" onClick={onClose}>
@@ -332,12 +334,21 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
             <span className="task-modal-info-label">Attachments</span>
             <span className={`task-modal-info-value ${!rawTask?.file_attachment ? "na" : ""}`}>{hasAttachments}</span>
           </div>
+          {
+            /*<div className="task-modal-info-item">
+              <span className="task-modal-info-label">Target End Date</span>
+              <span className={`task-modal-info-value ${targetEndDate === "N/A" ? "na" : ""}`}>{targetEndDate}</span>
+            </div>*/
+          }
           <div className="task-modal-info-item">
-            <span className="task-modal-info-label">Target End Date</span>
-            <span className={`task-modal-info-value ${targetEndDate === "N/A" ? "na" : ""}`}>{targetEndDate}</span>
+            <span className="task-modal-info-label">Project Name</span>
+            <span className={`task-modal-info-value ${project_name === "N/A" ? "na" : ""}`}>{project_name}</span>
           </div>
         </div>
-
+        <div className="task-modal-description">
+          <div className="heading">Description</div>
+          {description || "No description available"}
+        </div>
         {/* Members Section */}
         <div className="task-modal-members">
           <div className="task-modal-members-header">
@@ -352,7 +363,6 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
               />
             </div>
           </div>
-
           {loading && (
             <div style={{ padding: "20px", textAlign: "center", color: "#6b7280" }}>
               Loading members...
@@ -366,321 +376,326 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
           )}
 
           {!loading && !error && (
-            <div className="task-modal-members-list">
-              {filteredMembers.length === 0 ? (
-                <div style={{ padding: "20px", textAlign: "center", color: "#6b7280" }}>
-                  No members found
-                </div>
-              ) : (
-                filteredMembers.map((member, index) => {
-                  const isExpanded = selectedMemberId === String(member.id);
-                  return (
-                    <div key={member.id} className="task-modal-member-wrapper">
-                      <div
-                        className={`task-modal-member-row ${isExpanded ? "selected" : ""}`}
-                        onClick={() => setSelectedMemberId(isExpanded ? null : String(member.id))}
-                      >
-                        {/* Member Info */}
-                        <div className="task-modal-member-info">
-                          <div className={`task-modal-member-avatar ${getAvatarColor(index)}`}>
-                            {getInitials(member.name, member.email)}
+            <>
+              <div className="task-modal-members-list">
+                {filteredMembers.length === 0 ? (
+                  <div style={{ padding: "20px", textAlign: "center", color: "#6b7280" }}>
+                    No members found
+                  </div>
+                ) : (
+                  filteredMembers.map((member, index) => {
+                    const isExpanded = selectedMemberId === String(member.id);
+                    return (
+                      <div key={member.id} className="task-modal-member-wrapper">
+                        <div
+                          className={`task-modal-member-row ${isExpanded ? "selected" : ""}`}
+                          onClick={() => setSelectedMemberId(isExpanded ? null : String(member.id))}
+                        >
+                          {/* Member Info */}
+                          <div className="task-modal-member-info">
+                            <div className={`task-modal-member-avatar ${getAvatarColor(index)}`}>
+                              {getInitials(member.name, member.email)}
+                            </div>
+                            <div className="task-modal-member-details">
+                              <span className="task-modal-member-name">{member.name}</span>
+                              <span className={`task-modal-member-status-label ${getStatusClass(member.status)}`}>
+                                Task Status: {member.status}
+                              </span>
+                            </div>
                           </div>
-                          <div className="task-modal-member-details">
-                            <span className="task-modal-member-name">{member.name}</span>
-                            <span className={`task-modal-member-status-label ${getStatusClass(member.status)}`}>
-                              Task Status: {member.status}
+
+                          {/* Date */}
+                          <div className="task-modal-member-date">
+                            <span className="task-modal-member-date-value">{formatDate(member.createdAt)}</span>
+                            <span className="task-modal-member-date-time">{formatTime(member.createdAt)}</span>
+                          </div>
+
+                          {/* Created By */}
+                          <div className={`task-modal-member-created-by ${member.createdBy === "N/A" ? "na" : ""}`}>
+                            {member.createdBy === "N/A" ? "No Data found" : member.createdBy}
+                          </div>
+
+                          {/* Status Badge */}
+                          <div>
+                            <span className={`task-modal-status-badge ${getStatusClass(member.status)}`}>
+                              {member.status}
                             </span>
                           </div>
-                        </div>
 
-                        {/* Date */}
-                        <div className="task-modal-member-date">
-                          <span className="task-modal-member-date-value">{formatDate(member.createdAt)}</span>
-                          <span className="task-modal-member-date-time">{formatTime(member.createdAt)}</span>
-                        </div>
-
-                        {/* Created By */}
-                        <div className={`task-modal-member-created-by ${member.createdBy === "N/A" ? "na" : ""}`}>
-                          {member.createdBy === "N/A" ? "No Data found" : member.createdBy}
-                        </div>
-
-                        {/* Status Badge */}
-                        <div>
-                          <span className={`task-modal-status-badge ${getStatusClass(member.status)}`}>
-                            {member.status}
-                          </span>
-                        </div>
-
-                        {/* Attachments */}
-                        <div className={`task-modal-member-attachments ${member.attachments === "Not Available" ? "na" : ""}`}>
-                          {member.attachments === "Not Available" ? "Attachments\nNot Available" : "Attachments\nAvailable"}
-                        </div>
-
-                        {/* Actions */}
-                        <div className="task-modal-member-actions">
-                          <button className="task-modal-action-btn" title="View Details">
-                            👁️
-                          </button>
-                          <button className="task-modal-action-btn" title="More Options">
-                            ⋮
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Expanded Timeline - Inline below member row */}
-                      {isExpanded && (
-                        <div className="task-modal-member-expanded" onClick={(e) => e.stopPropagation()}>
-                          <div className="task-modal-member-expanded-header">
-                            <div className="task-modal-member-expanded-left">
-                              <div className="task-modal-member-expanded-avatar">
-                                {getInitials(member.name, member.email)}
-                              </div>
-                              <div className="task-modal-member-expanded-info">
-                                <div className="task-modal-member-expanded-name">{member.name}</div>
-                                <div className="task-modal-member-expanded-email">
-                                  {member.email || "No email available"}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="task-modal-member-expanded-right">
-                              <span className={`task-modal-status-badge ${getStatusClass(member.status)}`}>
-                                {member.status}
-                              </span>
-                              <button 
-                                className="task-modal-timeline-close"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedMemberId(null);
-                                }}
-                                aria-label="Close timeline"
-                              >
-                                ×
-                              </button>
-                            </div>
+                          {/* Attachments */}
+                          <div className={`task-modal-member-attachments ${member.attachments === "Not Available" ? "na" : ""}`}>
+                            {member.attachments === "Not Available" ? "Attachments\nNot Available" : "Attachments\nAvailable"}
                           </div>
 
-                          {member.remark && (
-                            <div style={{ marginBottom: 16 }}>
-                              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151", marginBottom: 6 }}>
-                                Remark
-                              </div>
-                              <div style={{ fontSize: "0.9rem", color: "#4b5563", background: "#f9fafb", padding: 12, borderRadius: 8 }}>
-                                {member.remark}
-                              </div>
-                            </div>
-                          )}
+                          {/* Actions */}
+                          <div className="task-modal-member-actions">
+                            <button className="task-modal-action-btn" title="View Details">
+                              👁️
+                            </button>
+                            <button className="task-modal-action-btn" title="More Options">
+                              ⋮
+                            </button>
+                          </div>
+                        </div>
 
-                          {/* Delegated Tasks Section */}
-                          {member.delegatedTasks && member.delegatedTasks.length > 0 && (
-                            <div className="task-modal-delegated-section">
-                              <div className="task-modal-delegated-title">
-                                <span className="task-modal-delegated-icon">↪</span>
-                                Delegated Tasks ({member.delegatedTasks.length})
-                              </div>
-                              <div className="task-modal-delegated-list">
-                                {member.delegatedTasks.map((delegated) => (
-                                  <div key={delegated.id} className="task-modal-delegated-item">
-                                    <div className="task-modal-delegated-avatar">
-                                      {getInitials(delegated.assigneeName, delegated.assigneeEmail)}
-                                    </div>
-                                    <div className="task-modal-delegated-info">
-                                      <div className="task-modal-delegated-name">{delegated.assigneeName}</div>
-                                      {delegated.assigneeEmail && (
-                                        <div className="task-modal-delegated-email">{delegated.assigneeEmail}</div>
-                                      )}
-                                      {delegated.title && (
-                                        <div className="task-modal-delegated-task-name">
-                                          Task: {delegated.title}
-                                        </div>
-                                      )}
-                                      <div className="task-modal-delegated-dates">
-                                        <span className="task-modal-delegated-date-item">
-                                          📅 Created: {formatDateTime(delegated.createdAt)}
-                                        </span>
-                                        {delegated.dueDate && (
-                                          <span className="task-modal-delegated-date-item">
-                                            ⏰ Due: {formatDate(delegated.dueDate)}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {cleanDelegationRemark(delegated.remark) && (
-                                        <div className="task-modal-delegated-remark">
-                                          {cleanDelegationRemark(delegated.remark)}
-                                        </div>
-                                      )}
-                                    </div>
-                                    <span className={`task-modal-status-badge ${getStatusClass(delegated.status)}`}>
-                                      {delegated.status}
-                                    </span>
+                        {/* Expanded Timeline - Inline below member row */}
+                        {isExpanded && (
+                          <div className="task-modal-member-expanded" onClick={(e) => e.stopPropagation()}>
+                            <div className="task-modal-member-expanded-header">
+                              <div className="task-modal-member-expanded-left">
+                                <div className="task-modal-member-expanded-avatar">
+                                  {getInitials(member.name, member.email)}
+                                </div>
+                                <div className="task-modal-member-expanded-info">
+                                  <div className="task-modal-member-expanded-name">{member.name}</div>
+                                  <div className="task-modal-member-expanded-email">
+                                    {member.email || "No email available"}
                                   </div>
-                                ))}
+                                </div>
+                              </div>
+                              <div className="task-modal-member-expanded-right">
+                                <span className={`task-modal-status-badge ${getStatusClass(member.status)}`}>
+                                  {member.status}
+                                </span>
+                                <button
+                                  className="task-modal-timeline-close"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedMemberId(null);
+                                  }}
+                                  aria-label="Close timeline"
+                                >
+                                  ×
+                                </button>
                               </div>
                             </div>
-                          )}
 
-                          {member.timeline && member.timeline.length > 0 && (
-                            <div className="task-modal-timeline">
-                              <div className="task-modal-timeline-title">Activity Timeline</div>
-                              <ul className="task-modal-timeline-list">
-                                {member.timeline
-                                  .filter((event) => {
-                                    // Hide "Delegation Released" entries
-                                    const status = event.status?.toLowerCase() || '';
-                                    return !status.includes('released');
-                                  })
-                                  .map((event) => {
-                                  const isDelegation = event.status?.toLowerCase().includes('delegat');
-                                  const isCompleted = event.status?.toLowerCase() === 'completed';
-                                  const isAssigned = event.status?.toLowerCase() === 'assigned';
-                                  const isWIP = event.status?.toLowerCase() === 'wip' || event.status?.toLowerCase().includes('progress');
+                            {member.remark && (
+                              <div style={{ marginBottom: 16 }}>
+                                <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#374151", marginBottom: 6 }}>
+                                  Remark
+                                </div>
+                                <div style={{ fontSize: "0.9rem", color: "#4b5563", background: "#f9fafb", padding: 12, borderRadius: 8 }}>
+                                  {member.remark}
+                                </div>
+                              </div>
+                            )}
 
-                                  // Resolve delegation target info
-                                  let delegatedTarget = event.targetUser || null;
-                                  const normalizedTargetId = event.targetUser?.id
-                                    ? String(event.targetUser.id)
-                                    : null;
-                                  if (isDelegation && !delegatedTarget) {
-                                    let parsedName = null;
-                                    if (event.remark) {
-                                      const match = event.remark.match(/delegated to\s+([^—]+)/i);
-                                      if (match) {
-                                        parsedName = match[1].trim();
-                                      }
-                                    }
-
-                                    if (parsedName) {
-                                      delegatedTarget = {
-                                        name: parsedName,
-                                        email: null,
-                                      };
-                                    }
-
-                                    if (member.delegatedTasks && member.delegatedTasks.length > 0) {
-                                      const matchedDelegate = member.delegatedTasks.find((d) => {
-                                        if (normalizedTargetId && d.assigneeId) {
-                                          return String(d.assigneeId) === normalizedTargetId;
-                                        }
-                                        if (event.targetUser?.email && d.assigneeEmail) {
-                                          return (
-                                            d.assigneeEmail.toLowerCase() ===
-                                            event.targetUser.email.toLowerCase()
-                                          );
-                                        }
-                                        if (parsedName && d.assigneeName) {
-                                          return d.assigneeName.toLowerCase() === parsedName.toLowerCase();
-                                        }
-                                        return false;
-                                      });
-
-                                      if (matchedDelegate) {
-                                        delegatedTarget = {
-                                          name:
-                                            matchedDelegate.assigneeName ||
-                                            delegatedTarget?.name ||
-                                            "Unassigned",
-                                          email:
-                                            matchedDelegate.assigneeEmail ||
-                                            delegatedTarget?.email ||
-                                            null,
-                                        };
-                                      }
-                                    }
-                                  }
-
-                                  if (
-                                    isDelegation &&
-                                    delegatedTarget &&
-                                    member.delegatedTasks &&
-                                    member.delegatedTasks.length > 0
-                                  ) {
-                                    const matchedDelegate = member.delegatedTasks.find((d) => {
-                                      if (normalizedTargetId && d.assigneeId) {
-                                        return String(d.assigneeId) === normalizedTargetId;
-                                      }
-                                      if (delegatedTarget.email && d.assigneeEmail) {
-                                        return (
-                                          d.assigneeEmail.toLowerCase() ===
-                                          delegatedTarget.email.toLowerCase()
-                                        );
-                                      }
-                                      return false;
-                                    });
-
-                                    if (matchedDelegate) {
-                                      delegatedTarget = {
-                                        name:
-                                          matchedDelegate.assigneeName ||
-                                          delegatedTarget.name,
-                                        email:
-                                          matchedDelegate.assigneeEmail ||
-                                          delegatedTarget.email,
-                                      };
-                                    }
-                                  }
-                                  
-                                  return (
-                                    <li
-                                      key={event.id || event.createdAt}
-                                      className={`task-modal-timeline-item ${getStatusClass(event.status)} ${isDelegation ? 'delegation' : ''}`}
-                                    >
-                                      <span className="task-modal-timeline-marker"></span>
-                                      <div className="task-modal-timeline-content">
-                                        <div className="task-modal-timeline-header">
-                                          <div className="task-modal-timeline-status">{event.status}</div>
-                                          {event.createdBy && (
-                                            <div className="task-modal-timeline-actor">
-                                              <span className="task-modal-timeline-actor-label">by</span>
-                                              <span className="task-modal-timeline-actor-name">{event.createdBy}</span>
-                                            </div>
+                            {/* Delegated Tasks Section */}
+                            {member.delegatedTasks && member.delegatedTasks.length > 0 && (
+                              <div className="task-modal-delegated-section">
+                                <div className="task-modal-delegated-title">
+                                  <span className="task-modal-delegated-icon">↪</span>
+                                  Delegated Tasks ({member.delegatedTasks.length})
+                                </div>
+                                <div className="task-modal-delegated-list">
+                                  {member.delegatedTasks.map((delegated) => (
+                                    <div key={delegated.id} className="task-modal-delegated-item">
+                                      <div className="task-modal-delegated-avatar">
+                                        {getInitials(delegated.assigneeName, delegated.assigneeEmail)}
+                                      </div>
+                                      <div className="task-modal-delegated-info">
+                                        <div className="task-modal-delegated-name">{delegated.assigneeName}</div>
+                                        {delegated.assigneeEmail && (
+                                          <div className="task-modal-delegated-email">{delegated.assigneeEmail}</div>
+                                        )}
+                                        {delegated.title && (
+                                          <div className="task-modal-delegated-task-name">
+                                            Task: {delegated.title}
+                                          </div>
+                                        )}
+                                        <div className="task-modal-delegated-dates">
+                                          <span className="task-modal-delegated-date-item">
+                                            📅 Created: {formatDateTime(delegated.createdAt)}
+                                          </span>
+                                          {delegated.dueDate && (
+                                            <span className="task-modal-delegated-date-item">
+                                              ⏰ Due: {formatDate(delegated.dueDate)}
+                                            </span>
                                           )}
                                         </div>
-                                        
-                                        {event.remark && !isDelegation && (
-                                          <div className="task-modal-timeline-remark">
-                                            {event.remark}
+                                        {cleanDelegationRemark(delegated.remark) && (
+                                          <div className="task-modal-delegated-remark">
+                                            {cleanDelegationRemark(delegated.remark)}
                                           </div>
                                         )}
-                                        
-                                        {/* Show target user info for non-delegation events if provided */}
-                                        {!isDelegation && event.targetUser && (
-                                          <div className="task-modal-timeline-target">
-                                            <div className="task-modal-timeline-target-avatar">
-                                              {getInitials(event.targetUser.name, event.targetUser.email)}
-                                            </div>
-                                            <div className="task-modal-timeline-target-info">
-                                              <div className="task-modal-timeline-target-name">{event.targetUser.name}</div>
-                                              {event.targetUser.email && (
-                                                <div className="task-modal-timeline-target-email">{event.targetUser.email}</div>
+                                      </div>
+                                      <span className={`task-modal-status-badge ${getStatusClass(delegated.status)}`}>
+                                        {delegated.status}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {member.timeline && member.timeline.length > 0 && (
+                              <div className="task-modal-timeline">
+                                <div className="task-modal-timeline-title">Activity Timeline</div>
+                                <ul className="task-modal-timeline-list">
+                                  {member.timeline
+                                    .filter((event) => {
+                                      // Hide "Delegation Released" entries
+                                      const status = event.status?.toLowerCase() || '';
+                                      return !status.includes('released');
+                                    })
+                                    .map((event) => {
+                                      const isDelegation = event.status?.toLowerCase().includes('delegat');
+                                      const isCompleted = event.status?.toLowerCase() === 'completed';
+                                      const isAssigned = event.status?.toLowerCase() === 'assigned';
+                                      const isWIP = event.status?.toLowerCase() === 'wip' || event.status?.toLowerCase().includes('progress');
+
+                                      // Resolve delegation target info
+                                      let delegatedTarget = event.targetUser || null;
+                                      const normalizedTargetId = event.targetUser?.id
+                                        ? String(event.targetUser.id)
+                                        : null;
+                                      if (isDelegation && !delegatedTarget) {
+                                        let parsedName = null;
+                                        if (event.remark) {
+                                          const match = event.remark.match(/delegated to\s+([^—]+)/i);
+                                          if (match) {
+                                            parsedName = match[1].trim();
+                                          }
+                                        }
+
+                                        if (parsedName) {
+                                          delegatedTarget = {
+                                            name: parsedName,
+                                            email: null,
+                                          };
+                                        }
+
+                                        if (member.delegatedTasks && member.delegatedTasks.length > 0) {
+                                          const matchedDelegate = member.delegatedTasks.find((d) => {
+                                            if (normalizedTargetId && d.assigneeId) {
+                                              return String(d.assigneeId) === normalizedTargetId;
+                                            }
+                                            if (event.targetUser?.email && d.assigneeEmail) {
+                                              return (
+                                                d.assigneeEmail.toLowerCase() ===
+                                                event.targetUser.email.toLowerCase()
+                                              );
+                                            }
+                                            if (parsedName && d.assigneeName) {
+                                              return d.assigneeName.toLowerCase() === parsedName.toLowerCase();
+                                            }
+                                            return false;
+                                          });
+
+                                          if (matchedDelegate) {
+                                            delegatedTarget = {
+                                              name:
+                                                matchedDelegate.assigneeName ||
+                                                delegatedTarget?.name ||
+                                                "Unassigned",
+                                              email:
+                                                matchedDelegate.assigneeEmail ||
+                                                delegatedTarget?.email ||
+                                                null,
+                                            };
+                                          }
+                                        }
+                                      }
+
+                                      if (
+                                        isDelegation &&
+                                        delegatedTarget &&
+                                        member.delegatedTasks &&
+                                        member.delegatedTasks.length > 0
+                                      ) {
+                                        const matchedDelegate = member.delegatedTasks.find((d) => {
+                                          if (normalizedTargetId && d.assigneeId) {
+                                            return String(d.assigneeId) === normalizedTargetId;
+                                          }
+                                          if (delegatedTarget.email && d.assigneeEmail) {
+                                            return (
+                                              d.assigneeEmail.toLowerCase() ===
+                                              delegatedTarget.email.toLowerCase()
+                                            );
+                                          }
+                                          return false;
+                                        });
+
+                                        if (matchedDelegate) {
+                                          delegatedTarget = {
+                                            name:
+                                              matchedDelegate.assigneeName ||
+                                              delegatedTarget.name,
+                                            email:
+                                              matchedDelegate.assigneeEmail ||
+                                              delegatedTarget.email,
+                                          };
+                                        }
+                                      }
+
+                                      return (
+                                        <li
+                                          key={event.id || event.createdAt}
+                                          className={`task-modal-timeline-item ${getStatusClass(event.status)} ${isDelegation ? 'delegation' : ''}`}
+                                        >
+                                          <span className="task-modal-timeline-marker"></span>
+                                          <div className="task-modal-timeline-content">
+                                            <div className="task-modal-timeline-header">
+                                              <div className="task-modal-timeline-status">{event.status}</div>
+                                              {event.createdBy && (
+                                                <div className="task-modal-timeline-actor">
+                                                  <span className="task-modal-timeline-actor-label">by</span>
+                                                  <span className="task-modal-timeline-actor-name">{event.createdBy}</span>
+                                                </div>
                                               )}
                                             </div>
-                                          </div>
-                                        )}
-                                        
-                                        <div className="task-modal-timeline-meta">
-                                          <span className="task-modal-timeline-date">
-                                            {formatDateTime(event.createdAt)}
-                                          </span>
-                                        </div>
-                                      </div>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            </div>
-                          )}
 
-                          {(!member.timeline || member.timeline.length === 0) && (!member.delegatedTasks || member.delegatedTasks.length === 0) && (
-                            <div style={{ color: "#9ca3af", fontSize: "0.85rem", textAlign: "center", padding: "20px 0" }}>
-                              No activity recorded for this member
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                                            {event.remark && !isDelegation && (
+                                              <div className="task-modal-timeline-remark">
+                                                {event.remark}
+                                              </div>
+                                            )}
+
+                                            {/* Show target user info for non-delegation events if provided */}
+                                            {!isDelegation && event.targetUser && (
+                                              <div className="task-modal-timeline-target">
+                                                <div className="task-modal-timeline-target-avatar">
+                                                  {getInitials(event.targetUser.name, event.targetUser.email)}
+                                                </div>
+                                                <div className="task-modal-timeline-target-info">
+                                                  <div className="task-modal-timeline-target-name">{event.targetUser.name}</div>
+                                                  {event.targetUser.email && (
+                                                    <div className="task-modal-timeline-target-email">{event.targetUser.email}</div>
+                                                  )}
+                                                </div>
+                                              </div>
+                                            )}
+
+                                            <div className="task-modal-timeline-meta">
+                                              <span className="task-modal-timeline-date">
+                                                {formatDateTime(event.createdAt)}
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </li>
+                                      );
+                                    })}
+                                </ul>
+                              </div>
+                            )}
+
+                            {(!member.timeline || member.timeline.length === 0) && (!member.delegatedTasks || member.delegatedTasks.length === 0) && (
+                              <div style={{ color: "#9ca3af", fontSize: "0.85rem", textAlign: "center", padding: "20px 0" }}>
+                                No activity recorded for this member
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              <div>
+
+              </div>
+            </>
           )}
         </div>
       </div>
