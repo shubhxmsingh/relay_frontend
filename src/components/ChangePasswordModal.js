@@ -1,20 +1,25 @@
 import React, { useState } from "react";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent } from "../utils/posthogUtils";
 
 const ChangePasswordModal = ({ open, onClose, onSave }) => {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const posthog = usePostHog();
 
   if (!open) return null;
 
   const handleSave = () => {
     setError("");
     if (!oldPassword || !newPassword || !confirmPassword) {
+      captureEvent(posthog, 'Password Validation Error', { reason: 'missing_fields' });
       setError("All fields are required.");
       return;
     }
     if (newPassword !== confirmPassword) {
+      captureEvent(posthog, 'Password Validation Error', { reason: 'passwords_dont_match' });
       setError("New password and confirm password do not match.");
       return;
     }

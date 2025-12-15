@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 
 const CreateUser = () => {
   const [form, setForm] = useState({
@@ -14,6 +16,7 @@ const CreateUser = () => {
   });
   const [message, setMessage] = useState("");
   const [departments, setDepartments] = useState([]);
+  const posthog = usePostHog();
 
   useEffect(() => {
     // Fetch departments from backend
@@ -51,6 +54,7 @@ const CreateUser = () => {
       );
       const data = await response.json();
       if (response.ok) {
+        captureEvent(posthog, 'User Created', { email: form.email, role: form.Role });
         setMessage(data.message);
         setForm({
           EmpCode: "",
@@ -64,9 +68,11 @@ const CreateUser = () => {
           password: "",
         });
       } else {
+        captureError(posthog, 'User Creation Failed', new Error(data.message || "Error creating user"), { email: form.email });
         setMessage(data.message || "Error creating user");
       }
     } catch (err) {
+      captureError(posthog, 'User Creation Failed', err, { email: form.email });
       setMessage("Network error");
     }
   };

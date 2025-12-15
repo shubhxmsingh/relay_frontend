@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import './CreateYesNoModal.css';
 import getApiUrl from '../utils/api';
+import { usePostHog } from 'posthog-js/react';
 
 const initialForm = {
   name: '',
@@ -28,6 +29,7 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const posthog = usePostHog();
 
   useEffect(() => {
     if (!open) {
@@ -131,16 +133,18 @@ export default function CreateYesNoModal({ open, onClose, onSubmit, departments 
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data?.success) {
-  throw new Error(data?.message || 'Failed to create Daily Checklist');
+        throw new Error(data?.message || 'Failed to create Daily Checklist');
       }
 
-  if (onSubmit) onSubmit(data?.data);
+      posthog.capture('Daily Checklist Created', { name: form.name });
+
+      if (onSubmit) onSubmit(data?.data);
 
       setForm(initialForm);
       setErrors({});
       onClose();
     } catch (error) {
-  console.error('Error creating Daily Checklist:', error);
+      console.error('Error creating Daily Checklist:', error);
       setErrors({ submit: error.message });
     } finally {
       setLoading(false);

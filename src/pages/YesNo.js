@@ -1,5 +1,7 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from '../utils/posthogUtils';
 import CreateYesNoModal from '../components/CreateYesNoModal';
 import BulkUploadYesNoModal from '../components/BulkUploadYesNoModal';
 import getApiUrl from '../utils/api';
@@ -70,9 +72,9 @@ const formatCustomDaysLabel = (value) => {
   const tokens = Array.isArray(value)
     ? value
     : value
-        .toString()
-        .split(/[,|\s]+/)
-        .filter(Boolean);
+      .toString()
+      .split(/[,|\s]+/)
+      .filter(Boolean);
 
   const normalized = Array.from(
     new Set(
@@ -135,6 +137,8 @@ const YesNo = () => {
   const [isTodayExpanded, setIsTodayExpanded] = useState(true);
   const [isPastExpanded, setIsPastExpanded] = useState(false);
   const [pastMonthFilter, setPastMonthFilter] = useState('All');
+
+  const posthog = usePostHog();
 
   const toLocalDateKey = (dateInput) => {
     if (!dateInput) return null;
@@ -441,7 +445,7 @@ const YesNo = () => {
             if (!existing) {
               localStorage.setItem('user', JSON.stringify(resolvedUser));
             }
-          } catch {}
+          } catch { }
           applyUserData(resolvedUser);
         }
       } catch (err) {
@@ -482,10 +486,10 @@ const YesNo = () => {
       if (data.success) {
         setYesNoList(data.data || []);
       } else {
-  setError(data.message || 'Failed to fetch Daily Checklist items');
+        setError(data.message || 'Failed to fetch Daily Checklist items');
       }
     } catch (err) {
-  console.error('Error fetching Daily Checklist items:', err);
+      console.error('Error fetching Daily Checklist items:', err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -782,9 +786,8 @@ const YesNo = () => {
     }
 
     const isEditing = editingPlannedId === item.id;
-    const rowKey = `plan-${item.id || item.recurrenceGroupId || item.name}-${
-      toLocalDateKey(item.occurrenceDate) || 'base'
-    }`;
+    const rowKey = `plan-${item.id || item.recurrenceGroupId || item.name}-${toLocalDateKey(item.occurrenceDate) || 'base'
+      }`;
 
     return (
       <tr key={rowKey}>
@@ -1097,32 +1100,32 @@ const YesNo = () => {
   // Calculate time difference in minutes
   const calculateTimeDifference = (fromTime, toTime) => {
     if (!fromTime || !toTime) return 0;
-    
+
     try {
       // If times are in 12-hour format (with AM/PM), convert to 24-hour
       let from24 = fromTime;
       let to24 = toTime;
-      
+
       if (fromTime.includes('AM') || fromTime.includes('PM')) {
         from24 = convertTo24HourFormat(fromTime);
       }
       if (toTime.includes('AM') || toTime.includes('PM')) {
         to24 = convertTo24HourFormat(toTime);
       }
-      
+
       if (!from24 || !to24) return 0;
-      
+
       // Parse time in HH:MM format (24-hour)
       const [fromHours, fromMinutes] = from24.split(':').map(Number);
       const [toHours, toMinutes] = to24.split(':').map(Number);
-      
+
       if (isNaN(fromHours) || isNaN(fromMinutes) || isNaN(toHours) || isNaN(toMinutes)) {
         return 0;
       }
-  // Handle case where end time is on next day
-  const fromTotalMinutes = fromHours * 60 + fromMinutes;
-  const toTotalMinutes = toHours * 60 + toMinutes;
-  let difference = toTotalMinutes - fromTotalMinutes;
+      // Handle case where end time is on next day
+      const fromTotalMinutes = fromHours * 60 + fromMinutes;
+      const toTotalMinutes = toHours * 60 + toMinutes;
+      let difference = toTotalMinutes - fromTotalMinutes;
       if (difference < 0) {
         difference += 24 * 60; // Add 24 hours
       }
@@ -1196,7 +1199,7 @@ const YesNo = () => {
   };
 
   const handleDelete = async (id) => {
-  const confirmed = window.confirm('Delete this Daily Checklist item? This cannot be undone.');
+    const confirmed = window.confirm('Delete this Daily Checklist item? This cannot be undone.');
     if (!confirmed) return;
 
     try {
@@ -1238,10 +1241,10 @@ const YesNo = () => {
         });
       }
 
-  alert('Daily Checklist deleted successfully.');
+      alert('Daily Checklist deleted successfully.');
     } catch (err) {
-  console.error('Error deleting Daily Checklist item:', err);
-  alert(err.message || 'Failed to delete Daily Checklist item');
+      console.error('Error deleting Daily Checklist item:', err);
+      alert(err.message || 'Failed to delete Daily Checklist item');
     }
   };
 
@@ -1298,6 +1301,9 @@ const YesNo = () => {
           yesStatus: false,
           noStatus: false,
         });
+
+        posthog.capture('Daily Checklist Executed', executionDataToSend);
+
         alert('Execution saved successfully!');
       } else {
         alert(data.message || 'Failed to save execution');
@@ -1323,21 +1329,21 @@ const YesNo = () => {
 
       // Get the blob from response
       const blob = await response.blob();
-      
+
       // Create a temporary URL for the blob
       const url = window.URL.createObjectURL(blob);
-      
+
       // Create a temporary anchor element and trigger download
       const link = document.createElement('a');
       link.href = url;
-  link.download = `DailyChecklist_Export_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `DailyChecklist_Export_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
-      
+
       // Clean up
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-      
+
       alert('Data exported successfully!');
     } catch (error) {
       console.error('Error exporting data:', error);
@@ -1588,12 +1594,12 @@ const YesNo = () => {
                       filteredList.map((item) => buildExecutionRow(item))
                     )}
                   </tbody>
-            </table>
-          </div>
-        </div>
-        )}
+                </table>
+              </div>
+            </div>
+          )}
 
-          
+
 
           {/* Past Daily Checklist Section */}
           {filteredPastList.length > 0 && (
@@ -1855,7 +1861,7 @@ const YesNo = () => {
               </div>
             </div>
             <div className="yn-remarks-footer">
-              <button 
+              <button
                 className="yn-remarks-cancel"
                 onClick={() => setViewRemarksData(null)}
               >

@@ -1,4 +1,6 @@
 import React, { useContext, useMemo } from 'react';
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent } from '../utils/posthogUtils';
 import { NotificationsContext } from '../context/NotificationsContext';
 import './NotificationsModal.css';
 
@@ -19,6 +21,7 @@ const typeToAccent = (type) => {
 
 export default function NotificationsModal() {
   const { notifications, modalOpen, closeModal, removeNotification, markAllRead, clearAll } = useContext(NotificationsContext);
+  const posthog = usePostHog();
 
   const items = useMemo(() => notifications, [notifications]);
   if (!modalOpen) return null;
@@ -95,8 +98,8 @@ export default function NotificationsModal() {
         <div className="notif-header">
           <div className="notif-title">Notifications</div>
           <div className="notif-actions">
-            <button className="notif-btn ghost" onClick={markAllRead}>Mark all read</button>
-            <button className="notif-btn danger" onClick={clearAll}>Clear all</button>
+            <button className="notif-btn ghost" onClick={() => { captureEvent(posthog, 'Notification Marked Read', { count: items.length }); markAllRead(); }}>Mark all read</button>
+            <button className="notif-btn danger" onClick={() => { captureEvent(posthog, 'Notification Cleared', { count: items.length }); clearAll(); }}>Clear all</button>
             <button className="notif-btn" onClick={closeModal}>Close</button>
           </div>
         </div>
