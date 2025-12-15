@@ -113,14 +113,14 @@ const Login = ({ onLogin }) => {
       return;
     }
 
-    posthog.capture('email_login_attempt', {
+    posthog.capture('Email Login Attempt', {
       email: email,
     });
 
     // Client-side domain allowlist check for instant UX
     const domain = getEmailDomain(email);
     if (!ALLOWED_DOMAINS.includes(domain)) {
-      posthog.capture('email_login_failed', { email, provider: 'email', reason: 'wrong email domain.' })
+      posthog.capture('Login Validation Error', { email, provider: 'email', reason: 'wrong email domain.' })
       setError(
         "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
       );
@@ -158,8 +158,8 @@ const Login = ({ onLogin }) => {
 
       if (response.ok) {
         setError("");
-        posthog.capture("user_logged_in", {
-          method: 'google_auth',
+        posthog.capture("User Logged In", {
+          method: 'email',
           email: email
         });
 
@@ -204,7 +204,7 @@ const Login = ({ onLogin }) => {
       clearTimeout(timeoutId);
       console.log("Login fetch error:", err);
 
-      posthog.capture("email_login_failed", {
+      posthog.capture("Email Login Failed", {
         email: email,
         provider: 'email',
         reason: err.message
@@ -225,7 +225,7 @@ const Login = ({ onLogin }) => {
     setGoogleLoading(true);
     setError("");
     try {
-      posthog?.capture('google_auth_attempt', { provider: 'google' });
+      posthog?.capture('Google Auth Attempt', { provider: 'google' });
       const response = await fetch(getApiUrl("api/auth/google/auth"));
       const data = await response.json();
       if (response.ok) {

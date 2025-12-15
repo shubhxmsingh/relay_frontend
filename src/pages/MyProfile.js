@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 import "./MyProfile.css";
 import getApiUrl from "../utils/api";
 import {
@@ -153,6 +155,7 @@ const MyProfile = () => {
   const [messageType, setMessageType] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
+  const posthog = usePostHog();
 
   const loadProfile = async (empCode, fallbackSource = {}) => {
     const fallbackNormalized = normalizeProfileSource({
@@ -207,14 +210,14 @@ const MyProfile = () => {
       employee_code: mergedNormalized.employee_code || empCode,
       department_id:
         mergedNormalized.department_id !== undefined &&
-        mergedNormalized.department_id !== null &&
-        mergedNormalized.department_id !== ""
+          mergedNormalized.department_id !== null &&
+          mergedNormalized.department_id !== ""
           ? mergedNormalized.department_id
           : null,
       designation_id:
         mergedNormalized.designation_id !== undefined &&
-        mergedNormalized.designation_id !== null &&
-        mergedNormalized.designation_id !== ""
+          mergedNormalized.designation_id !== null &&
+          mergedNormalized.designation_id !== ""
           ? mergedNormalized.designation_id
           : null,
     };
@@ -376,11 +379,13 @@ const MyProfile = () => {
       }
 
       await loadProfile(employeeCode, { ...profile, ...formData });
+      captureEvent(posthog, 'Profile Updated', { employeeCode });
       setMessage("Profile details saved successfully!");
       setMessageType("success");
       setEditMode(false);
     } catch (err) {
       console.error("Profile save error:", err);
+      captureError(posthog, 'Profile Update Failed', err, { employeeCode });
       setMessage(err.message || "Network error. Please try again.");
       setMessageType("error");
     } finally {

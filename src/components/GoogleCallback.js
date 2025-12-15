@@ -26,7 +26,7 @@ const GoogleCallback = ({ setLoggedIn }) => {
     }
 
     if (success) {
-      posthog.capture("user_logged_in", {
+      posthog.capture("User Logged In", {
         method: 'google_auth'
       });
       // Fetch user info from /me endpoint
@@ -54,7 +54,7 @@ const GoogleCallback = ({ setLoggedIn }) => {
     } else {
       setError("Authentication failed. Please try again.");
       setLoading(false);
-      posthog.capture('google_auth_failed', { provider: 'google', reason: errorParam });
+      posthog.capture('Google Auth Failed', { provider: 'google', reason: errorParam });
     }
   }, [searchParams, navigate, setLoggedIn, posthog]);
 

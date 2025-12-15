@@ -101,7 +101,7 @@ const Project = () => {
           message: "Project created successfully!",
         });
 
-        posthog.capture('create_project', {
+        posthog.capture('Project Created', {
           name: projectData.name,
         })
 
@@ -148,7 +148,7 @@ const Project = () => {
           message: "Project updated successfully!",
         });
 
-        posthog.capture('update_project', {
+        posthog.capture('Project Updated', {
           name: projectData.name,
         })
         fetchProjects(); // Refresh the projects list

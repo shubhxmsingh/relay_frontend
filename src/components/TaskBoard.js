@@ -2343,7 +2343,7 @@ const TaskBoard = () => {
                     setActionTask(null);
                     showSuccessOnce("Task status updated successfully!");
                     console.log("here update");
-                    posthog.capture("task_update", {
+                    posthog.capture("Task Updated", {
                       taskStatus: newStatus,
                     })
                     try {

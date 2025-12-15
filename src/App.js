@@ -25,6 +25,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import getApiUrl from "./utils/api";
 import RolePermission from "./pages/RolePermission";
 import AdminDashboard from "./pages/AdminDashboard";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 // Auth check using /me endpoint and cookie
 const isAuthenticated = async () => {
@@ -60,91 +61,93 @@ function App() {
   const [, setLoggedIn] = useState(false);
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={<LoginWrapper setLoggedIn={setLoggedIn} />} />
-        <Route
-          path="/google-callback"
-          element={<GoogleCallback setLoggedIn={setLoggedIn} />}
-        />
-        <Route
-          path="/mytask"
-          element={
-            <PrivateRoute>
-              <MyTask />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/dashboard"
-          element={
-            <PrivateRoute>
-              <Dashboard />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/summarize"
-          element={
-            <PrivateRoute>
-              <Summarize />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/roles"
-          element={
-            <PrivateRoute>
-              <RolePermission />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/task"
-          element={
-            <PrivateRoute>
-              <Task />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <PrivateRoute>
-              <AdminDashboard />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/groups"
-          element={
-            <PrivateRoute>
-              <Groups />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/project"
-          element={
-            <PrivateRoute>
-              <Project />
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/yesno"
-          element={
-            <PrivateRoute>
-              <YesNo />
-            </PrivateRoute>
-          }
-        />
-        <Route path="/create-user" element={<CreateUser />} />
-        <Route path="/myprofile" element={<MyProfile />} />
-        <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="*" element={<NotFound404 />} />
-      </Routes>
-    </Router>
+    <ErrorBoundary>
+      <Router>
+        <Routes>
+          <Route path="/" element={<LoginWrapper setLoggedIn={setLoggedIn} />} />
+          <Route
+            path="/google-callback"
+            element={<GoogleCallback setLoggedIn={setLoggedIn} />}
+          />
+          <Route
+            path="/mytask"
+            element={
+              <PrivateRoute>
+                <MyTask />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <PrivateRoute>
+                <Dashboard />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/summarize"
+            element={
+              <PrivateRoute>
+                <Summarize />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/roles"
+            element={
+              <PrivateRoute>
+                <RolePermission />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/task"
+            element={
+              <PrivateRoute>
+                <Task />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <PrivateRoute>
+                <AdminDashboard />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/groups"
+            element={
+              <PrivateRoute>
+                <Groups />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/project"
+            element={
+              <PrivateRoute>
+                <Project />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/yesno"
+            element={
+              <PrivateRoute>
+                <YesNo />
+              </PrivateRoute>
+            }
+          />
+          <Route path="/create-user" element={<CreateUser />} />
+          <Route path="/myprofile" element={<MyProfile />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="*" element={<NotFound404 />} />
+        </Routes>
+      </Router>
+    </ErrorBoundary>
   );
 }
 

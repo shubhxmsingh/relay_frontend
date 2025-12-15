@@ -123,13 +123,13 @@ const FlipCard = ({ onLogin }) => {
     e.preventDefault();
     setError("");
 
-    posthog.capture('email_login_attempt', {
+    posthog.capture('Email Login Attempt', {
       email: email,
     });
 
     const domain = getEmailDomain(email);
     if (!ALLOWED_DOMAINS.includes(domain)) {
-      posthog.capture('email_login_failed', { email, provider: 'email', reason: 'wrong email domain.' })
+      posthog.capture('Login Validation Error', { email, provider: 'email', reason: 'wrong email domain.' })
       setError(
         "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
       );
@@ -163,7 +163,7 @@ const FlipCard = ({ onLogin }) => {
       }
 
       if (response.ok) {
-        posthog.capture("user_logged_in", {
+        posthog.capture("User Logged In", {
           method: 'email',
           email: email
         });
@@ -220,10 +220,10 @@ const FlipCard = ({ onLogin }) => {
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     try {
-      posthog?.capture('google_auth_attempt', { provider: 'google' });
+      posthog?.capture('Google Auth Attempt', { provider: 'google' });
       window.location.href = getApiUrl("api/auth/google/auth");
     } catch (err) {
-      posthog?.capture('google_auth_attempt_failed', { provider: 'google', reason: err?.message });
+      posthog?.capture('Google Auth Failed', { provider: 'google', reason: err?.message });
       setError("Google login failed");
       setGoogleLoading(false);
     }

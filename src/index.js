@@ -4,15 +4,14 @@ import './index.css';
 import App from './App';
 import NotificationsProvider from './context/NotificationsContext';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
-import reportWebVitals from './reportWebVitals';
-import { PostHogProvider } from 'posthog-js/react'
+import { PostHogProvider } from 'posthog-js/react';
 
 const options = {
   api_host: process.env.REACT_APP_POSTHOG_HOST,
   defaults: '2025-11-30',
   capture_pageview: false,
-  loaded: (posthog) => {
-    posthog.config.autocapture = false;
+  loaded: (posthogInstance) => {
+    posthogInstance.config.autocapture = false;
   },
 }
 
@@ -35,4 +34,4 @@ serviceWorkerRegistration.unregister();
 // If you want to start measuring performance in your app, pass a function
 // to log results (for example: reportWebVitals(console.log))
 // or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();
+// reportWebVitals();

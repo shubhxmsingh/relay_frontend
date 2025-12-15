@@ -111,7 +111,7 @@ const Groups = () => {
         });
 
         if (res.ok) {
-          posthog.capture('update_group', { name: group.groupName });
+          posthog.capture('Group Updated', { name: group.groupName });
         }
       } else {
         const res = await fetch(getApiUrl("api/group"), {
@@ -122,7 +122,7 @@ const Groups = () => {
         });
 
         if (res.ok) {
-          posthog.capture('create_group', { name: group.groupName });
+          posthog.capture('Group Created', { name: group.groupName });
         }
       }
       const refreshed = await fetch(getApiUrl("api/group"), {

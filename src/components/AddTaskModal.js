@@ -539,6 +539,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         } catch { }
         setAttachments([]);
         setAttachmentError("");
+        posthog.capture('Task Created', {
+          taskName: title,
+        });
         if (onTaskCreated) onTaskCreated();
         handleClose();
         return;
@@ -550,6 +553,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
       try {
         const data = await response.json();
+
         addNotification({
           type: "task_created",
           title: "Task created",
@@ -558,10 +562,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             : "A new task has been created.",
           meta: { taskId: data?.task?.id || data?.id },
         });
-        posthog.capture('task_created', {
-          taskName: title,
-          taskId: data?.task?.id || data?.id
-        });
+
       } catch { }
       if (onTaskCreated) onTaskCreated();
       handleClose();
