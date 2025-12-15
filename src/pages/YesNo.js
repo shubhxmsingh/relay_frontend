@@ -138,6 +138,8 @@ const YesNo = () => {
   const [isPastExpanded, setIsPastExpanded] = useState(false);
   const [pastMonthFilter, setPastMonthFilter] = useState('All');
 
+  const posthog = usePostHog();
+
   const toLocalDateKey = (dateInput) => {
     if (!dateInput) return null;
     const date = new Date(dateInput);
@@ -1299,6 +1301,9 @@ const YesNo = () => {
           yesStatus: false,
           noStatus: false,
         });
+
+        posthog.capture('Daily Checklist Executed', executionDataToSend);
+
         alert('Execution saved successfully!');
       } else {
         alert(data.message || 'Failed to save execution');
