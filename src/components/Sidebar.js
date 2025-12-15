@@ -15,6 +15,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { gsap } from "gsap";
 import ChangePasswordModal from "./ChangePasswordModal";
 import getApiUrl from "../utils/api";
+import { usePostHog } from "posthog-js/react";
 
 const sidebarLinks = [
   { icon: <FaThLarge />, label: "Dashboard" },
@@ -61,6 +62,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   const [user, setUser] = useState({});
   const [showChangePassword, setShowChangePassword] = useState(false);
 
+  const posthog = usePostHog();
+
   useEffect(() => {
     fetch(getApiUrl("api/auth/me"), {
       credentials: "include",
@@ -68,13 +71,19 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
       .then((res) => res.json())
       .then((data) => {
         if (data.user) {
-          setUser(data.user);
+          const userDetails = data.user;
+          setUser(userDetails);
+
+          posthog.identify(userDetails?.userId, {
+            email: userDetails?.email,
+            departmentId: userDetails?.department_id,
+          })
         }
       })
       .catch((err) => {
         console.error("Error fetching user data:", err);
       });
-  }, []);
+  }, [posthog]);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -210,9 +219,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
   return (
     <>
       <aside
-        className={`sidebar${sidebarOpen ? "" : " collapsed"}${
-          isMobile ? " mobile" : ""
-        }`}
+        className={`sidebar${sidebarOpen ? "" : " collapsed"}${isMobile ? " mobile" : ""
+          }`}
         onMouseEnter={() => {
           if (!sidebarOpen && !isMobile) setSidebarOpen(true);
         }}
@@ -241,9 +249,8 @@ const Sidebar = ({ sidebarOpen, setSidebarOpen, isMobile }) => {
             {sidebarLinks.map((link) => (
               <div key={link.label} style={{ position: "relative" }}>
                 <div
-                  className={`sidebar-link${
-                    location.pathname === getLinkPath(link.label) ? " active" : ""
-                  }`}
+                  className={`sidebar-link${location.pathname === getLinkPath(link.label) ? " active" : ""
+                    }`}
                   onClick={() => handleLinkClick(link.label)}
                 >
                   <span className="sidebar-icon">{link.icon}</span>
