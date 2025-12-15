@@ -5,13 +5,25 @@ import App from './App';
 import NotificationsProvider from './context/NotificationsContext';
 import * as serviceWorkerRegistration from './serviceWorkerRegistration';
 import reportWebVitals from './reportWebVitals';
+import { PostHogProvider } from 'posthog-js/react'
+
+const options = {
+  api_host: process.env.REACT_APP_POSTHOG_HOST,
+  defaults: '2025-11-30',
+  capture_pageview: false,
+  loaded: (posthog) => {
+    posthog.config.autocapture = false;
+  },
+}
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
-    <NotificationsProvider>
-      <App />
-    </NotificationsProvider>
+    <PostHogProvider apiKey={process.env.REACT_APP_POSTHOG_KEY} options={options}>
+      <NotificationsProvider>
+        <App />
+      </NotificationsProvider>
+    </PostHogProvider>
   </React.StrictMode>
 );
 

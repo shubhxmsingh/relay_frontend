@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { usePostHog } from 'posthog-js/react'
+
 import "./FlipCard.css";
 import relayLogo from "../assets/relay.png";
 import illustration from "../assets/illustration.png";
@@ -46,6 +48,7 @@ const FlipCard = ({ onLogin }) => {
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0);
 
   const navigate = useNavigate();
+  const posthog = usePostHog();
 
   // Load saved email and remember me preference on component mount
   useEffect(() => {
@@ -120,8 +123,13 @@ const FlipCard = ({ onLogin }) => {
     e.preventDefault();
     setError("");
 
+    posthog.capture('email_login_attempt', {
+      email: email,
+    });
+
     const domain = getEmailDomain(email);
     if (!ALLOWED_DOMAINS.includes(domain)) {
+      posthog.capture('email_login_failed', { email, provider: 'email', reason: 'wrong email domain.' })
       setError(
         "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
       );
@@ -155,10 +163,20 @@ const FlipCard = ({ onLogin }) => {
       }
 
       if (response.ok) {
+        posthog.capture("user_logged_in", {
+          method: 'email',
+          email: email
+        });
         if (hasJson && parsedJson && parsedJson.user) {
+          const userDetails = parsedJson.user;
           localStorage.setItem("isLoggedIn", "true");
-          localStorage.setItem("user", JSON.stringify(parsedJson.user));
-          if (onLogin) onLogin(parsedJson.user);
+          localStorage.setItem("user", JSON.stringify(userDetails));
+          if (onLogin) onLogin(userDetails);
+          posthog.identify(userDetails?.userId, {
+            email: userDetails?.email,
+            departmentId: userDetails?.departmentId,
+            departmentName: userDetails?.departmentName,
+          });
           navigate("/mytask");
         } else {
           try {
@@ -169,6 +187,8 @@ const FlipCard = ({ onLogin }) => {
             if (meRes.ok && meData && meData.user) {
               localStorage.setItem("isLoggedIn", "true");
               localStorage.setItem("user", JSON.stringify(meData.user));
+
+              console.log("meData", meData);
               if (onLogin) onLogin(meData.user);
               navigate("/mytask");
               return;
@@ -185,8 +205,8 @@ const FlipCard = ({ onLogin }) => {
           hasJson && parsedJson && parsedJson.message
             ? parsedJson.message
             : rawText
-            ? rawText.slice(0, 160)
-            : `Login failed with status ${response.status}`;
+              ? rawText.slice(0, 160)
+              : `Login failed with status ${response.status}`;
         setError(serverMessage);
       }
     } catch (err) {
@@ -200,8 +220,10 @@ const FlipCard = ({ onLogin }) => {
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     try {
+      posthog?.capture('google_auth_attempt', { provider: 'google' });
       window.location.href = getApiUrl("api/auth/google/auth");
     } catch (err) {
+      posthog?.capture('google_auth_attempt_failed', { provider: 'google', reason: err?.message });
       setError("Google login failed");
       setGoogleLoading(false);
     }

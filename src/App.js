@@ -47,6 +47,7 @@ function PrivateRoute({ children }) {
   React.useEffect(() => {
     isAuthenticated().then(setAuth);
   }, []);
+
   if (auth === null) return null; // or a loading spinner
   return auth ? (
     children

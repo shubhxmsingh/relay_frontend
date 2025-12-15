@@ -3,6 +3,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import AddGroupModal from "../components/AddGroupModal";
 import { FaSearch, FaEdit, FaTrash, FaUsers, FaPlus } from "react-icons/fa";
 import getApiUrl from "../utils/api";
+import { usePostHog } from "posthog-js/react";
 
 const Groups = () => {
   const [groups, setGroups] = useState([]);
@@ -11,6 +12,7 @@ const Groups = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const posthog = usePostHog();
 
   const handleOpenCreate = () => {
     setEditingIndex(-1);
@@ -101,19 +103,27 @@ const Groups = () => {
     try {
       if (editingIndex >= 0) {
         const current = groups[editingIndex];
-        await fetch(getApiUrl(`api/group/${current.id}`), {
+        const res = await fetch(getApiUrl(`api/group/${current.id}`), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify(group),
         });
+
+        if (res.ok) {
+          posthog.capture('update_group', { name: group.groupName });
+        }
       } else {
-        await fetch(getApiUrl("api/group"), {
+        const res = await fetch(getApiUrl("api/group"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify(group),
         });
+
+        if (res.ok) {
+          posthog.capture('create_group', { name: group.groupName });
+        }
       }
       const refreshed = await fetch(getApiUrl("api/group"), {
         credentials: "include",
