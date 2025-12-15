@@ -470,7 +470,7 @@ const TaskBoard = () => {
           tasksArr = data.tasks;
         }
         // Sort by due_date descending (newest first)
-        tasksArr.sort((a, b) => new Date(b.due_date) - new Date(a.due_date));
+        tasksArr.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         setTasks(tasksArr);
       })
       .catch(() => setTasks([]));
@@ -494,10 +494,10 @@ const TaskBoard = () => {
         const items = Array.isArray(data)
           ? data
           : Array.isArray(data?.employees)
-          ? data.employees
-          : Array.isArray(data?.data)
-          ? data.data
-          : [];
+            ? data.employees
+            : Array.isArray(data?.data)
+              ? data.data
+              : [];
 
         const options = items
           .map((item) => {
@@ -556,7 +556,7 @@ const TaskBoard = () => {
       cancelled = true;
     };
   }, []);
-  
+
   useEffect(() => {
     if (!selectedStatusOption || selectedStatusOption.value !== "Delegated") {
       setShowDelegationComposer(false);
@@ -722,8 +722,8 @@ const TaskBoard = () => {
       selectedStatus === "All"
         ? tasks
         : tasks.filter(
-            (task) => resolveStatusLabel(task?.status) === selectedStatus
-          );
+          (task) => resolveStatusLabel(task?.status) === selectedStatus
+        );
 
     // Apply search filter
     if (searchQuery.trim()) {
@@ -939,9 +939,9 @@ const TaskBoard = () => {
       task.created_at ? new Date(task.created_at).toLocaleDateString() : "",
       resolveAgeingDisplayString(task),
       `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""}`.trim() ||
-        `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
-        task.givenBy ||
-        "",
+      `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
+      task.givenBy ||
+      "",
       task.GivenByEmail || task.email || task.givenByEmail || "",
       task.assigned_to || "",
       task.project || "",
@@ -993,9 +993,8 @@ const TaskBoard = () => {
           : "",
         Ageing: resolveAgeingDisplayString(task),
         "Given By":
-          `${task.GivenByFirstName || ""} ${
-            task.GivenByLastName || ""
-          }`.trim() ||
+          `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""
+            }`.trim() ||
           `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
           task.givenBy ||
           "",
@@ -1062,9 +1061,8 @@ const TaskBoard = () => {
           : "",
         ageing: resolveAgeingDisplayString(task),
         givenBy:
-          `${task.GivenByFirstName || ""} ${
-            task.GivenByLastName || ""
-          }`.trim() ||
+          `${task.GivenByFirstName || ""} ${task.GivenByLastName || ""
+            }`.trim() ||
           `${task.FirstName || ""} ${task.LastName || ""}`.trim() ||
           task.givenBy ||
           "",
@@ -1219,9 +1217,8 @@ const TaskBoard = () => {
     }
 
     // Create filename with selection info
-    let filename = `MyTasks_${
-      selectedTasks.length > 0 ? "Selected" : selectedStatus
-    }`;
+    let filename = `MyTasks_${selectedTasks.length > 0 ? "Selected" : selectedStatus
+      }`;
     if (searchQuery) {
       filename += `_Search_${searchQuery.replace(/[^a-zA-Z0-9]/g, "_")}`;
     }
@@ -1550,8 +1547,8 @@ const TaskBoard = () => {
                 {selectedTasks.length > 0
                   ? `${selectedTasks.length} selected`
                   : selectedStatus === "All"
-                  ? "all"
-                  : selectedStatus.toLowerCase()}{" "}
+                    ? "all"
+                    : selectedStatus.toLowerCase()}{" "}
                 tasks ({getExportData().length} tasks)
                 {searchQuery && (
                   <span style={{ color: "#7b6ef6", fontWeight: 600 }}>
@@ -1834,8 +1831,8 @@ const TaskBoard = () => {
                       background: state.isSelected
                         ? "#7b6ef6"
                         : state.isFocused
-                        ? "#ede9fe"
-                        : "#fff",
+                          ? "#ede9fe"
+                          : "#fff",
                       color: state.isSelected ? "#fff" : "#22223b",
                       fontWeight: state.isSelected ? 700 : 500,
                       fontSize: "1.08rem",
@@ -2296,14 +2293,14 @@ const TaskBoard = () => {
                     border: "none",
                     cursor:
                       selectedStatusOption &&
-                      selectedStatusOption.value !== actionTask?.status &&
-                      !updateLoading
+                        selectedStatusOption.value !== actionTask?.status &&
+                        !updateLoading
                         ? "pointer"
                         : "not-allowed",
                     opacity:
                       selectedStatusOption &&
-                      selectedStatusOption.value !== actionTask?.status &&
-                      !updateLoading
+                        selectedStatusOption.value !== actionTask?.status &&
+                        !updateLoading
                         ? 1
                         : 0.6,
                     transition: "background 0.2s, opacity 0.2s",
@@ -2509,8 +2506,7 @@ const TaskBoard = () => {
                 Completing...
               </span>
             ) : (
-              `Bulk Complete ${
-                selectedTasks.length > 0 ? `(${selectedTasks.length})` : ""
+              `Bulk Complete ${selectedTasks.length > 0 ? `(${selectedTasks.length})` : ""
               }`
             )}
           </button>
@@ -2627,9 +2623,8 @@ const TaskBoard = () => {
         {statusCards.map((card) => (
           <div
             key={card.label}
-            className={`status-card${
-              selectedStatus === card.label ? " selected" : ""
-            }`}
+            className={`status-card${selectedStatus === card.label ? " selected" : ""
+              }`}
             style={{
               background: card.color,
               cursor: "pointer",
@@ -2804,9 +2799,8 @@ const TaskBoard = () => {
                   <tr
                     key={rowId}
                     data-task-row={rowId}
-                    className={`taskboard-row${
-                      isHighlighted ? " taskboard-row--highlight" : ""
-                    }`}
+                    className={`taskboard-row${isHighlighted ? " taskboard-row--highlight" : ""
+                      }`}
                   >
                     <td style={{ textAlign: "center" }}>
                       <input
@@ -2837,12 +2831,10 @@ const TaskBoard = () => {
                     </td>
                     <td>
                       <div>
-                        {`${task.GivenByFirstName || ""} ${
-                          task.GivenByLastName || ""
-                        }`.trim() ||
-                          `${task.FirstName || ""} ${
-                            task.LastName || ""
+                        {`${task.GivenByFirstName || ""} ${task.GivenByLastName || ""
                           }`.trim() ||
+                          `${task.FirstName || ""} ${task.LastName || ""
+                            }`.trim() ||
                           task.givenBy ||
                           ""}
                       </div>
