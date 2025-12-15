@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import relayLogo from "../assets/relay.png";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 
 const ForgotPasswordModal = ({ show, onClose, onEmailSubmitted }) => {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const posthog = usePostHog();
 
   if (!show) return null;
 
@@ -23,16 +26,19 @@ const ForgotPasswordModal = ({ show, onClose, onEmailSubmitted }) => {
       );
       const data = await res.json();
       if (res.ok) {
+        captureEvent(posthog, 'Password Reset Requested', { email });
         setMessage(
-          "We’ve sent a one-time code to your email. Please check your inbox!"
+          "We've sent a one-time code to your email. Please check your inbox!"
         );
         setTimeout(() => {
           onEmailSubmitted(email);
         }, 1200);
       } else {
+        captureError(posthog, 'Password Reset Failed', new Error(data.message || "Error sending OTP"), { email });
         setMessage(data.message || "Error sending OTP.");
       }
     } catch (err) {
+      captureError(posthog, 'Password Reset Failed', err, { email });
       setMessage("Server error.");
     } finally {
       setLoading(false);
@@ -219,9 +225,8 @@ const ForgotPasswordModal = ({ show, onClose, onEmailSubmitted }) => {
                   ? "#d1fae5"
                   : "#fee2e2",
                 color: message.includes("sent") ? "#065f46" : "#dc2626",
-                border: `1px solid ${
-                  message.includes("sent") ? "#a7f3d0" : "#fecaca"
-                }`,
+                border: `1px solid ${message.includes("sent") ? "#a7f3d0" : "#fecaca"
+                  }`,
               }}
             >
               {message}

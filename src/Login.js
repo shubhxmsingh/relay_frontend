@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { usePostHog } from '@posthog/react'
+
 import "./Login.css";
 import relayLogo from "./assets/relay.png";
 import illustration from "./assets/illustration.png";
@@ -25,6 +27,7 @@ const Login = ({ onLogin }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [currentFeatureIndex, setCurrentFeatureIndex] = useState(0);
   const navigate = useNavigate();
+  const posthog = usePostHog()
 
   // Load saved email and remember me preference on component mount
   useEffect(() => {
@@ -109,9 +112,15 @@ const Login = ({ onLogin }) => {
       setError("Please enter both email and password.");
       return;
     }
+
+    posthog.capture('Email Login Attempt', {
+      email: email,
+    });
+
     // Client-side domain allowlist check for instant UX
     const domain = getEmailDomain(email);
     if (!ALLOWED_DOMAINS.includes(domain)) {
+      posthog.capture('Login Validation Error', { email, provider: 'email', reason: 'wrong email domain.' })
       setError(
         "This email domain isn't allowed. Please use your corporate email (limeroad.com, vmart.co.in, vmartretail.com)."
       );
@@ -121,7 +130,6 @@ const Login = ({ onLogin }) => {
 
     // Add a timeout to the login request
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
 
     try {
       const response = await fetch(getApiUrl("api/auth/login"), {
@@ -132,7 +140,6 @@ const Login = ({ onLogin }) => {
         signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
       const fallbackStream = response.clone();
       let parsedJson = null;
       let rawText = "";
@@ -151,8 +158,21 @@ const Login = ({ onLogin }) => {
 
       if (response.ok) {
         setError("");
+        posthog.capture("User Logged In", {
+          method: 'email',
+          email: email
+        });
+
         if (hasJson && parsedJson && parsedJson.user) {
-          localStorage.setItem("user", JSON.stringify(parsedJson.user));
+          const userDetails = parsedJson.user;
+
+          posthog.identify(userDetails?.userId, {
+            email: userDetails?.email,
+            departmentId: userDetails?.departmentId,
+            departmentName: userDetails?.departmentName,
+          });
+
+          localStorage.setItem("user", JSON.stringify(userDetails));
         }
 
         if (!remember) {
@@ -175,14 +195,20 @@ const Login = ({ onLogin }) => {
             hasJson && parsedJson && parsedJson.message
               ? parsedJson.message
               : rawText
-              ? rawText.slice(0, 160)
-              : "Login failed";
+                ? rawText.slice(0, 160)
+                : "Login failed";
           setError(message);
         }
       }
     } catch (err) {
       clearTimeout(timeoutId);
       console.log("Login fetch error:", err);
+
+      posthog.capture("Email Login Failed", {
+        email: email,
+        provider: 'email',
+        reason: err.message
+      });
 
       // Show appropriate error message
       if (err.name === "AbortError") {
@@ -199,6 +225,7 @@ const Login = ({ onLogin }) => {
     setGoogleLoading(true);
     setError("");
     try {
+      posthog?.capture('Google Auth Attempt', { provider: 'google' });
       const response = await fetch(getApiUrl("api/auth/google/auth"));
       const data = await response.json();
       if (response.ok) {
@@ -480,9 +507,8 @@ const Login = ({ onLogin }) => {
               {appFeatures.map((_, index) => (
                 <div
                   key={index}
-                  className={`indicator ${
-                    index === currentFeatureIndex ? "active" : ""
-                  }`}
+                  className={`indicator ${index === currentFeatureIndex ? "active" : ""
+                    }`}
                   onClick={() => setCurrentFeatureIndex(index)}
                 />
               ))}

@@ -6,6 +6,8 @@ import React, {
   useState,
 } from "react";
 import { gsap } from "gsap";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
 import Select from "react-select";
@@ -67,6 +69,7 @@ const EditTaskModal = ({
   const [projects, setProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const posthog = usePostHog();
 
   const extractAssigneeIds = useCallback((incomingTask) => {
     if (!incomingTask) return [];
@@ -204,7 +207,7 @@ const EditTaskModal = ({
             d?.user?.userId || d?.user?.id || d?.user?.sub || null
           )
         )
-        .catch(() => {});
+        .catch(() => { });
     } else {
       // Hide modal with animation
       gsap.to(contentRef.current, {
@@ -317,6 +320,7 @@ const EditTaskModal = ({
       });
 
       if (response.status === 200) {
+        captureEvent(posthog, 'Task Updated', { taskId: task.id, title });
         if (onTaskUpdated) onTaskUpdated();
         // Server will create notifications (updated/status-changed/reassigned)
         handleClose();
@@ -334,7 +338,7 @@ const EditTaskModal = ({
             if (text) {
               message = text;
             }
-          } catch {}
+          } catch { }
         }
         throw new Error(message);
       }
@@ -343,6 +347,7 @@ const EditTaskModal = ({
       // Notifications are handled by the server; no client emit to avoid duplicates
       handleClose();
     } catch (err) {
+      captureError(posthog, 'Task Update Failed', err, { taskId: task?.id, title });
       setError(err.message || "Something went wrong");
     } finally {
       setLoading(false);
@@ -370,9 +375,8 @@ const EditTaskModal = ({
         if (id !== null && id !== undefined) {
           const labelCandidate =
             assignee?.name ||
-            `${assignee?.FirstName || assignee?.first_name || ""} ${
-              assignee?.LastName || assignee?.last_name || ""
-            }`.trim() ||
+            `${assignee?.FirstName || assignee?.first_name || ""} ${assignee?.LastName || assignee?.last_name || ""
+              }`.trim() ||
             assignee?.email ||
             `User ${id}`;
           map.set(String(id), labelCandidate);
@@ -408,9 +412,9 @@ const EditTaskModal = ({
   const projectOptions = useMemo(() => {
     const base = Array.isArray(projects)
       ? projects.map((proj) => ({
-          value: String(proj.id),
-          label: proj.name || `Project #${proj.id}`,
-        }))
+        value: String(proj.id),
+        label: proj.name || `Project #${proj.id}`,
+      }))
       : [];
 
     if (projectId && base.every((opt) => opt.value !== projectId)) {

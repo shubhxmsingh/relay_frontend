@@ -1,10 +1,13 @@
 import React, { useState } from "react";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 
 const ResetPasswordModal = ({ show, email, onClose }) => {
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const posthog = usePostHog();
 
   if (!show) return null;
 
@@ -27,14 +30,17 @@ const ResetPasswordModal = ({ show, email, onClose }) => {
       );
       const data = await res.json();
       if (res.ok) {
+        captureEvent(posthog, 'Password Reset Completed', { email });
         setMessage("Password reset successful! You can now log in.");
         setTimeout(() => {
           onClose();
         }, 1500);
       } else {
+        captureError(posthog, 'Password Reset Failed', new Error(data.message || "Error resetting password"), { email });
         setMessage(data.message || "Error resetting password.");
       }
     } catch (err) {
+      captureError(posthog, 'Password Reset Failed', err, { email });
       setMessage("Server error.");
     } finally {
       setLoading(false);
@@ -256,9 +262,8 @@ const ResetPasswordModal = ({ show, email, onClose }) => {
                   ? "#d1fae5"
                   : "#fee2e2",
                 color: message.includes("successful") ? "#065f46" : "#dc2626",
-                border: `1px solid ${
-                  message.includes("successful") ? "#a7f3d0" : "#fecaca"
-                }`,
+                border: `1px solid ${message.includes("successful") ? "#a7f3d0" : "#fecaca"
+                  }`,
               }}
             >
               {message}

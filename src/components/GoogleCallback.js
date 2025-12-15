@@ -2,12 +2,14 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import "./GoogleCallback.css";
 import getApiUrl from "../utils/api";
+import { usePostHog } from "posthog-js/react";
 
 const GoogleCallback = ({ setLoggedIn }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const posthog = usePostHog();
 
   useEffect(() => {
     const success = searchParams.get("success");
@@ -24,6 +26,9 @@ const GoogleCallback = ({ setLoggedIn }) => {
     }
 
     if (success) {
+      posthog.capture("User Logged In", {
+        method: 'google_auth'
+      });
       // Fetch user info from /me endpoint
       fetch(getApiUrl("api/auth/me"), {
         credentials: "include",
@@ -31,6 +36,7 @@ const GoogleCallback = ({ setLoggedIn }) => {
         .then((res) => res.json())
         .then((data) => {
           if (data.user) {
+            posthog.identify(data.user.userId, { email: data.user.email, name: `${data.user.firstName} ${data.user.lastName}` });
             setLoggedIn(true);
             sessionStorage.setItem("justLoggedIn", "true");
             setTimeout(() => {
@@ -48,8 +54,9 @@ const GoogleCallback = ({ setLoggedIn }) => {
     } else {
       setError("Authentication failed. Please try again.");
       setLoading(false);
+      posthog.capture('Google Auth Failed', { provider: 'google', reason: errorParam });
     }
-  }, [searchParams, navigate, setLoggedIn]);
+  }, [searchParams, navigate, setLoggedIn, posthog]);
 
   if (loading) {
     return (

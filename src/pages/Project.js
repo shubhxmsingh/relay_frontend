@@ -5,6 +5,7 @@ import EditProjectModal from "../components/EditProjectModal";
 import { NotificationsContext } from "../context/NotificationsContext";
 import "./Project.css";
 import getApiUrl from "../utils/api";
+import { usePostHog } from "posthog-js/react";
 
 const Project = () => {
   const [showAddModal, setShowAddModal] = useState(false);
@@ -15,6 +16,7 @@ const Project = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [userId, setUserId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
+  const posthog = usePostHog();
 
   // Fetch user ID on component mount
   useEffect(() => {
@@ -98,6 +100,11 @@ const Project = () => {
           title: "Success",
           message: "Project created successfully!",
         });
+
+        posthog.capture('Project Created', {
+          name: projectData.name,
+        })
+
         fetchProjects(); // Refresh the projects list
       } else {
         const errorData = await response.json();
@@ -140,6 +147,10 @@ const Project = () => {
           title: "Success",
           message: "Project updated successfully!",
         });
+
+        posthog.capture('Project Updated', {
+          name: projectData.name,
+        })
         fetchProjects(); // Refresh the projects list
       } else {
         const errorData = await response.json();
@@ -289,7 +300,7 @@ const Project = () => {
                           const chipLabel = isOwner
                             ? "Owner"
                             : membershipRole.charAt(0).toUpperCase() +
-                              membershipRole.slice(1);
+                            membershipRole.slice(1);
                           const ownerName = project.ownerName?.trim()
                             ? project.ownerName
                             : "—";
@@ -311,9 +322,8 @@ const Project = () => {
                           return (
                             <div className="access-cell">
                               <span
-                                className={`access-chip ${
-                                  isOwner ? "owner" : "member"
-                                }`}
+                                className={`access-chip ${isOwner ? "owner" : "member"
+                                  }`}
                               >
                                 {chipLabel}
                               </span>
