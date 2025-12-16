@@ -593,7 +593,7 @@ const Task = () => {
   const setNowTick = useState(0)[1];
   const [showRemarksModal, setShowRemarksModal] = useState(false);
   const [taskRemarks, setTaskRemarks] = useState([]);
-
+  const [isTaskReloading, setIsTaskReloading] = useState(true);
   const statusLabelLookup = useMemo(() => {
     const map = new Map();
     statusSummary.forEach((card) => {
@@ -855,6 +855,7 @@ const Task = () => {
     let cancelled = false;
 
     const loadTasks = async () => {
+      setIsTaskReloading(true);
       try {
         const res = await fetch(getApiUrl(`api/task/user/${userId}`), {
           credentials: "include",
@@ -899,6 +900,9 @@ const Task = () => {
           setTasks([]);
           setFilteredTasks([]);
         }
+      }
+      finally {       
+          setIsTaskReloading(false);
       }
     };
 
@@ -2095,7 +2099,16 @@ const Task = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredTasks.length === 0 ? (
+              {isTaskReloading ? (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                      <div className="table-loader" />
+                      <span>Loading Tasks...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredTasks.length === 0 ? (
                 <tr>
                   <td colSpan="10" style={{ textAlign: "center" }}>
                     No data available in table
