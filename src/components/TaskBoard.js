@@ -12,6 +12,7 @@ import TaskDetailsModal from "./TaskDetailsModal";
 import SuccessPopup from "./SuccessPopup";
 import Select from "react-select";
 import getApiUrl from "../utils/api";
+import { usePostHog } from "posthog-js/react";
 
 const statusCards = [
   { label: "All", color: "#7b6ef6" },
@@ -376,6 +377,7 @@ const TaskBoard = () => {
   });
   const [delegationEntries, setDelegationEntries] = useState([]);
   const [delegationDraftError, setDelegationDraftError] = useState("");
+  const posthog = usePostHog();
   const [isTaskReloading, setIsTaskReloading] = useState(true);
 
   const statusLabelLookup = React.useMemo(() => {
@@ -2343,6 +2345,10 @@ const TaskBoard = () => {
                     setShowActionModal(false);
                     setActionTask(null);
                     showSuccessOnce("Task status updated successfully!");
+                    console.log("here update");
+                    posthog.capture("Task Updated", {
+                      taskStatus: newStatus,
+                    })
                     try {
                       const formData = new FormData();
                       formData.append("status", newStatus);
@@ -2385,6 +2391,7 @@ const TaskBoard = () => {
                       if (!res.ok) {
                         throw new Error("Failed to update status");
                       }
+
                     } catch (err) {
                       // Revert UI and show error
                       setTasks(prevTasks);

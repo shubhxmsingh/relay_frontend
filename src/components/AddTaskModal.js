@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useContext, useMemo } from "react";
 import { gsap } from "gsap";
 import { useNavigate } from "react-router-dom";
+import { usePostHog } from 'posthog-js/react'
+
 import "./AddTaskModal.css";
 import "./ResponsiveModal.css";
 import Select from "react-select";
@@ -37,6 +39,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const [error, setError] = useState("");
   const [currentUserId, setCurrentUserId] = useState(null);
   const { addNotification } = useContext(NotificationsContext);
+  const posthog = usePostHog();
 
   const handleAttachmentInput = (event) => {
     const incoming = Array.from(event.target.files || []);
@@ -177,7 +180,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               const u = JSON.parse(stored);
               setCurrentUserId(u.userId || u.id || u.sub || null);
             }
-          } catch {}
+          } catch { }
         });
 
       // Fetch employees
@@ -228,8 +231,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       setSelectedEmployees([]); // Reset multi-select
       setSelectedGroup(""); // Reset group selection
       setAssignType("members"); // Reset to default
-        setSelectionMode("single"); // Reset to single
-        setEmployeeSearchTerm("");
+      setSelectionMode("single"); // Reset to single
+      setEmployeeSearchTerm("");
       setTitle("");
       setPriority("");
       setProject("");
@@ -277,8 +280,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
           // Filter groups created by current user
           const userGroups = Array.isArray(data)
             ? data.filter((group) => {
-                return group.created_by === parseInt(currentUserId);
-              })
+              return group.created_by === parseInt(currentUserId);
+            })
             : [];
 
           // If user hasn't created any groups, show all groups as fallback
@@ -439,7 +442,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         });
         const me = await meRes.json();
         creatorId = me?.user?.userId || me?.user?.id || me?.user?.sub || null;
-      } catch {}
+      } catch { }
     }
     if (creatorId) {
       formData.append("created_by", String(creatorId));
@@ -470,8 +473,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             assignerName = me?.user
               ? `${me.user.FirstName || ""} ${me.user.LastName || ""}`.trim()
               : undefined;
-          } catch {}
-          
+          } catch { }
+
           // Notify assignees
           if (assignType === "members") {
             let creatorIdSafe = creatorId;
@@ -483,7 +486,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                 const me2 = await meRes2.json();
                 creatorIdSafe =
                   me2?.user?.userId || me2?.user?.id || me2?.user?.sub || null;
-              } catch {}
+              } catch { }
             }
 
             if (selectionMode === "multi" && selectedEmployees.length > 0) {
@@ -533,9 +536,12 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               }
             }
           }
-        } catch {}
+        } catch { }
         setAttachments([]);
         setAttachmentError("");
+        posthog.capture('Task Created', {
+          taskName: title,
+        });
         if (onTaskCreated) onTaskCreated();
         handleClose();
         return;
@@ -547,6 +553,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
       try {
         const data = await response.json();
+
         addNotification({
           type: "task_created",
           title: "Task created",
@@ -555,7 +562,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
             : "A new task has been created.",
           meta: { taskId: data?.task?.id || data?.id },
         });
-      } catch {}
+
+      } catch { }
       if (onTaskCreated) onTaskCreated();
       handleClose();
     } catch (err) {
@@ -572,9 +580,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
   const groupOptions = groups.map((group) => ({
     value: group.id,
-    label: `${group.groupName} (${
-      group.members ? group.members.length : 0
-    } members)`,
+    label: `${group.groupName} (${group.members ? group.members.length : 0
+      } members)`,
   }));
 
   // If no groups created by user, show all groups as fallback
@@ -748,8 +755,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   {assignType === "group"
                     ? "Choose Group"
                     : selectionMode === "multi"
-                    ? "Choose Employees (Multiple)"
-                    : "Choose Employee"}
+                      ? "Choose Employees (Multiple)"
+                      : "Choose Employee"}
                   <span className="required">*</span>
                 </span>
                 {assignType === "members" && (
@@ -802,8 +809,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       loadingGroups
                         ? "Loading groups..."
                         : hasUserGroups
-                        ? "Select or search group..."
-                        : "No groups available"
+                          ? "Select or search group..."
+                          : "No groups available"
                     }
                     isDisabled={!hasUserGroups}
                     isClearable
@@ -861,8 +868,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                   >
                     <span>
                       {selectedEmployees.length > 0 &&
-                        `${selectedEmployees.length} employee${
-                          selectedEmployees.length !== 1 ? "s" : ""
+                        `${selectedEmployees.length} employee${selectedEmployees.length !== 1 ? "s" : ""
                         } selected`}
                     </span>
                     <button

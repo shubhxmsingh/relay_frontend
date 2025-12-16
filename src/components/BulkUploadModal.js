@@ -1,5 +1,7 @@
 import React, { useState, useRef, useContext } from "react";
 import * as XLSX from "xlsx";
+import { usePostHog } from 'posthog-js/react';
+import { captureEvent, captureError } from "../utils/posthogUtils";
 import "./BulkUploadModal.css";
 import "./ResponsiveModal.css";
 import { NotificationsContext } from "../context/NotificationsContext";
@@ -106,6 +108,7 @@ const excelSerialToDDMMYYYY = (serial) => {
 
 const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   const { addNotification } = useContext(NotificationsContext);
+  const posthog = usePostHog();
   const [file, setFile] = useState(null);
   const [previewData, setPreviewData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -304,10 +307,9 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
       if (response.ok) {
         if (result.success && result.createdCount > 0) {
           setSuccess(
-            `✅ ${result.message} ${
-              result.errorCount > 0
-                ? `⚠️ ${result.errorCount} error(s) occurred.`
-                : ""
+            `✅ ${result.message} ${result.errorCount > 0
+              ? `⚠️ ${result.errorCount} error(s) occurred.`
+              : ""
             }`
           );
           setUploadProgress(100);
@@ -317,12 +319,18 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             addNotification({
               type: "task_created",
               title: "Bulk upload complete",
-              message: `${result.createdCount} task(s) created${
-                result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ""
-              }.`,
+              message: `${result.createdCount} task(s) created${result.errorCount > 0 ? `, ${result.errorCount} error(s)` : ""
+                }.`,
               meta: { created: result.createdCount, errors: result.errorCount },
             });
-          } catch {}
+          } catch { }
+
+          // Track successful bulk upload
+          captureEvent(posthog, 'Bulk Upload Completed', {
+            taskCount: result.createdCount,
+            errorCount: result.errorCount || 0,
+            fileName: file.name
+          });
 
           // Close modal after a delay
           setTimeout(() => {
@@ -330,9 +338,11 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
             handleClose();
           }, 3000);
         } else {
+          captureError(posthog, 'Bulk Upload Failed', new Error(result.message || "Upload failed"), { taskCount: validTasks.length });
           setError(`❌ ${result.message || "Upload failed"}`);
         }
       } else {
+        captureError(posthog, 'Bulk Upload Failed', new Error(result.message || result.error || "Upload failed"), { taskCount: validTasks.length });
         setError(result.message || result.error || "Upload failed");
       }
     } catch (err) {
@@ -340,6 +350,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
         err?.message && !/NetworkError/i.test(err.message)
           ? err.message
           : "Network error. Please try again.";
+      captureError(posthog, 'Bulk Upload Failed', err, { taskCount: validTasks?.length });
       setError(fallbackMessage);
     } finally {
       setLoading(false);
@@ -359,6 +370,7 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
   };
 
   const downloadTemplate = () => {
+    captureEvent(posthog, 'Bulk Upload Template Downloaded');
     const template = [
       [
         "Title",
@@ -485,9 +497,8 @@ const BulkUploadModal = ({ open, onClose, onBulkUploadSuccess }) => {
                         <td>{task.status || "Pending"}</td>
                         <td>
                           <span
-                            className={`validity-badge ${
-                              task.isValid ? "valid" : "invalid"
-                            }`}
+                            className={`validity-badge ${task.isValid ? "valid" : "invalid"
+                              }`}
                           >
                             {task.isValid ? "✓" : "✗"}
                           </span>
