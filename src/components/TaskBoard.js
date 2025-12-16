@@ -376,6 +376,7 @@ const TaskBoard = () => {
   });
   const [delegationEntries, setDelegationEntries] = useState([]);
   const [delegationDraftError, setDelegationDraftError] = useState("");
+  const [isTaskReloading, setIsTaskReloading] = useState(true);
 
   const statusLabelLookup = React.useMemo(() => {
     const map = new Map();
@@ -460,6 +461,7 @@ const TaskBoard = () => {
       });
 
     if (!userId) return;
+    setIsTaskReloading(true);
     fetch(getApiUrl(`api/task/myTask/${userId}`), { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
@@ -473,7 +475,8 @@ const TaskBoard = () => {
         tasksArr.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         setTasks(tasksArr);
       })
-      .catch(() => setTasks([]));
+      .catch(() => setTasks([]))
+      .finally(() => setIsTaskReloading(false));
   }, [userId]);
 
   useEffect(() => {
@@ -2776,7 +2779,16 @@ const TaskBoard = () => {
             </tr>
           </thead>
           <tbody>
-            {filteredTasks.length === 0 ? (
+            {isTaskReloading ? (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                      <div className="table-loader" />
+                      <span>Loading Tasks...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) :filteredTasks.length === 0 ? (
               <tr>
                 <td colSpan="8" style={{ textAlign: "center" }}>
                   No tasks for this status
