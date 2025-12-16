@@ -13,6 +13,7 @@ const Groups = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const posthog = usePostHog();
+  const [isGroupLoading, setIsGroupLoading] = useState(true);
 
   const handleOpenCreate = () => {
     setEditingIndex(-1);
@@ -39,6 +40,7 @@ const Groups = () => {
         const myId = me.userId || me.id || me.sub;
         const myEmail = me.email || "";
 
+        setIsGroupLoading(true);
         const gRes = await fetch(getApiUrl("api/group"), {
           credentials: "include",
         });
@@ -78,6 +80,9 @@ const Groups = () => {
         setGroups(filtered);
       } catch {
         setGroups([]);
+      }
+      finally { 
+        setIsGroupLoading(false);
       }
     };
     load();
@@ -568,7 +573,17 @@ const Groups = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredGroups.length === 0 ? (
+              {isGroupLoading ? (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                      <div className="table-loader" />
+                      <span>Loading Groups...</span>
+                    </div>
+                  </td>
+                </tr>
+              ):
+              filteredGroups.length === 0 ? (
                 <tr>
                   <td
                     colSpan={4}
