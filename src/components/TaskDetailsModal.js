@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import getApiUrl from "../utils/api";
 import "./TaskDetailsModal.css";
-
+import DownloadAttachment from "./DownloadAttachment";
 function formatDate(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
@@ -285,6 +285,7 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
   const targetEndDate = rawTask?.due_date ? formatDate(rawTask.due_date) : "N/A";
   const description = rawTask?.description || "No description available";
   const project_name = rawTask?.project?.name || "N/A";
+  const attachment = rawTask?.file_attachment || null;
 
   return (
     <div className="task-modal-overlay" onClick={onClose}>
@@ -345,10 +346,16 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
             <span className={`task-modal-info-value ${project_name === "N/A" ? "na" : ""}`}>{project_name}</span>
           </div>
         </div>
-        <div className="task-modal-description">
+        <div className="task-modal-section">
           <div className="heading">Description</div>
           {description || "No description available"}
         </div>
+        {
+        attachment?<div className="task-modal-section">
+          <div className="heading">Attachments</div>
+          <DownloadAttachment fileUrl={`${process.env.REACT_APP_BASE_URL}uploads/${attachment}`} fileName={attachment.replace(/^[^-]*-[^-]*-/, "")} />
+        </div>: null
+        }
         {/* Members Section */}
         <div className="task-modal-members">
           <div className="task-modal-members-header">

@@ -1096,7 +1096,6 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
               >
                 <input
                   type="file"
-                  multiple
                   onChange={handleAttachmentInput}
                   disabled={loading}
                   style={{ cursor: loading ? "not-allowed" : "pointer" }}
@@ -1162,7 +1161,8 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                     color: "#666",
                   }}
                 >
-                  Up to {MAX_TASK_ATTACHMENTS} files, 15 MB each.
+                 {/* Up to {MAX_TASK_ATTACHMENTS} files, 15 MB each.*/}
+                 The maximum file size is 15 MB.                
                 </span>
                 {attachmentError && (
                   <span
