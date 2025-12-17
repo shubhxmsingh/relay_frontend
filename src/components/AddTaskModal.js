@@ -548,6 +548,19 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       }
 
       if (!response.ok) {
+        let errorMessage = "Unknown error";
+        let errorDetails = {};
+
+        const errorData = await response?.json();
+        errorDetails = errorData;
+        errorMessage = errorData?.message || errorData?.error || JSON.stringify(errorData);
+
+        posthog.capture('Task Creation Failed', {
+          taskName: title,
+          status: response.status,
+          statusText: response.statusText,
+          serverError: errorDetails,
+        });
         throw new Error("Failed to create task");
       }
 
