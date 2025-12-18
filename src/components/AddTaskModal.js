@@ -8,6 +8,7 @@ import "./ResponsiveModal.css";
 import Select from "react-select";
 import { NotificationsContext } from "../context/NotificationsContext";
 import getApiUrl from "../utils/api";
+import { toast } from "react-toastify";
 
 const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   const overlayRef = useRef(null);
@@ -331,12 +332,14 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
     if (!priority) {
       setError("Please select a priority level.");
+      toast.error("Please select a priority level.");
       setLoading(false);
       return;
     }
 
     if (!targetDate) {
       setError("Target End Date is required.");
+      toast.error("Target End Date is required.");
       setLoading(false);
       return;
     }
@@ -345,11 +348,13 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     if (assignType === "members") {
       if (selectionMode === "single" && !selectedEmployee) {
         setError("Please select an employee.");
+        toast.error("Please select an employee.");
         setLoading(false);
         return;
       }
       if (selectionMode === "multi" && selectedEmployees.length === 0) {
         setError("Please select at least one employee.");
+        toast.error("Please select at least one employee.");
         setLoading(false);
         return;
       }
@@ -357,6 +362,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
 
     if (assignType === "group" && !selectedGroup) {
       setError("Please select a group.");
+      toast.error("Please select a group.");
       setLoading(false);
       return;
     }
@@ -428,6 +434,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         formData.append("group_id", selectedGroup);
       } else {
         setError("Selected group has no members.");
+        toast.error("Selected group has no members.");
         setLoading(false);
         return;
       }
@@ -581,6 +588,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       handleClose();
     } catch (err) {
       setError(err.message || "Something went wrong");
+      toast.error(`Error: ${err.message || "Something went wrong"}`);
     } finally {
       setLoading(false);
     }
@@ -690,6 +698,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       marginTop: "2px",
                     }),
                   }}
+                  required
                 />
               </label>
               <label>
@@ -1073,6 +1082,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
                       marginTop: "2px",
                     }),
                   }}
+                  required
                 />
               )}
             </div>
