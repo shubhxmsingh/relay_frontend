@@ -1437,7 +1437,16 @@ const YesNo = () => {
                 </tr>
               </thead>
               <tbody>
-                {planningItems.length === 0 ? (
+                {loading ? (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                      <div className="table-loader" />
+                      <span>Loading.....</span>
+                    </div>
+                  </td>
+                </tr>
+              ):planningItems.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="yn-no-data">
                       No data available
@@ -1586,12 +1595,21 @@ const YesNo = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredList.length === 0 ? (
+                    {loading ? (
                       <tr>
-                        <td colSpan={executionColumnSpan} className="yn-no-data">No data available</td>
+                        <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                            <div className="table-loader" />
+                            <span>Loading....</span>
+                          </div>
+                        </td>
                       </tr>
-                    ) : (
-                      filteredList.map((item) => buildExecutionRow(item))
+                    ):filteredList.length === 0 ? (
+                            <tr>
+                              <td colSpan={executionColumnSpan} className="yn-no-data">No data available</td>
+                            </tr>
+                          ) : (
+                            filteredList.map((item) => buildExecutionRow(item))
                     )}
                   </tbody>
                 </table>
