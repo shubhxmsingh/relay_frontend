@@ -429,16 +429,16 @@ const TaskDetailsModal = ({ open, onClose, task, showGivenBy = false }) => {
                             </span>
                           </div>
 
-                          {/* Attachments */}
+                          {/* Attachments 
                           <div className={`task-modal-member-attachments ${member.attachments === "Not Available" ? "na" : ""}`}>
                             {member.attachments === "Not Available" ? "Attachments\nNot Available" : "Attachments\nAvailable"}
-                          </div>
+                          </div>*/}
 
                           {/* Actions */}
                           <div className="task-modal-member-actions">
-                            <button className="task-modal-action-btn" title="View Details">
+                           {/* <button className="task-modal-action-btn" title="View Details">
                               👁️
-                            </button>
+                            </button>*/}
                             <button className="task-modal-action-btn" title="More Options">
                               ⋮
                             </button>
