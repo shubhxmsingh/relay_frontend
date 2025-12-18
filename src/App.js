@@ -26,6 +26,8 @@ import getApiUrl from "./utils/api";
 import RolePermission from "./pages/RolePermission";
 import AdminDashboard from "./pages/AdminDashboard";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 // Auth check using /me endpoint and cookie
 const isAuthenticated = async () => {
@@ -147,6 +149,7 @@ function App() {
           <Route path="*" element={<NotFound404 />} />
         </Routes>
       </Router>
+      <ToastContainer />
     </ErrorBoundary>
   );
 }
