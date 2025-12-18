@@ -780,6 +780,23 @@ const YesNo = () => {
     return Number.isNaN(parsed) ? null : parsed;
   };
 
+  const convertTo24Hour = (time12h) => {
+    if (!time12h) return '';
+  
+    const [time, modifier] = time12h.split(' ');
+    let [hours, minutes] = time.split(':');
+  
+    if (modifier === 'PM' && hours !== '12') {
+      hours = String(Number(hours) + 12);
+    }
+    if (modifier === 'AM' && hours === '12') {
+      hours = '00';
+    }
+  
+    return `${hours.padStart(2, '0')}:${minutes}`;
+  };
+  
+
   const buildPlanningRow = (item) => {
     if (!item) {
       return null;
@@ -804,26 +821,26 @@ const YesNo = () => {
           {isEditing ? (
             <input
               type="time"
-              value={editingPlannedTimes.from}
+              value={convertTo24Hour(editingPlannedTimes.from)}
               onChange={(e) =>
                 setEditingPlannedTimes({ ...editingPlannedTimes, from: e.target.value })
               }
             />
           ) : (
-            item.plannedFromTime || '08:20'
+            item.plannedFromTime || '--:--'
           )}
         </td>
         <td className="yn-time-input">
           {isEditing ? (
             <input
               type="time"
-              value={editingPlannedTimes.to}
+              value={convertTo24Hour(editingPlannedTimes.to)}
               onChange={(e) =>
                 setEditingPlannedTimes({ ...editingPlannedTimes, to: e.target.value })
               }
             />
           ) : (
-            item.plannedToTime || '10:20'
+            item.plannedToTime || '--:--'
           )}
         </td>
         <td className="yn-location">{item.location || 'HEAD OFFICE'}</td>
@@ -864,8 +881,8 @@ const YesNo = () => {
                 onClick={() => {
                   setEditingPlannedId(item.id);
                   setEditingPlannedTimes({
-                    from: item.plannedFromTime || '08:20',
-                    to: item.plannedToTime || '10:20',
+                    from: item.plannedFromTime || '--:--',
+                    to: item.plannedToTime || '--:--',
                   });
                 }}
               >
@@ -927,7 +944,7 @@ const YesNo = () => {
         <td className="yn-exec-time-input">
           <input
             type="text"
-            placeholder="08:20"
+            placeholder="--:--"
             defaultValue={plannedFromTime}
             disabled
           />
@@ -935,7 +952,7 @@ const YesNo = () => {
         <td className="yn-exec-time-input">
           <input
             type="text"
-            placeholder="10:20"
+            placeholder="--:--"
             defaultValue={plannedToTime}
             disabled
           />
@@ -1437,7 +1454,16 @@ const YesNo = () => {
                 </tr>
               </thead>
               <tbody>
-                {planningItems.length === 0 ? (
+                {loading ? (
+                <tr>
+                  <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                      <div className="table-loader" />
+                      <span>Loading.....</span>
+                    </div>
+                  </td>
+                </tr>
+              ):planningItems.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="yn-no-data">
                       No data available
@@ -1586,12 +1612,21 @@ const YesNo = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredList.length === 0 ? (
+                    {loading ? (
                       <tr>
-                        <td colSpan={executionColumnSpan} className="yn-no-data">No data available</td>
+                        <td colSpan="10" style={{ textAlign: "center", padding: "24px" }}>
+                          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px" }}>
+                            <div className="table-loader" />
+                            <span>Loading....</span>
+                          </div>
+                        </td>
                       </tr>
-                    ) : (
-                      filteredList.map((item) => buildExecutionRow(item))
+                    ):filteredList.length === 0 ? (
+                            <tr>
+                              <td colSpan={executionColumnSpan} className="yn-no-data">No data available</td>
+                            </tr>
+                          ) : (
+                            filteredList.map((item) => buildExecutionRow(item))
                     )}
                   </tbody>
                 </table>
@@ -1704,7 +1739,7 @@ const YesNo = () => {
                               <td className="yn-exec-time-input">
                                 <input
                                   type="text"
-                                  placeholder="08:20"
+                                  placeholder="--:--"
                                   defaultValue={plannedFromTime}
                                   disabled
                                 />
@@ -1712,7 +1747,7 @@ const YesNo = () => {
                               <td className="yn-exec-time-input">
                                 <input
                                   type="text"
-                                  placeholder="10:20"
+                                  placeholder="--:--"
                                   defaultValue={plannedToTime}
                                   disabled
                                 />

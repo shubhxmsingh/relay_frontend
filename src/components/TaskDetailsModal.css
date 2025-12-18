@@ -872,7 +872,7 @@
   }
 }
 
-.task-modal-description {
+.task-modal-section {
   font-size: 1rem;
   color: #374151;
   margin-top: 10px;
@@ -880,7 +880,7 @@
   font-size: 13px;
 }
 
-.task-modal-description .heading {
+.task-modal-section .heading {
   font-size: 1rem;
   font-weight: 700;
   color: #1f2937;
