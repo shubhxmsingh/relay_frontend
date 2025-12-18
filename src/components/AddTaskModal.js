@@ -99,7 +99,7 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   // Prepare project options for dropdown
   const projectOptions = [
     { value: "", label: "Select Project" },
-    ...projects.map((project) => ({
+    ...(projects || []).map((project) => ({
       value: project.id,
       label: project.name,
     })),
@@ -331,14 +331,12 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     setAttachmentError("");
 
     if (!priority) {
-      setError("Please select a priority level.");
       toast.error("Please select a priority level.");
       setLoading(false);
       return;
     }
 
     if (!targetDate) {
-      setError("Target End Date is required.");
       toast.error("Target End Date is required.");
       setLoading(false);
       return;
@@ -347,13 +345,11 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     // Validate selection based on assignType and selectionMode
     if (assignType === "members") {
       if (selectionMode === "single" && !selectedEmployee) {
-        setError("Please select an employee.");
         toast.error("Please select an employee.");
         setLoading(false);
         return;
       }
       if (selectionMode === "multi" && selectedEmployees.length === 0) {
-        setError("Please select at least one employee.");
         toast.error("Please select at least one employee.");
         setLoading(false);
         return;
@@ -361,7 +357,6 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
     }
 
     if (assignType === "group" && !selectedGroup) {
-      setError("Please select a group.");
       toast.error("Please select a group.");
       setLoading(false);
       return;
@@ -433,7 +428,6 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
         // Store group info
         formData.append("group_id", selectedGroup);
       } else {
-        setError("Selected group has no members.");
         toast.error("Selected group has no members.");
         setLoading(false);
         return;
@@ -587,7 +581,6 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
       if (onTaskCreated) onTaskCreated();
       handleClose();
     } catch (err) {
-      setError(err.message || "Something went wrong");
       toast.error(`Error: ${err.message || "Something went wrong"}`);
     } finally {
       setLoading(false);
