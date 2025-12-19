@@ -99,10 +99,9 @@ const AddTaskModal = ({ open, onClose, onTaskCreated }) => {
   // Prepare project options for dropdown
   const projectOptions = [
     { value: "", label: "Select Project" },
-    ...(projects || []).map((project) => ({
-      value: project.id,
-      label: project.name,
-    })),
+    ...(Array.isArray(projects)
+    ? projects.map(p => ({ value: p.id, label: p.name }))
+    : []),
     {
       value: "create_project",
       label: "+ Create New Project",

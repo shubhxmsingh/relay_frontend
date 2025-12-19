@@ -1808,6 +1808,7 @@ const Task = () => {
             </button>
             <button
               className="task-transfer-btn"
+              style={{display:"none"}}
               onClick={() => setShowTransferTask(true)}
             >
               Transfer Task
