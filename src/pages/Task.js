@@ -11,6 +11,7 @@ import { FaEye } from "react-icons/fa";
 import TaskDetailsModal from "../components/TaskDetailsModal";
 import { NotificationsContext } from "../context/NotificationsContext";
 import getApiUrl from "../utils/api";
+import { use } from "react";
 
 const statusSummary = [
   { label: "All", color: "#7b6ef6" },
@@ -576,6 +577,8 @@ const Task = () => {
   const [employees, setEmployees] = useState([]);
   const [userId, setUserId] = useState(null);
   const [departments, setDepartments] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState("");
   const [allEmployees, setAllEmployees] = useState([]);
   const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState("");
@@ -765,9 +768,26 @@ const Task = () => {
       }
     };
 
+    const fetchProjects = async () => {
+      try {
+        const res = await fetch(getApiUrl("api/projects"));
+        if (!res.ok) throw new Error("Failed to load projects");
+        const data = await res.json();
+        if (!cancelled) {
+          setProjects(data);
+        }
+      } catch (err) {
+        console.error("Error fetching projects:", err);
+        if (!cancelled) {
+          setProjects([]);
+        }
+      }
+    };
+
     fetchUser();
     fetchEmployees();
     fetchDepartments();
+    fetchProjects();
 
     return () => {
       cancelled = true;
@@ -901,8 +921,8 @@ const Task = () => {
           setFilteredTasks([]);
         }
       }
-      finally {       
-          setIsTaskReloading(false);
+      finally {
+        setIsTaskReloading(false);
       }
     };
 
@@ -988,7 +1008,7 @@ const Task = () => {
     }
 
     if (selectedEmployee) {
-      const employeeId = parseInt(selectedEmployee, 10);
+      /*const employeeId = parseInt(selectedEmployee, 10);
       filtered = filtered.filter((task) => {
         if (task.hasMultipleAssignees && Array.isArray(task.assignees)) {
           return task.assignees.some(
@@ -996,6 +1016,10 @@ const Task = () => {
           );
         }
         return Number(task.assigned_to) === employeeId;
+      });*/
+
+      filtered = filtered.filter((task) => {
+        return task.assignee?.id?.trim().toString() === selectedEmployee.trim().toString();
       });
     }
 
@@ -1008,6 +1032,12 @@ const Task = () => {
           );
         }
         return norm(task.priority) === targetPriority;
+      });
+    }
+
+    if (selectedProject) {
+      filtered = filtered.filter((task) => {
+        return task.project?.id?.toString() === selectedProject.toString();
       });
     }
 
@@ -1035,6 +1065,7 @@ const Task = () => {
     tasks,
     selectedStatus,
     selectedDepartment,
+    selectedProject,
     selectedEmployee,
     selectedPriority,
     selectedAgeingRange,
@@ -1744,6 +1775,19 @@ const Task = () => {
             </select>
             <select
               className="task-filter-select"
+              value={selectedProject}
+              onChange={(e) => setSelectedProject(e.target.value)}
+            >
+              <option value="">Select project</option>
+              {projects.map((proj) => (
+                <option key={proj.id} value={proj.id}>
+                  {proj.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="task-filter-select"
               value={selectedEmployee}
               onChange={(e) => setSelectedEmployee(e.target.value)}
             >
@@ -1808,7 +1852,7 @@ const Task = () => {
             </button>
             <button
               className="task-transfer-btn"
-              style={{display:"none"}}
+              style={{ display: "none" }}
               onClick={() => setShowTransferTask(true)}
             >
               Transfer Task
@@ -2131,8 +2175,8 @@ const Task = () => {
                       key={task.id}
                       data-task-row={task.id}
                       className={`taskboard-row${String(task.id) === String(highlightTaskId)
-                          ? " taskboard-row--highlight"
-                          : ""
+                        ? " taskboard-row--highlight"
+                        : ""
                         }`}
                     >
                       <td style={{ textAlign: "center" }}>
