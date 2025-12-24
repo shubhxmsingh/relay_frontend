@@ -1368,6 +1368,30 @@ const YesNo = () => {
     }
   };
 
+  const timeToMinutes = (time) => {
+    if (!time) return Number.MAX_SAFE_INTEGER;
+  
+    // 24-hour format: "08:20"
+    if (/^\d{2}:\d{2}$/.test(time)) {
+      const [h, m] = time.split(":").map(Number);
+      return h * 60 + m;
+    }
+  
+    // AM/PM format: "08:20 AM"
+    const match = time.match(/(\d{1,2}):(\d{2})\s?(AM|PM)/i);
+    if (!match) return Number.MAX_SAFE_INTEGER;
+  
+    let [, h, m, meridian] = match;
+    h = Number(h);
+    m = Number(m);
+  
+    if (meridian.toUpperCase() === "PM" && h !== 12) h += 12;
+    if (meridian.toUpperCase() === "AM" && h === 12) h = 0;
+  
+    return h * 60 + m;
+  };
+  
+
   return (
     <DashboardLayout>
       {activeTab === 'planning' ? (
@@ -1472,14 +1496,8 @@ const YesNo = () => {
                 ) : (
                   planningItems
                     .sort((a, b) => {
-                      const dateA = toLocalDateKey(a.occurrenceDate) || todayStr;
-                      const dateB = toLocalDateKey(b.occurrenceDate) || todayStr;
-                      if (dateA === dateB) {
-                        return (a.name || '').localeCompare(b.name || '');
-                      }
-                      return dateA.localeCompare(dateB);
-                    })
-                    .map((item) => buildPlanningRow(item))
+                      return timeToMinutes(a.plannedFromTime) - timeToMinutes(b.plannedFromTime);
+                    }).map((item) => buildPlanningRow(item))
                 )}
               </tbody>
             </table>

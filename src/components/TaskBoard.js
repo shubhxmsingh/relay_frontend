@@ -1734,7 +1734,6 @@ const TaskBoard = () => {
               animation: "fadeInModal 0.3s cubic-bezier(.4,2,.6,1)",
               display: "flex",
               flexDirection: "column",
-              gap: 18,
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1744,7 +1743,7 @@ const TaskBoard = () => {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 10,
+                //marginBottom: 10,
               }}
             >
               <h3
@@ -1814,7 +1813,7 @@ const TaskBoard = () => {
                     { value: "WIP", label: "WIP" },
                     { value: "Completed", label: "Completed" },
                     { value: "Revalidate", label: "Revalidate" },
-                    { value: "Delegated", label: "Delegated" },
+                    { value: "Delegated", label: "Delegate" },
                     { value: "Reopen", label: "Reopen" },
                   ]}
                   placeholder="Select status"
@@ -1871,50 +1870,10 @@ const TaskBoard = () => {
                               margin: 0,
                             }}
                           >
-                            Delegation Tasks
+                          Tasks Delegation
                           </label>
-                          <button
-                            type="button"
-                            onClick={handleToggleDelegationComposer}
-                            style={{
-                              border: "1px solid #d3d3e7",
-                              background: "#ffffff",
-                              color: "#7b6ef6",
-                              borderRadius: "50%",
-                              width: 30,
-                              height: 30,
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              cursor: "pointer",
-                              transition: "all 0.2s ease",
-                              boxShadow: showDelegationComposer
-                                ? "0 0 0 3px rgba(123, 110, 246, 0.18)"
-                                : "none",
-                            }}
-                            title="Add delegation task"
-                            onMouseOver={(e) => {
-                              e.currentTarget.style.background = "#7b6ef6";
-                              e.currentTarget.style.color = "#ffffff";
-                            }}
-                            onMouseOut={(e) => {
-                              e.currentTarget.style.background = "#ffffff";
-                              e.currentTarget.style.color = "#7b6ef6";
-                            }}
-                          >
-                            <FaPlus size={14} />
-                          </button>
                         </div>
-                        <span
-                          style={{
-                            fontSize: "0.82rem",
-                            color: "#6b7280",
-                            fontWeight: 500,
-                          }}
-                        >
-                          Use the plus button to add each employee and task to delegate.
-                        </span>
-                        {showDelegationComposer && (
+                        {
                           <div
                             style={{
                               display: "flex",
@@ -1942,7 +1901,6 @@ const TaskBoard = () => {
                                   letterSpacing: "0.04em",
                                 }}
                               >
-                                Additional Delegation Tasks
                               </span>
                               <Select
                                 value={delegationDraft.employee}
@@ -2024,7 +1982,7 @@ const TaskBoard = () => {
                                   color: "#6b7280",
                                 }}
                               >
-                                Use this composer to queue multiple delegation tasks.
+                                Click '<b>Add</b>' to queue another task.
                               </span>
                               <button
                                 type="button"
@@ -2056,7 +2014,7 @@ const TaskBoard = () => {
                               </div>
                             )}
                           </div>
-                        )}
+                        }
                         {delegationEntries.length > 0 && (
                           <div
                             style={{
